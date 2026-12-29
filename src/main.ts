@@ -1,401 +1,1028 @@
 import './style.css'
-import {data as d,level,save,restore,exportData,parse,download,gallery,stock,cameras,weather,bindings,preset,touch} from './state'
-import {modes,road,local,length,locations,gates,region,clamp,mod,width} from './route'
-import {Vehicle,Inputs} from './vehicle'
-import {Simulation,photoDefault} from './render'
-import {Sound} from './audio'
-import {Atlas} from './map'
+import {
+  data as d,
+  save,
+  restore,
+  exportData,
+  parse,
+  download,
+  gallery,
+  stock,
+  cameras,
+  weather,
+  bindings,
+  preset,
+  touch,
+} from './state'
+import { modes, road, local, locations, gates, region, onSpur, clamp, mod } from './route'
+import { Vehicle, Inputs } from './vehicle'
+import { Simulation, photoDefault } from './render'
+import { Sound } from './audio'
+import { Atlas } from './map'
 import * as UI from './ui'
-import {icon} from './icons'
 
-const $=<T extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<T>(s)!
-const ui=$('#ui'),audio=new Sound(),atlas=new Atlas(),car=new Vehicle()
-let sim:Simulation,sceneReady=false,failed=false
-let screen='home',stack:string[]=[],nextAction='mode-0',hiddenTools=false,keyBinding='',messageTimer=0,score='',medal='',pending='',countdown=0,clean=0
-let keys=new Set<string>(),pedals=new Map<number,string>(),turn=0,activeGamepad:Gamepad|null=null,gameButtons:number[]=[],navIndex=-1
-let driveInput:Inputs={gas:0,brake:0,steer:0,reverse:false,hand:false,boost:false}
-const run=()=>d.run,mode=()=>run().mode
-let checkpoints=gates(mode())
-const playing=()=>screen==='drive'
-const activeScene=()=>playing()||screen==='garage'||screen==='photo'
-const setNotice=(msg:string,duration=2350)=>{
- clearTimeout(messageTimer);$('#notice').textContent=msg
- if(msg)messageTimer=window.setTimeout(()=>$('#notice').textContent='',duration)
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!
+const ui = $('#ui'),
+  audio = new Sound(),
+  atlas = new Atlas(),
+  car = new Vehicle()
+let sim: Simulation,
+  sceneReady = false,
+  failed = false
+let screen = 'home',
+  stack: string[] = [],
+  nextAction = 'mode-0',
+  hiddenTools = false,
+  keyBinding = '',
+  messageTimer = 0,
+  score = '',
+  medal = '',
+  pending = '',
+  countdown = 0,
+  clean = 0
+const keys = new Set<string>(),
+  pedals = new Map<number, string>()
+let turn = 0,
+  activeGamepad: Gamepad | null = null,
+  gameButtons: number[] = [],
+  navIndex = -1
+let driveInput: Inputs = { gas: 0, brake: 0, steer: 0, reverse: false, hand: false, boost: false }
+const run = () => d.run,
+  mode = () => run().mode
+let checkpoints = gates(mode())
+const playing = () => screen === 'drive'
+const activeScene = () => playing() || screen === 'garage' || screen === 'photo'
+const setNotice = (msg: string, duration = 2350) => {
+  clearTimeout(messageTimer)
+  $('#notice').textContent = msg
+  if (msg) messageTimer = window.setTimeout(() => ($('#notice').textContent = ''), duration)
 }
-function applyPrefs(){
- document.body.classList.toggle('contrast',d.contrast)
- document.documentElement.style.setProperty('--scale',String(d.scale))
+function applyPrefs() {
+  document.body.classList.toggle('contrast', d.contrast)
+  document.documentElement.style.setProperty('--scale', String(d.scale))
 }
-function record(){
- if(run().valid)Object.assign(run(),{s:car.s,d:car.d,angle:mod(car.heading-road(car.s).a+Math.PI,2*Math.PI)-Math.PI})
- return save()
+function record() {
+  if (run().valid)
+    Object.assign(run(), {
+      s: car.s,
+      d: car.d,
+      angle: mod(car.heading - road(car.s).a + Math.PI, 2 * Math.PI) - Math.PI,
+    })
+  return save()
 }
-function clearInput(){
- keys.clear();pedals.clear();turn=0;keyBinding='';navIndex=-1;drags.clear()
+function clearInput() {
+  keys.clear()
+  pedals.clear()
+  turn = 0
+  keyBinding = ''
+  navIndex = -1
+  drags.clear()
 }
-function show(name:string,replace=false){
- if(playing()&&name!=='drive')record()
- if(name==='home'||name==='drive')stack=[]
- else if(name!==screen&&!replace)stack.push(screen)
- screen=name;hiddenTools=false;clearInput()
- if(sim){sim.initCam=true;sim.look=0;sim.elevation=0;sim.zoom=1}
- render()
+function show(name: string, replace = false) {
+  if (playing() && name !== 'drive') record()
+  if (screen === 'photo' && name !== 'photo') sim.lens?.target.setSize(8, 8)
+  if (name === 'home' || name === 'drive') stack = []
+  else if (name !== screen && !replace) stack.push(screen)
+  screen = name
+  hiddenTools = false
+  clearInput()
+  if (sim) {
+    sim.initCam = true
+    sim.look = 0
+    sim.elevation = 0
+    sim.zoom = 1
+  }
+  render()
 }
-function render(){
- const visible=activeScene()||stack.includes('pause')||screen==='pause'||screen==='result'
- document.body.classList.toggle('live',visible&&sceneReady);document.body.classList.toggle('playing',playing());applyPrefs()
- switch(screen){
- case 'home':ui.innerHTML=UI.home();break
- case 'setup':ui.innerHTML=UI.setup();break
- case 'modes':ui.innerHTML=UI.gameModes();break
- case 'drive':ui.innerHTML=UI.hud();updateHUD();break
- case 'map':ui.innerHTML=UI.worldMap(car);drawMap();break
- case 'pause':ui.innerHTML=UI.pause(car);break
- case 'profile':ui.innerHTML=UI.profile();break
- case 'settings':ui.innerHTML=UI.settings();break
- case 'controls':ui.innerHTML=UI.controls();break
- case 'credits':ui.innerHTML=UI.credits();break
- case 'conditions':ui.innerHTML=UI.panel('World conditions',UI.conditions()+UI.btn('back','Done','Check','wide primary'));break
- case 'photo':case 'garage':ui.innerHTML=hiddenTools?UI.round('reveal','Show controls','PanelLeftOpen','studio-bar'):UI.studio(sim.view,screen==='photo',sim.photo);break
- case 'result':ui.innerHTML=UI.panel(medal,score+'<div class="actions">'+UI.btn('home','Main menu','House')+UI.btn('restart','Drive again','RotateCcw','primary')+'</div>','','Route results');break
- case 'confirm':ui.innerHTML=UI.panel('Reset save?','<p>This removes your local settings, photos and driving progress.</p><div class="actions">'+UI.btn('back','Cancel')+UI.btn('erase','Reset save','Trash2','primary')+'</div>');break
- case 'title':ui.innerHTML=UI.panel('Velocity: Alpine Elite',UI.brand+UI.btn('home','Main menu','Play','wide primary'));break
- case 'gallery':ui.innerHTML=UI.panel('Photo collection','<div id="photos">Loading photos…</div>','wide-panel');void loadGallery();break
- }
+function render() {
+  const visible = activeScene() || stack.includes('pause') || screen === 'pause' || screen === 'result'
+  document.body.classList.toggle('live', visible && sceneReady)
+  document.body.classList.toggle('playing', playing())
+  applyPrefs()
+  switch (screen) {
+    case 'home':
+      ui.innerHTML = UI.home()
+      break
+    case 'setup':
+      ui.innerHTML = UI.setup()
+      break
+    case 'modes':
+      ui.innerHTML = UI.gameModes()
+      break
+    case 'drive':
+      ui.innerHTML = UI.hud()
+      updateHUD()
+      break
+    case 'map':
+      ui.innerHTML = UI.worldMap(car)
+      drawMap()
+      break
+    case 'pause':
+      ui.innerHTML = UI.pause(car)
+      break
+    case 'profile':
+      ui.innerHTML = UI.profile()
+      break
+    case 'settings':
+      ui.innerHTML = UI.settings()
+      break
+    case 'controls':
+      ui.innerHTML = UI.controls()
+      break
+    case 'credits':
+      ui.innerHTML = UI.credits()
+      break
+    case 'conditions':
+      ui.innerHTML = UI.panel(
+        'World conditions',
+        UI.conditions() + UI.btn('back', 'Done', 'Check', 'wide primary'),
+      )
+      break
+    case 'photo':
+    case 'garage':
+      ui.innerHTML = hiddenTools
+        ? UI.round('reveal', 'Show controls', 'PanelLeftOpen', 'studio-bar')
+        : UI.studio(sim.view, screen === 'photo', sim.photo)
+      break
+    case 'result':
+      ui.innerHTML = UI.panel(
+        medal,
+        score +
+          '<div class="actions">' +
+          UI.btn('home', 'Main menu', 'House') +
+          UI.btn('restart', 'Drive again', 'RotateCcw', 'primary') +
+          '</div>',
+        '',
+        'Route results',
+      )
+      break
+    case 'confirm':
+      ui.innerHTML = UI.panel(
+        'Reset save?',
+        '<p>This removes your local settings, photos and driving progress.</p><div class="actions">' +
+          UI.btn('back', 'Cancel') +
+          UI.btn('erase', 'Reset save', 'Trash2', 'primary') +
+          '</div>',
+      )
+      break
+    case 'title':
+      ui.innerHTML = UI.panel(
+        'Velocity: Alpine Elite',
+        UI.brand + UI.btn('home', 'Main menu', 'Play', 'wide primary'),
+      )
+      break
+    case 'gallery':
+      ui.innerHTML = UI.panel('Photo collection', '<div id="photos">Loading photos…</div>', 'wide-panel')
+      void loadGallery()
+      break
+  }
 }
-async function loadGallery(){
- try{
- const photos=await gallery('read');if(screen!=='gallery')return
- const target=$('#photos');target.textContent=photos.length?'':'Capture your first shot in Photo Mode.'
- for(const blob of photos.reverse()){
- const img=new Image(),btn=document.createElement('button');img.style.width='100%';img.src=URL.createObjectURL(blob);img.onload=()=>URL.revokeObjectURL(img.src)
- btn.onclick=()=>download(URL.createObjectURL(blob),'Velocity.png');btn.setAttribute('aria-label','Download photo');btn.append(img);target.append(btn)
- }
- }catch{setNotice('Photo storage is unavailable in this browser.')}
+async function loadGallery() {
+  try {
+    const photos = await gallery('read')
+    if (screen !== 'gallery') return
+    const target = $('#photos')
+    target.textContent = photos.length ? '' : 'Capture your first shot in Photo Mode.'
+    for (const blob of photos.reverse()) {
+      const img = new Image(),
+        btn = document.createElement('button')
+      img.style.width = '100%'
+      img.src = URL.createObjectURL(blob)
+      img.onload = () => URL.revokeObjectURL(img.src)
+      btn.onclick = () => download(URL.createObjectURL(blob), 'Velocity.png')
+      btn.setAttribute('aria-label', 'Download photo')
+      btn.append(img)
+      target.append(btn)
+    }
+  } catch {
+    setNotice('Photo storage is unavailable in this browser.')
+  }
 }
-function drawMap(){
- if(screen!=='map')return
- atlas.draw($('#atlas'),car,false)
- $('#mapActions').innerHTML=(atlas.waypoint!==null?UI.btn('clear','Clear pin')+UI.btn('travel','Fast travel','MapPin')+UI.btn('navigate','Navigate','Navigation','primary'):UI.btn('center','Recenter','LocateFixed')+UI.btn('back','Back','ArrowLeft','primary'))
+function drawMap() {
+  if (screen !== 'map') return
+  atlas.draw($('#atlas'), car, false)
+  $('#mapActions').innerHTML =
+    atlas.waypoint !== null
+      ? UI.btn('clear', 'Clear pin') +
+        UI.btn('travel', 'Fast travel', 'MapPin') +
+        UI.btn('navigate', 'Navigate', 'Navigation', 'primary')
+      : UI.btn('center', 'Recenter', 'LocateFixed') + UI.btn('back', 'Back', 'ArrowLeft', 'primary')
 }
-function back(){
- if(hiddenTools){hiddenTools=false;render();return}
- if(playing()){show('pause');return}
- if(screen==='home')return
- const dest=stack.pop()||'home'
- if(screen==='result'||(!run().valid&&dest==='drive'))show('home')
- else show(dest,true)
+function back() {
+  if (hiddenTools) {
+    hiddenTools = false
+    render()
+    return
+  }
+  if (playing()) {
+    show('pause')
+    return
+  }
+  if (screen === 'home') return
+  const dest = stack.pop() || 'home'
+  if (screen === 'result' || (!run().valid && dest === 'drive')) show('home')
+  else show(dest, true)
 }
-function launch(j:number,s=modes[j].start,resume=false){
- if(!resume){
-  d.run={valid:true,mode:j,s,d:1.85,angle:0,time:0,gate:0,penalty:0}
-  if(j===6){d.camera=5;d.hour=17.25;d.weather=0}
-  else if(d.camera===5&&j>0)d.camera=0
- }
- checkpoints=gates(j)
- car.reset(s,run().d,run().angle);countdown=modes[j].gold&&!resume?3:0
- sim.light=d.hour<6||d.hour>=18;sim.indicator=0;sim.world.traffic.forEach(t=>t.userData.started=false)
- sim.world.stream(s);record();show('drive')
- if(!touch()&&!resume&&!countdown)setNotice('WASD to drive   ·   C camera   ·   M map   ·   Esc pause',3100)
+function launch(j: number, s = modes[j].start, resume = false) {
+  clean = 0
+  if (!resume) {
+    d.run = { valid: true, mode: j, s, d: 1.85, angle: 0, time: 0, gate: 0, penalty: 0 }
+    if (j === 6) {
+      d.camera = 5
+      d.hour = 17.25
+      d.weather = 0
+    } else if (d.camera === 5 && j > 0) d.camera = 0
+  }
+  checkpoints = gates(j)
+  car.reset(s, run().d, run().angle)
+  countdown = modes[j].gold && !resume ? 3 : 0
+  sim.light = d.hour < 6 || d.hour >= 18
+  sim.indicator = 0
+  sim.world.traffic.forEach((t) => (t.userData.started = false))
+  sim.world.stream(s)
+  record()
+  show('drive')
+  if (!touch() && !resume && !countdown)
+    setNotice('WASD to drive   ·   C camera   ·   M map   ·   Esc pause', 3100)
 }
-function inspect(j:number){
- const poses=[[.75,.23,6.7],[0,.15,6.1],[Math.PI,.18,6.1],[Math.PI/2,.11,7.7],[-Math.PI/2,.1,7.7],[0,1.568,9.5],[0,0,0],[1.49,.1,1.62]]
- sim.view=j;[sim.orbit,sim.tilt,sim.distance]=poses[j];sim.initCam=true
+function inspect(j: number) {
+  const poses = [
+    [0.75, 0.23, 6.7],
+    [0, 0.15, 6.1],
+    [Math.PI, 0.18, 6.1],
+    [Math.PI / 2, 0.11, 7.7],
+    [-Math.PI / 2, 0.1, 7.7],
+    [0, 1.568, 9.5],
+    [0, 0, 0],
+    [1.49, 0.1, 1.62],
+  ]
+  sim.view = j
+  ;[sim.orbit, sim.tilt, sim.distance] = poses[j]
+  sim.initCam = true
 }
-function ready(action:string){
- if(sceneReady)return true
- if(failed){setNotice('3D unavailable. Enable WebGL 2 and reload the game.',6000);return false}
- pending=action;setNotice('Loading the R8 and Alpine region…',30000);return false
+function ready(action: string) {
+  if (sceneReady) return true
+  if (failed) {
+    setNotice('3D unavailable. Enable WebGL 2 and reload the game.', 6000)
+    return false
+  }
+  pending = action
+  setNotice('Loading the R8 and Alpine region…', 30000)
+  return false
 }
-function act(action:string){
- if(!action)return
- audio.init();audio.fx()
- const [id,arg]=action.split('-')
- if(['photo','garage','mode','continue','restart','go','guest','navigate','travel','drive'].includes(id)&&!ready(action))return
- if(id==='mode'||id==='start'||id==='continue'||id==='navigate'||id==='travel'){
-  nextAction=id==='start'?'mode-0':action
-  if(!d.setup){show('setup');return}
-  begin(nextAction);return
- }
- switch(id){
- case 'go':case 'guest':d.setup=true;d.name=d.name.trim()||'Driver 01';save();begin(nextAction);break
- case 'back':back();break
- case 'home':case 'title':case 'modes':case 'settings':case 'profile':case 'credits':case 'controls':case 'conditions':case 'gallery':show(id);break
- case 'map':atlas.reset();show('map');break
- case 'pause':show('pause');break
- case 'resume':show('drive');break
- case 'drive':if(stack.includes('pause'))show('drive');else act(run().valid?'continue':'start');break
- case 'restart':atlas.waypoint=null;launch(mode());break
- case 'mute':d.muted=!d.muted;save();render();break
- case 'fullscreen':void (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch(()=>setNotice('Fullscreen is unavailable here.'));break
- case 'garage':inspect(0);show('garage');break
- case 'photo':sim.photo={...photoDefault};show('photo');break
- case 'photoReset':sim.photo={...photoDefault};render();break
- case 'hide':case 'inspect':case 'reveal':hiddenTools=!hiddenTools;render();break
- case 'capture':capture();break
- case 'camera':d.camera=(d.camera+1)%cameras.length;sim.initCam=true;sim.look=0;sim.elevation=0;sim.zoom=1;save();setNotice(cameras[d.camera]);if(screen==='pause')render();break
- case 'lights':sim.light=!sim.light;setNotice(sim.light?'Headlights on':'Headlights off');break
- case 'leftSignal':case 'rightSignal':{const turn=id==='leftSignal'?1:2;sim.indicator=sim.indicator===turn?0:turn;break}
- case 'up':case 'down':car.change(id==='up'?1:-1);break
- case 'reset':car.reset(car.s);sim.initCam=true;if(checkpoints.length)run().penalty+=3;setNotice('Car reset'+(checkpoints.length?'  ·  +3 s':''));break
- case 'paint':d.car.paint=arg;d.car.finish=arg==='#171717'?1:0;sim.car.apply();save();render();break
- case 'stock':d.car={...stock};sim.car.apply();save();render();break
- case 'key':keyBinding=arg;setNotice('Press a new key. Escape cancels.',15000);break
- case 'bindings':d.keys={...bindings};save();render();break
- case 'center':atlas.reset();drawMap();break
- case 'plus':case 'minus':atlas.scale(id==='plus'?1.3:.77);drawMap();break
- case 'loc':atlas.waypoint=locations[Number(arg)][0]+car.s-local(car.s);drawMap();break
- case 'clear':atlas.waypoint=null;drawMap();break
- case 'save':setNotice(record()?'Saved on this device':'Browser storage unavailable');break
- case 'export':record();exportData();break
- case 'import':$('#file').click();break
- case 'resetSave':show('confirm');break
- case 'erase':restore();void gallery('clear').catch(()=>{});reapply();break
- }
+function act(action: string) {
+  if (!action) return
+  audio.init()
+  audio.fx()
+  const [id, arg] = action.split('-')
+  if (
+    [
+      'photo',
+      'garage',
+      'mode',
+      'continue',
+      'restart',
+      'go',
+      'guest',
+      'navigate',
+      'travel',
+      'drive',
+    ].includes(id) &&
+    !ready(action)
+  )
+    return
+  if (id === 'mode' || id === 'start' || id === 'continue' || id === 'navigate' || id === 'travel') {
+    nextAction = id === 'start' ? 'mode-0' : action
+    if (!d.setup) {
+      show('setup')
+      return
+    }
+    begin(nextAction)
+    return
+  }
+  switch (id) {
+    case 'go':
+    case 'guest':
+      d.setup = true
+      d.name = d.name.trim() || 'Driver 01'
+      save()
+      begin(nextAction)
+      break
+    case 'back':
+      back()
+      break
+    case 'home':
+    case 'title':
+    case 'modes':
+    case 'settings':
+    case 'profile':
+    case 'credits':
+    case 'controls':
+    case 'conditions':
+    case 'gallery':
+      show(id)
+      break
+    case 'map':
+      atlas.reset()
+      show('map')
+      break
+    case 'pause':
+      show('pause')
+      break
+    case 'resume':
+      show('drive')
+      break
+    case 'drive':
+      if (stack.includes('pause')) show('drive')
+      else act(run().valid ? 'continue' : 'start')
+      break
+    case 'restart':
+      atlas.waypoint = null
+      launch(mode())
+      break
+    case 'mute':
+      d.muted = !d.muted
+      save()
+      render()
+      break
+    case 'fullscreen':
+      void (
+        document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.documentElement.requestFullscreen?.()
+      )?.catch(() => setNotice('Fullscreen is unavailable here.'))
+      break
+    case 'garage':
+      inspect(0)
+      show('garage')
+      break
+    case 'photo':
+      sim.photo = { ...photoDefault }
+      show('photo')
+      break
+    case 'photoReset':
+      sim.photo = { ...photoDefault }
+      render()
+      break
+    case 'hide':
+    case 'inspect':
+    case 'reveal':
+      hiddenTools = !hiddenTools
+      render()
+      break
+    case 'capture':
+      capture()
+      break
+    case 'camera':
+      d.camera = (d.camera + 1) % cameras.length
+      sim.initCam = true
+      sim.look = 0
+      sim.elevation = 0
+      sim.zoom = 1
+      save()
+      setNotice(cameras[d.camera])
+      if (screen === 'pause') render()
+      break
+    case 'lights':
+      sim.light = !sim.light
+      setNotice(sim.light ? 'Headlights on' : 'Headlights off')
+      break
+    case 'leftSignal':
+    case 'rightSignal': {
+      const turn = id === 'leftSignal' ? 1 : 2
+      sim.indicator = sim.indicator === turn ? 0 : turn
+      break
+    }
+    case 'up':
+    case 'down':
+      car.change(id === 'up' ? 1 : -1)
+      break
+    case 'reset':
+      car.reset(car.s)
+      sim.initCam = true
+      if (checkpoints.length) run().penalty += 3
+      setNotice('Car reset' + (checkpoints.length ? '  ·  +3 s' : ''))
+      break
+    case 'paint':
+      d.car.paint = arg
+      d.car.finish = arg === '#171717' ? 1 : 0
+      sim.car.apply()
+      save()
+      render()
+      break
+    case 'stock':
+      d.car = { ...stock }
+      sim.car.apply()
+      save()
+      render()
+      break
+    case 'key':
+      keyBinding = arg
+      setNotice('Press a new key. Escape cancels.', 15000)
+      break
+    case 'bindings':
+      d.keys = { ...bindings }
+      save()
+      render()
+      break
+    case 'center':
+      atlas.reset()
+      drawMap()
+      break
+    case 'plus':
+    case 'minus':
+      atlas.scale(id === 'plus' ? 1.3 : 0.77)
+      drawMap()
+      break
+    case 'loc':
+      atlas.waypoint = locations[Number(arg)][0] + car.s - local(car.s)
+      drawMap()
+      break
+    case 'clear':
+      atlas.waypoint = null
+      drawMap()
+      break
+    case 'save':
+      setNotice(record() ? 'Saved on this device' : 'Browser storage unavailable')
+      break
+    case 'export':
+      record()
+      exportData()
+      break
+    case 'import':
+      $('#file').click()
+      break
+    case 'resetSave':
+      show('confirm')
+      break
+    case 'erase':
+      restore()
+      void gallery('clear').catch(() => {})
+      reapply()
+      break
+  }
 }
-function begin(action:string){
- const [id,arg]=action.split('-')
- if(id==='travel'){const s=atlas.waypoint??0;atlas.waypoint=null;launch(0,s)}
- else if(id==='navigate'){
-  if(run().valid&&mode()===0)launch(0,car.s,true);else launch(0,car.s)
-  if(atlas.waypoint!==null&&car.s>atlas.waypoint){car.reset(car.s,-1.85,Math.PI);sim.initCam=true}
- }else if(id==='continue')launch(mode(),run().s,true)
- else{atlas.waypoint=null;launch(Number(arg))}
+function begin(action: string) {
+  const [id, arg] = action.split('-')
+  if (id === 'travel') {
+    const s = atlas.waypoint ?? 0
+    atlas.waypoint = null
+    launch(0, s)
+  } else if (id === 'navigate') {
+    if (run().valid && mode() === 0) launch(0, car.s, true)
+    else launch(0, car.s)
+    if (atlas.waypoint !== null && car.s > atlas.waypoint) {
+      car.reset(car.s, -1.85, Math.PI)
+      sim.initCam = true
+    }
+  } else if (id === 'continue') launch(mode(), run().s, true)
+  else {
+    atlas.waypoint = null
+    launch(Number(arg))
+  }
 }
-function reapply(){
- save();sim?.car.apply();sim?.configure();car.reset(run().s,run().d,run().angle);checkpoints=gates(mode());show('home')
+function reapply() {
+  save()
+  sim?.car.apply()
+  sim?.configure()
+  car.reset(run().s, run().d, run().angle)
+  checkpoints = gates(mode())
+  show('home')
 }
-function capture(){
- sim.frame(car,0,'photo',mode())
- sim.canvas.toBlob(async blob=>{
-  if(!blob)return setNotice('Capture unavailable')
-  download(URL.createObjectURL(blob),'Velocity-'+Date.now()+'.png')
-  try{await gallery('add',blob);d.photos++;checkMissions();record();setNotice('Photo saved to collection')}catch{setNotice('Photo downloaded. Local album unavailable.')}
- })
+function capture() {
+  // Capture the same frame without any DOM controls or a panel's composition offset.
+  const tools = document.querySelector<HTMLElement>('.studio-tools')
+  if (tools) tools.hidden = true
+  if (tools) tools.style.display = 'none'
+  sim.frame(car, 0, 'photo', mode())
+  if (tools) {
+    tools.hidden = false
+    tools.style.display = ''
+  }
+  sim.canvas.toBlob(async (blob) => {
+    if (!blob) return setNotice('Capture unavailable')
+    download(URL.createObjectURL(blob), 'Velocity-' + Date.now() + '.png')
+    try {
+      await gallery('add', blob)
+      d.photos++
+      checkMissions()
+      record()
+      setNotice('Photo saved to collection')
+    } catch {
+      setNotice('Photo downloaded. Local album unavailable.')
+    }
+  })
 }
-ui.addEventListener('click',e=>{
- const target=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]')
- if(target){target.blur();act(target.dataset.act!)}
- else if((e.target as HTMLElement).classList.contains('shade'))back()
+ui.addEventListener('click', (e) => {
+  const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]')
+  if (target) {
+    target.blur()
+    act(target.dataset.act!)
+  } else if ((e.target as HTMLElement).classList.contains('shade')) back()
 })
-ui.addEventListener('input',e=>{
- const el=e.target as HTMLInputElement,key=el.dataset.field;if(!key)return
- const [group,name]=key.split('.')
- const obj:any=group==='car'?d.car:group==='photo'?sim.photo:d
- const value=el.type==='checkbox'?el.checked:el.type==='text'||el.type==='color'?el.value:Number(el.value)
- if(key==='view')inspect(value as number);else obj[name||group]=value
- if(el.type==='range')el.nextElementSibling!.textContent=key==='hour'?UI.clock():String(value)
- if(group==='car')sim.car.apply()
- if(key==='shadows'||key==='quality')sim?.configure()
- if(key==='res')sim?.resize()
- if(key==='contrast'||key==='scale')applyPrefs()
+ui.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement,
+    key = el.dataset.field
+  if (!key) return
+  const [group, name] = key.split('.')
+  const obj: any = group === 'car' ? d.car : group === 'photo' ? sim.photo : d
+  const value =
+    el.type === 'checkbox'
+      ? el.checked
+      : el.type === 'text' || el.type === 'color'
+        ? el.value
+        : Number(el.value)
+  if (key === 'view') inspect(value as number)
+  else obj[name || group] = value
+  if (el.type === 'range')
+    el.nextElementSibling!.textContent = key === 'hour' ? UI.clock() : String(value)
+  if (group === 'car') sim.car.apply()
+  if (key === 'shadows' || key === 'quality') sim?.configure()
+  if (key === 'res') sim?.resize()
+  if (key === 'contrast' || key === 'scale') applyPrefs()
 
- save()
+  save()
 })
-ui.addEventListener('change',async e=>{
- const el=e.target as HTMLInputElement
- if(el.dataset.field==='name'&&!d.name.trim()){d.name='Driver 01';el.value=d.name;save()}
- if(el.id==='file'&&el.files?.length)try{
-  if(el.files[0].size>200000)throw Error('Invalid save')
-  const loaded=parse(await el.files[0].text())
-  Object.assign(d,loaded);reapply();setNotice('Save imported')
- }catch{setNotice('Could not read this save. Current progress kept.')}
+ui.addEventListener('change', async (e) => {
+  const el = e.target as HTMLInputElement
+  if (el.dataset.field === 'name' && !d.name.trim()) {
+    d.name = 'Driver 01'
+    el.value = d.name
+    save()
+  }
+  if (el.id === 'file' && el.files?.length)
+    try {
+      if (el.files[0].size > 200000) throw Error('Invalid save')
+      const loaded = parse(await el.files[0].text())
+      Object.assign(d, loaded)
+      reapply()
+      setNotice('Save imported')
+    } catch {
+      setNotice('Could not read this save. Current progress kept.')
+    }
 })
-function checkMissions(gold=false){
- const met=[d.distance>=1000,d.discovered.length>=5,d.completed.includes(3),d.photos>0,gold]
- met.forEach((yes,i)=>{if(yes&&!d.achieved.includes(i)){d.achieved.push(i);d.xp+=50;setNotice(UI.missions[i]+'  ·  +50 XP')}})
+function checkMissions(gold = false) {
+  const met = [
+    d.distance >= 1000,
+    d.discovered.length >= 5,
+    d.completed.includes(3),
+    d.photos > 0,
+    gold,
+    clean >= 500,
+  ]
+  met.forEach((yes, i) => {
+    if (yes && !d.achieved.includes(i)) {
+      d.achieved.push(i)
+      d.xp += 50
+      setNotice(UI.missions[i] + '  ·  +50 XP')
+    }
+  })
 }
-function finish(){
- const m=modes[mode()],t=run().time+run().penalty,pb=!d.best[mode()]||t<d.best[mode()]
- medal=!m.gold?'Route complete':t<=m.gold?'Gold':t<=m.gold*1.36?'Silver':'Bronze'
- if(pb)d.best[mode()]=t
- if(!d.completed.includes(mode()))d.completed.push(mode())
- d.wins++;d.xp+=m.xp;run().valid=false;checkMissions(medal==='Gold');save()
- score='<h2>'+m.name+'</h2><p>'+UI.time(t)+' · '+run().penalty+'s penalty · +'+m.xp+' XP</p><h3>'+(pb?'New personal best':'Best · '+UI.time(d.best[mode()]))+'</h3>'
- audio.fx(1300,.48,.3);show('result')
+function finish() {
+  const m = modes[mode()],
+    t = run().time + run().penalty,
+    pb = !d.best[mode()] || t < d.best[mode()]
+  medal = !m.gold ? 'Route complete' : t <= m.gold ? 'Gold' : t <= m.gold * 1.36 ? 'Silver' : 'Bronze'
+  if (pb) d.best[mode()] = t
+  if (!d.completed.includes(mode())) d.completed.push(mode())
+  d.wins++
+  d.xp += m.xp
+  run().valid = false
+  checkMissions(medal === 'Gold')
+  save()
+  score =
+    '<h2>' +
+    m.name +
+    '</h2><p>' +
+    UI.time(t) +
+    ' · ' +
+    run().penalty +
+    's penalty · +' +
+    m.xp +
+    ' XP</p><h3>' +
+    (pb ? 'New personal best' : 'Best · ' + UI.time(d.best[mode()])) +
+    '</h3>'
+  audio.fx(1300, 0.48, 0.3)
+  show('result')
 }
-function crash(){
- audio.fx(0,.34,.72);clean=0
- if(checkpoints.length){run().penalty+=3;setNotice('Contact  ·  +3 s')}
- activeGamepad?.vibrationActuator?.playEffect('dual-rumble',{duration:175,weakMagnitude:.35,strongMagnitude:.56}).catch(()=>{})
+function crash() {
+  audio.fx(0, 0.34, 0.72)
+  clean = 0
+  if (checkpoints.length) {
+    run().penalty += 3
+    setNotice('Contact  ·  +3 s')
+  }
+  activeGamepad?.vibrationActuator
+    ?.playEffect('dual-rumble', { duration: 175, weakMagnitude: 0.35, strongMagnitude: 0.56 })
+    .catch(() => {})
 }
-function step(h:number){
- if(countdown>0){countdown=Math.max(0,countdown-h);return}
- const before=car.travel
- if(car.step(h,driveInput,d,sim.wet,sim.snow))crash()
- run().time+=h;d.distance+=car.travel-before;clean+=car.travel-before;d.high=Math.max(d.high,Math.abs(car.speed)*3.6)
- if(d.cycle)d.hour=mod(d.hour+h/110,24)
- if(d.dynamic&&Math.floor(run().time/135)!==Math.floor((run().time-h)/135))d.weather=Math.floor(Math.random()*weather.length)
- const cp=checkpoints[run().gate]
- if(cp&&car.s>=cp.s-(mode()===5&&run().gate===5?3:0)){
-  if(mode()===5){
-   if(run().gate===5){
-    if(car.s>cp.s+4){car.reset(cp.s-16);run().penalty+=4;sim.initCam=true;setNotice('Stop in the box  ·  +4 s');return}
-    if(Math.abs(car.speed)>.48||Math.abs(car.d)>1.5)return
-   }else if(Math.abs(car.d-cp.d)>1.33){run().penalty+=3;setNotice('Missed cones  ·  +3 s')}
-  }else if(Math.abs(car.d)>4.35){run().penalty+=2;setNotice('Wide gate  ·  +2 s')}
-  audio.fx(1150,.17);run().gate++
-  if(run().gate===checkpoints.length){finish();return}
- }
- if(atlas.waypoint!==null&&Math.abs(car.s-atlas.waypoint)<10){atlas.waypoint=null;setNotice('Waypoint reached');audio.fx(950,.35)}
- const zone=region(car.s),index=locations.indexOf(zone)
- if(!d.discovered.includes(index)&&Math.abs(local(car.s)-zone[0])<45){
-  d.discovered.push(index);d.xp+=25
-  if(index>0)setNotice(zone[1]+' discovered  ·  +25 XP')
- }
+function step(h: number) {
+  if (countdown > 0) {
+    countdown = Math.max(0, countdown - h)
+    return
+  }
+  const before = car.travel
+  if (car.step(h, driveInput, d, sim.wet, sim.snow)) crash()
+  run().time += h
+  d.distance += car.travel - before
+  clean += car.travel - before
+  d.high = Math.max(d.high, Math.abs(car.speed) * 3.6)
+  if (d.cycle) d.hour = mod(d.hour + h / 110, 24)
+  if (d.dynamic && Math.floor(run().time / 135) !== Math.floor((run().time - h) / 135))
+    d.weather = Math.floor(Math.random() * weather.length)
+  const cp = checkpoints[run().gate]
+  if (cp && car.s >= cp.s - (mode() === 5 && run().gate === 5 ? 3 : 0)) {
+    if (mode() === 5) {
+      if (run().gate === 5) {
+        if (car.s > cp.s + 4) {
+          car.reset(cp.s - 16)
+          run().penalty += 4
+          sim.initCam = true
+          setNotice('Stop in the box  ·  +4 s')
+          return
+        }
+        if (Math.abs(car.speed) > 0.48 || Math.abs(car.d) > 1.5) return
+      } else if (Math.abs(car.d - cp.d) > 1.33) {
+        run().penalty += 3
+        setNotice('Missed cones  ·  +3 s')
+      }
+    } else if (Math.abs(car.d) > 4.35) {
+      run().penalty += 2
+      setNotice('Wide gate  ·  +2 s')
+    }
+    audio.fx(1150, 0.17)
+    run().gate++
+    if (run().gate === checkpoints.length) {
+      finish()
+      return
+    }
+  }
+  if (atlas.waypoint !== null && Math.abs(car.s - atlas.waypoint) < 10) {
+    atlas.waypoint = null
+    setNotice('Waypoint reached')
+    audio.fx(950, 0.35)
+  }
+  const zone = region(car.s),
+    index = locations.indexOf(zone)
+  if (!d.discovered.includes(index) && Math.abs(local(car.s) - zone[0]) < 45) {
+    d.discovered.push(index)
+    d.xp += 25
+    if (index > 0) setNotice(zone[1] + ' discovered  ·  +25 XP')
+  }
 }
-function updateHUD(){
- if(!playing())return
- const speed=Math.round(Math.abs(car.speed)*(d.mph?2.237:3.6)),next=checkpoints[run().gate]
- $('#speed').textContent=String(speed).padStart(3,'0')
- $('#gear').textContent=car.speed<-.12?'R':String(car.gear)
- $('.rev b').style.width=(car.rpm/86.5)+'%'
- $('#region').textContent=region(car.s)[1]
- $('#telemetry').textContent=Math.round(car.rpm)+' RPM  ·  '+(d.abs?'ABS  ':'')+(d.tc?'TC  ':'')+(d.manual?'MT':'AT')+(sim.light?'  ◉':'')
- $('#weather').textContent=weather[d.weather]+'   '+UI.clock()+'   ·   '+(car.travel/1000).toFixed(1)+' km'
- $('#count').textContent=countdown?String(Math.ceil(countdown)):''
- $('#mission').textContent=next?(mode()===5&&run().gate===5?'Park':(run().gate+1)+' / 6')+'  ·  '+Math.ceil(Math.max(0,next.s-car.s))+' m  ·  '+UI.time(run().time+run().penalty):atlas.waypoint!==null?'Waypoint  ·  '+Math.ceil(Math.abs(atlas.waypoint-car.s))+' m':sim.indicator===1?'←':sim.indicator===2?'→':''
- atlas.draw($('#mini'),car,true,next?.s)
+function updateHUD() {
+  if (!playing()) return
+  const speed = Math.round(Math.abs(car.speed) * (d.mph ? 2.237 : 3.6)),
+    next = checkpoints[run().gate]
+  $('#speed').textContent = String(speed).padStart(3, '0')
+  $('#gear').textContent = car.speed < -0.12 ? 'R' : String(car.gear)
+  $('.rev b').style.width = car.rpm / 86.5 + '%'
+  $('#region').textContent = onSpur(car.s, car.d) ? 'Serein Scenic Spur' : region(car.s)[1]
+  $('#telemetry').textContent =
+    Math.round(car.rpm) +
+    ' RPM  ·  ' +
+    (d.abs ? 'ABS  ' : '') +
+    (d.tc ? 'TC  ' : '') +
+    (d.manual ? 'MT' : 'AT') +
+    (sim.light ? '  ◉' : '')
+  $('[data-act=lights]').classList.toggle('on', sim.light)
+  $('#weather').textContent =
+    weather[d.weather] + '   ' + UI.clock() + '   ·   ' + (car.travel / 1000).toFixed(1) + ' km'
+  $('#count').textContent = countdown ? String(Math.ceil(countdown)) : ''
+  $('#mission').textContent = next
+    ? (mode() === 5 && run().gate === 5 ? 'Park' : run().gate + 1 + ' / 6') +
+      '  ·  ' +
+      Math.ceil(Math.max(0, next.s - car.s)) +
+      ' m  ·  ' +
+      UI.time(run().time + run().penalty)
+    : atlas.waypoint !== null
+      ? 'Waypoint  ·  ' + Math.ceil(Math.abs(atlas.waypoint - car.s)) + ' m'
+      : sim.indicator === 1
+        ? '←'
+        : sim.indicator === 2
+          ? '→'
+          : ''
+  atlas.draw($('#mini'), car, true, next?.s)
 }
-function menuNav(delta:number){
- const list=Array.from(ui.querySelectorAll<HTMLButtonElement>('button')).filter(b=>b.offsetWidth>0)
- if(screen==='home')list.sort((a,b)=>Number(!!b.closest('nav'))-Number(!!a.closest('nav')))
- if(!list.length)return
- navIndex=navIndex===-1?delta<0?list.length-1:0:mod(navIndex+delta,list.length)
- list[navIndex].focus()
+function menuNav(delta: number) {
+  const list = Array.from(ui.querySelectorAll<HTMLButtonElement>('button')).filter(
+    (b) => b.offsetWidth > 0,
+  )
+  if (screen === 'home') list.sort((a, b) => Number(!!b.closest('nav')) - Number(!!a.closest('nav')))
+  if (!list.length) return
+  navIndex = navIndex === -1 ? (delta < 0 ? list.length - 1 : 0) : mod(navIndex + delta, list.length)
+  list[navIndex].focus()
 }
-document.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.altKey||e.metaKey)return
- if(keyBinding){
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return
+  if (keyBinding) {
+    e.preventDefault()
+    if (e.code !== 'Escape') {
+      const k = keyBinding as keyof typeof d.keys,
+        duplicate = (Object.keys(d.keys) as (keyof typeof d.keys)[]).find((k) => d.keys[k] === e.code)
+      if (duplicate) d.keys[duplicate] = d.keys[k]
+      d.keys[k] = e.code
+      save()
+    }
+    keyBinding = ''
+    setNotice('')
+    render()
+    return
+  }
+  if (e.code === 'Escape') {
+    back()
+    return
+  }
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+  if (!playing()) {
+    if (e.code === d.keys.pause && screen === 'pause') back()
+    else if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+      e.preventDefault()
+      menuNav(e.code === 'ArrowDown' ? 1 : -1)
+    } else if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement) && screen === 'home')
+      act(run().valid ? 'continue' : 'start')
+    return
+  }
   e.preventDefault()
-  if(e.code!=='Escape'){
-   const k=keyBinding as keyof typeof d.keys,duplicate=(Object.keys(d.keys) as (keyof typeof d.keys)[]).find(k=>d.keys[k]===e.code)
-   if(duplicate)d.keys[duplicate]=d.keys[k];d.keys[k]=e.code;save()
-  }
-  keyBinding='';setNotice('');render();return
- }
- if(e.code==='Escape'){back();return}
- if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
- if(!playing()){
-  if(e.code===d.keys.pause&&screen==='pause')back()
-  else if(e.code==='ArrowDown'||e.code==='ArrowUp'){e.preventDefault();menuNav(e.code==='ArrowDown'?1:-1)}
-  else if(e.code==='Enter'&&!(e.target instanceof HTMLButtonElement)&&screen==='home')act(run().valid?'continue':'start')
-  return
- }
- e.preventDefault();keys.add(e.code)
- const action=Object.keys(d.keys).find(k=>(d.keys as any)[k]===e.code)
- if(!e.repeat&&action&&!['gas','brake','left','right','hand','boost'].includes(action))act(action)
+  keys.add(e.code)
+  const action = Object.keys(d.keys).find((k) => (d.keys as any)[k] === e.code)
+  if (!e.repeat && action && !['gas', 'brake', 'left', 'right', 'hand', 'boost'].includes(action))
+    act(action)
 })
-document.addEventListener('keyup',e=>keys.delete(e.code))
-const drags=new Map<number,{x:number,y:number,startX:number,startY:number,type:string}>()
+document.addEventListener('keyup', (e) => keys.delete(e.code))
+const drags = new Map<number, { x: number; y: number; startX: number; startY: number; type: string }>()
 
-function deltaZoom(f:number){
- if(screen==='map'){atlas.scale(1/f);drawMap()}
- if(screen==='garage')sim.distance=clamp(sim.distance*f,1.3,13)
- if(screen==='photo')sim.photo.distance=clamp(sim.photo.distance*f,2.5,22)
- if(playing())sim.zoom=clamp(sim.zoom*f,.66,2.1)
-}
-document.addEventListener('wheel',e=>{if((e.target as HTMLElement).matches('#atlas,#scene')){e.preventDefault();deltaZoom(Math.exp(e.deltaY*.001))}},{passive:false})
-document.addEventListener('pointerdown',e=>{
- const el=e.target as HTMLElement,btn=el.closest<HTMLElement>('[data-pedal],#wheel')
- if(btn&&playing()){
-  e.preventDefault();btn.setPointerCapture(e.pointerId)
-  if(btn.dataset.pedal){pedals.set(e.pointerId,btn.dataset.pedal);btn.classList.add('held')}
-  else{const b=btn.getBoundingClientRect();turn=clamp((e.clientX-b.left-b.width/2)/b.width*1.75,-1,1);drags.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX-turn*b.width*.52,startY:e.clientY,type:'wheel'});btn.style.transform='rotate('+turn*90+'deg)'}
- }else if(el.id==='scene'||el.id==='atlas'){
-  el.setPointerCapture(e.pointerId);drags.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,type:el.id})
- }
-})
-document.addEventListener('pointermove',e=>{
- const p=drags.get(e.pointerId);if(!p)return
- const dx=e.clientX-p.x,dy=e.clientY-p.y
- const other=[...drags.values()].find(q=>q!==p&&q.type===p.type)
- if(other){
-  deltaZoom(Math.hypot(other.x-p.x,other.y-p.y)/Math.max(2,Math.hypot(other.x-e.clientX,other.y-e.clientY)))
- }else if(p.type==='wheel'){
-  const wheel=$('#wheel');if(wheel){turn=clamp((e.clientX-p.startX)/(wheel.offsetWidth*.52),-1,1);wheel.style.transform='rotate('+turn*92+'deg)'}
- }else if(p.type==='atlas'){atlas.dx+=dx;atlas.dy+=dy;drawMap()}
- else if(screen==='garage'){sim.orbit+=dx*.009;sim.tilt=clamp(sim.tilt+dy*.006,-.04,1.56)}
- else if(screen==='photo'){sim.photo.angle+=dx*.009;sim.photo.tilt=clamp(sim.photo.tilt+dy*.005,-.08,1.4)}
- else if(playing()){sim.look+=dx*.009;sim.elevation=clamp(sim.elevation+dy*.005,-.28,.72)}
- p.x=e.clientX;p.y=e.clientY
-})
-function endTouch(e:PointerEvent){
- const p=drags.get(e.pointerId),pedal=pedals.get(e.pointerId)
- if(pedal){pedals.delete(e.pointerId);document.querySelector('[data-pedal="'+pedal+'"]')?.classList.remove('held')}
- if(!p)return
- if(p.type==='wheel'){turn=0;if($('#wheel'))$('#wheel').style.transform=''}
- if(p.type==='atlas'&&screen==='map'&&Math.hypot(p.startX-p.x,p.startY-p.y)<6){
-  const b=$('#atlas').getBoundingClientRect();atlas.set(p.x-b.left,p.y-b.top);drawMap()
- }
- if(playing()&&p.type==='scene'){
-  if(e.pointerType==='touch'&&Math.abs(p.y-p.startY)>90&&Math.abs(p.x-p.startX)<36)act('camera')
-  if(d.camera!==6){sim.look=0;sim.elevation=0}
- }
- drags.delete(e.pointerId)
-}
-document.addEventListener('pointerup',endTouch);document.addEventListener('pointercancel',endTouch)
-document.addEventListener('contextmenu',e=>{if(playing())e.preventDefault()})
-function readInput(){
- activeGamepad=navigator.getGamepads?.()[0]??null
- const pad=activeGamepad,b=(j:number)=>pad?.buttons[j]?.value||0
- if(pad){
-  for(const j of [0,1,3,9,12,13]){
-   const down=b(j)>.5
-   if(down&&!gameButtons[j]){
-    if(playing()){if(j===9)act('pause');if(j===3)act('camera')}
-    else if(j===1||j===9)back()
-    else if(j===12||j===13)menuNav(j===12?-1:1)
-    else if(j===0){if(document.activeElement instanceof HTMLButtonElement)document.activeElement.click();else menuNav(1)}
-   }
-   gameButtons[j]=Number(down)
+function deltaZoom(f: number) {
+  if (screen === 'map') {
+    atlas.scale(1 / f)
+    drawMap()
   }
- }
- const pressed=(k:keyof typeof d.keys,arrow='')=>keys.has(d.keys[k])||keys.has(arrow)||[...pedals.values()].includes(k)
- const axis=pad?.axes[0]||0
- driveInput={gas:Math.max(+pressed('gas','ArrowUp'),b(7)),brake:Math.max(+pressed('brake','ArrowDown'),b(6)),reverse:[...pedals.values()].includes('reverse'),hand:pressed('hand')||b(0)>.5,boost:pressed('boost')||keys.has('ShiftRight'),steer:clamp(turn+Number(pressed('right','ArrowRight'))-Number(pressed('left','ArrowLeft'))+(Math.abs(axis)>d.deadzone?axis:0),-1,1)}
+  if (screen === 'garage') sim.distance = clamp(sim.distance * f, 1.3, 13)
+  if (screen === 'photo') sim.photo.distance = clamp(sim.photo.distance * f, 2.5, 22)
+  if (playing()) sim.zoom = clamp(sim.zoom * f, 0.66, 2.1)
 }
-let last=0,acc=0,lastHUD=0,lastAudio=0
-function frame(now:number){
- requestAnimationFrame(frame)
- if(document.hidden)return
- const delta=(now-last)/1000,cap=activeScene()?(sim?.lowPower?24:preset().fps):20
- if(delta<1/cap-.001)return
- last=now;const dt=Math.min(.15,delta)
- readInput()
- if(now-lastAudio>45){audio.update(car,playing(),driveInput.gas,mode()===6,screen==='home'||screen==='modes');lastAudio=now}
- if(!activeScene()||!sceneReady)return
- if(playing()){
-  acc+=dt
-  while(acc>=1/120&&playing()){step(1/120);acc-=1/120}
-  if(!playing())return
-  sim.brake=driveInput.brake>.1||driveInput.hand
-  if(now-lastHUD>52){updateHUD();lastHUD=now}
- }
- if(sim.frame(car,dt,playing()?'drive':screen==='garage'?'garage':'photo',mode(),checkpoints[run().gate],playing()?dt:0))crash()
- sim.performance(delta)
+document.addEventListener(
+  'wheel',
+  (e) => {
+    if ((e.target as HTMLElement).matches('#atlas,#scene')) {
+      e.preventDefault()
+      deltaZoom(Math.exp(e.deltaY * 0.001))
+    }
+  },
+  { passive: false },
+)
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target as HTMLElement,
+    btn = el.closest<HTMLElement>('[data-pedal],#wheel')
+  if (btn && playing()) {
+    e.preventDefault()
+    btn.setPointerCapture(e.pointerId)
+    if (btn.dataset.pedal) {
+      pedals.set(e.pointerId, btn.dataset.pedal)
+      btn.classList.add('held')
+    } else {
+      const b = btn.getBoundingClientRect()
+      turn = clamp(((e.clientX - b.left - b.width / 2) / b.width) * 1.75, -1, 1)
+      drags.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY,
+        startX: e.clientX - turn * b.width * 0.52,
+        startY: e.clientY,
+        type: 'wheel',
+      })
+      btn.style.transform = 'rotate(' + turn * 90 + 'deg)'
+    }
+  } else if (el.id === 'scene' || el.id === 'atlas') {
+    el.setPointerCapture(e.pointerId)
+    drags.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+      startX: e.clientX,
+      startY: e.clientY,
+      type: el.id,
+    })
+  }
+})
+document.addEventListener('pointermove', (e) => {
+  const p = drags.get(e.pointerId)
+  if (!p) return
+  const dx = e.clientX - p.x,
+    dy = e.clientY - p.y
+  const other = [...drags.values()].find((q) => q !== p && q.type === p.type)
+  if (other) {
+    deltaZoom(
+      Math.hypot(other.x - p.x, other.y - p.y) /
+        Math.max(2, Math.hypot(other.x - e.clientX, other.y - e.clientY)),
+    )
+  } else if (p.type === 'wheel') {
+    const wheel = $('#wheel')
+    if (wheel) {
+      turn = clamp((e.clientX - p.startX) / (wheel.offsetWidth * 0.52), -1, 1)
+      wheel.style.transform = 'rotate(' + turn * 92 + 'deg)'
+    }
+  } else if (p.type === 'atlas') {
+    atlas.dx += dx
+    atlas.dy += dy
+    drawMap()
+  } else if (screen === 'garage') {
+    sim.orbit += dx * 0.009
+    sim.tilt = clamp(sim.tilt + dy * 0.006, -0.04, 1.56)
+  } else if (screen === 'photo') {
+    sim.photo.angle += dx * 0.009
+    sim.photo.tilt = clamp(sim.photo.tilt + dy * 0.005, -0.08, 1.4)
+  } else if (playing()) {
+    sim.look += dx * 0.009
+    sim.elevation = clamp(sim.elevation + dy * 0.005, -0.28, 0.72)
+  }
+  p.x = e.clientX
+  p.y = e.clientY
+})
+function endTouch(e: PointerEvent) {
+  const p = drags.get(e.pointerId),
+    pedal = pedals.get(e.pointerId)
+  if (pedal) {
+    pedals.delete(e.pointerId)
+    document.querySelector('[data-pedal="' + pedal + '"]')?.classList.remove('held')
+  }
+  if (!p) return
+  if (p.type === 'wheel') {
+    turn = 0
+    if ($('#wheel')) $('#wheel').style.transform = ''
+  }
+  if (p.type === 'atlas' && screen === 'map' && Math.hypot(p.startX - p.x, p.startY - p.y) < 6) {
+    const b = $('#atlas').getBoundingClientRect()
+    atlas.set(p.x - b.left, p.y - b.top)
+    drawMap()
+  }
+  if (playing() && p.type === 'scene') {
+    if (e.pointerType === 'touch' && Math.abs(p.y - p.startY) > 90 && Math.abs(p.x - p.startX) < 36)
+      act('camera')
+    if (d.camera !== 6) {
+      sim.look = 0
+      sim.elevation = 0
+    }
+  }
+  drags.delete(e.pointerId)
 }
-window.addEventListener('blur',()=>{clearInput();if(playing())show('pause')})
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(playing())show('pause');record();audio.music.pause();void audio.ctx?.suspend()}else if(audio.ctx){void audio.ctx.resume();void audio.music.play().catch(()=>{})}})
-document.addEventListener('fullscreenchange',()=>{if(screen==='home')render()})
-addEventListener('resize',()=>{if(screen==='map')drawMap()})
-window.addEventListener('pagehide',record)
-setInterval(()=>{if(playing()){checkMissions();record()}},4500)
-async function start(){
- const boot=$('#boot'),progress=$<HTMLProgressElement>('#boot progress')
- car.reset(run().s,run().d,run().angle)
- render();requestAnimationFrame(frame)
- function status(n:number,label:string){progress.value=n;$('#boot small').textContent=label}
- status(26,'Preparing Alpine environment')
- const dismiss=()=>{boot.style.opacity='0';setTimeout(()=>boot.remove(),380)}
- const timeout=setTimeout(dismiss,2200)
- try{
-  await new Promise(r=>requestAnimationFrame(r))
-  sim=new Simulation();status(54,'Loading vehicle and lighting')
-  await sim.load();sceneReady=true
-  if(boot.isConnected)status(100,'Ready to drive')
-  if(pending){const a=pending;pending='';setNotice('');act(a)}
- }catch(err){failed=true;console.error(err);setNotice('3D loading failed. Check WebGL 2 and reload.',6500)}
- clearTimeout(timeout);setTimeout(dismiss,280)
+document.addEventListener('pointerup', endTouch)
+document.addEventListener('pointercancel', endTouch)
+document.addEventListener('contextmenu', (e) => {
+  if (playing()) e.preventDefault()
+})
+function readInput() {
+  activeGamepad = navigator.getGamepads?.()[0] ?? null
+  const pad = activeGamepad,
+    b = (j: number) => pad?.buttons[j]?.value || 0
+  if (pad) {
+    for (const j of [0, 1, 3, 9, 12, 13]) {
+      const down = b(j) > 0.5
+      if (down && !gameButtons[j]) {
+        if (playing()) {
+          if (j === 9) act('pause')
+          if (j === 3) act('camera')
+        } else if (j === 1 || j === 9) back()
+        else if (j === 12 || j === 13) menuNav(j === 12 ? -1 : 1)
+        else if (j === 0) {
+          if (document.activeElement instanceof HTMLButtonElement) document.activeElement.click()
+          else menuNav(1)
+        }
+      }
+      gameButtons[j] = Number(down)
+    }
+  }
+  const pressed = (k: keyof typeof d.keys, arrow = '') =>
+    keys.has(d.keys[k]) || keys.has(arrow) || [...pedals.values()].includes(k)
+  const axis = pad?.axes[0] || 0
+  driveInput = {
+    gas: Math.max(+pressed('gas', 'ArrowUp'), b(7)),
+    brake: Math.max(+pressed('brake', 'ArrowDown'), b(6)),
+    reverse: [...pedals.values()].includes('reverse'),
+    hand: pressed('hand') || b(0) > 0.5,
+    boost: pressed('boost') || keys.has('ShiftRight'),
+    steer: clamp(
+      turn +
+        Number(pressed('right', 'ArrowRight')) -
+        Number(pressed('left', 'ArrowLeft')) +
+        (Math.abs(axis) > d.deadzone ? axis : 0),
+      -1,
+      1,
+    ),
+  }
+}
+let last = 0,
+  acc = 0,
+  lastHUD = 0,
+  lastAudio = 0
+function frame(now: number) {
+  requestAnimationFrame(frame)
+  if (document.hidden) return
+  const delta = (now - last) / 1000,
+    cap = activeScene() ? (sim?.lowPower ? 24 : preset().fps) : 20
+  if (delta < 1 / cap - 0.001) return
+  last = now
+  const dt = Math.min(0.15, delta)
+  readInput()
+  if (now - lastAudio > 45) {
+    audio.update(
+      car,
+      playing(),
+      driveInput.gas,
+      mode() === 6,
+      screen === 'home' || screen === 'modes',
+      sim?.world.traffic,
+    )
+    lastAudio = now
+  }
+  if (!activeScene() || !sceneReady) return
+  if (playing()) {
+    acc += dt
+    while (acc >= 1 / 120 && playing()) {
+      step(1 / 120)
+      acc -= 1 / 120
+    }
+    if (!playing()) return
+    sim.brake = driveInput.brake > 0.1 || driveInput.hand
+    if (now - lastHUD > 52) {
+      updateHUD()
+      lastHUD = now
+    }
+  }
+  if (
+    sim.frame(
+      car,
+      dt,
+      playing() ? 'drive' : screen === 'garage' ? 'garage' : 'photo',
+      mode(),
+      checkpoints[run().gate],
+      playing() ? dt : 0,
+    )
+  )
+    crash()
+  sim.performance(Math.min(0.19, delta))
+}
+window.addEventListener('blur', () => {
+  clearInput()
+  if (playing()) show('pause')
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (playing()) show('pause')
+    record()
+    audio.music.pause()
+    void audio.ctx?.suspend()
+  } else if (audio.ctx) {
+    void audio.ctx.resume()
+    void audio.music.play().catch(() => {})
+  }
+})
+document.addEventListener('fullscreenchange', () => {
+  if (screen === 'home') render()
+})
+addEventListener('resize', () => {
+  if (screen === 'map') drawMap()
+})
+window.addEventListener('pagehide', record)
+setInterval(() => {
+  if (playing()) {
+    checkMissions()
+    record()
+  }
+}, 4500)
+async function start() {
+  const boot = $('#boot'),
+    progress = $<HTMLProgressElement>('#boot progress')
+  car.reset(run().s, run().d, run().angle)
+  render()
+  requestAnimationFrame(frame)
+  function status(n: number, label: string) {
+    progress.value = n
+    $('#boot small').textContent = label
+  }
+  status(26, 'Preparing Alpine environment')
+  const dismiss = () => {
+    boot.style.opacity = '0'
+    setTimeout(() => boot.remove(), 380)
+  }
+  const timeout = setTimeout(dismiss, 2200)
+  try {
+    await new Promise((r) => requestAnimationFrame(r))
+    sim = new Simulation()
+    status(54, 'Loading vehicle and lighting')
+    await sim.load()
+    sceneReady = true
+    if (boot.isConnected) status(100, 'Ready to drive')
+    if (pending) {
+      const a = pending
+      pending = ''
+      setNotice('')
+      act(a)
+    }
+  } catch (err) {
+    failed = true
+    console.error(err)
+    setNotice('3D loading failed. Check WebGL 2 and reload.', 6500)
+  }
+  clearTimeout(timeout)
+  setTimeout(dismiss, 280)
 }
 void start()

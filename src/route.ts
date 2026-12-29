@@ -1,55 +1,218 @@
-export const clamp=(n:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n))
-export const mix=(a:number,b:number,t:number)=>a+(b-a)*t
-export function random(seed:number){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
-export const mod=(a:number,b:number)=>(a%b+b)%b
-export const length=5600, local=(s:number)=>mod(s,length)
-export const locations=[
- [0,'Alpine Valley','Garage'],[420,'Lake Serein','Viewpoint'],[760,'Serein Viaduct','Bridge'],[1080,'Silver Pines','Forest'],[1510,'Nordlicht Lodge','Resort'],[1860,'Arolla Pass','Mountain'],[2340,'Eagle Bend','Hairpin'],[2850,'Glacier Ridge','Snow'],[3310,'Summit Lookout','Viewpoint'],[3800,'Icefall Gallery','Tunnel'],[4180,'Falcon Ridge','Descent'],[4820,'Pine Hollow','Forest'],[5280,'Valley Run','Meadow']
+export const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t
+export function random(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+export const mod = (a: number, b: number) => ((a % b) + b) % b
+export const length = 5600,
+  local = (s: number) => mod(s, length)
+export const locations = [
+  [0, 'Alpine Valley', 'Garage'],
+  [420, 'Lake Serein', 'Viewpoint'],
+  [760, 'Serein Viaduct', 'Bridge'],
+  [1080, 'Silver Pines', 'Forest'],
+  [1510, 'Nordlicht Lodge', 'Resort'],
+  [1860, 'Arolla Pass', 'Mountain'],
+  [2340, 'Eagle Bend', 'Hairpin'],
+  [2850, 'Glacier Ridge', 'Snow'],
+  [3310, 'Summit Lookout', 'Viewpoint'],
+  [3800, 'Icefall Gallery', 'Tunnel'],
+  [4180, 'Falcon Ridge', 'Descent'],
+  [4820, 'Pine Hollow', 'Forest'],
+  [5280, 'Valley Run', 'Meadow'],
 ] as const
-export const region=(s:number)=>local(s)>length-60?locations[0]:locations.reduce((a,v)=>local(s)>=v[0]-60?v:a,locations[0] as typeof locations[number])
+export const region = (s: number) =>
+  local(s) > length - 60
+    ? locations[0]
+    : locations.reduce(
+        (a, v) => (local(s) >= v[0] - 60 ? v : a),
+        locations[0] as (typeof locations)[number],
+      )
 // Cubic Hermite interpolation in arc length. Headings vary independently of grade.
-const keys=[[0,0,0],[105,0,2],[230,-34,5],[410,23,8],[540,38,8],[685,0,8],[840,0,8],[1020,-46,9],[1170,24,18],[1270,43,22],[1430,-5,25],[1580,-12,26],[1750,38,29],[1900,74,46],[2080,88,67],[2190,82,82],[2300,-72,94],[2470,-85,112],[2580,65,127],[2740,73,146],[2860,-44,155],[3000,-60,173],[3150,3,186],[3280,14,194],[3410,-25,194],[3520,4,188],[3680,-42,168],[3760,-40,159],[3910,-40,140],[4050,11,123],[4160,63,112],[4320,69,90],[4450,-65,78],[4590,-63,60],[4730,35,44],[4970,61,25],[5130,-42,13],[5350,-40,7],[5460,12,2],[5600,0,0]]
-function spline(s:number,j:number){
- let i=1;while(i<keys.length-1&&s>keys[i][0])i++
- const a=keys[i-1],b=keys[i],p=keys[i-2]||a,q=keys[i+1]||b,h=b[0]-a[0],t=(s-a[0])/h
- return mix(a[j],b[j],t*t*(3-2*t))+h*t*(1-t)*((1-t)*(b[j]-p[j])/(b[0]-p[0])-t*(q[j]-a[j])/(q[0]-a[0]))
-}
-const samples=[] as {x:number,z:number,y:number,a:number,bank:number}[]
-let x=0,z=0
-for(let i=0;i<=length;i++){
- const a=spline(i,1)*Math.PI/180
- samples.push({x,z,y:spline(i,2),a,bank:clamp((spline(i+3,1)-spline(i-3,1))*.007,-.074,.074)})
- const mid=spline(i+.5,1)*Math.PI/180;x+=Math.sin(mid);z-=Math.cos(mid)
-}
-export function road(s:number,d=0){
- const l=local(s),j=Math.floor(l),t=l-j,k=Math.round((s-l)/length),p=samples[j],q=samples[j+1]
- const a=mix(p.a,q.a,t),bank=mix(p.bank,q.bank,t)
- return {x:mix(p.x,q.x,t)+k*samples[length].x+Math.cos(a)*d,z:mix(p.z,q.z,t)+k*samples[length].z+Math.sin(a)*d,y:mix(p.y,q.y,t)-d*bank-.009*Math.abs(d),a,bank}
-}
-export function project(x:number,z:number,s:number){
- for(let n=0;n<3;n++){
-  const p=road(s)
-  s+=clamp((x-p.x)*Math.sin(p.a)-(z-p.z)*Math.cos(p.a),-10,10)
- }
- const p=road(s)
- return {s,d:(x-p.x)*Math.cos(p.a)+(z-p.z)*Math.sin(p.a)}
-}
-export const tunnel=(s:number)=>local(s)>=3744&&local(s)<3904
-export const bridge=(s:number)=>local(s)>=672&&local(s)<=848
-export const width=(s:number)=>5.15-.92*clamp((road(s).y-55)/38)
-export const limit=(s:number)=>width(s)+(tunnel(s)?.03:bridge(s)?-.33:.38)
-export const isSnow=(s:number)=>clamp((road(s).y-132)/28)
-export const milestones=(s:number)=>locations.map(([km,n,t])=>({s:km+length*Math.floor((s+80)/length),n,t}))
-export const modes=[
- {name:'Free Roam',desc:'Explore the entire Alpine road at your own pace.',start:0,end:0,gold:0,xp:0},
- {name:'Mountain Drive',desc:'From Lake Serein through Silver Pines to the lodge.',start:390,end:1510,gold:0,xp:160},
- {name:'Time Trial',desc:'Race the lakeside clock through six gates.',start:0,end:1080,gold:40,xp:240},
- {name:'Hill Climb',desc:'Master the switchbacks to Summit Lookout.',start:1750,end:3310,gold:72,xp:320},
- {name:'Downhill Challenge',desc:'Control the descent from the summit to Pine Hollow.',start:3310,end:4820,gold:62,xp:300},
- {name:'Precision Driving',desc:'Weave between cones. Stop inside the last box.',start:0,end:210,gold:25,xp:240},
- {name:'Cinematic Cruise',desc:'Orbiting views and a relaxed golden-hour drive.',start:420,end:0,gold:0,xp:0}
+const keys = [
+  [0, 0, 0],
+  [105, 0, 2],
+  [230, -34, 5],
+  [410, 23, 8],
+  [540, 38, 8],
+  [685, 0, 8],
+  [840, 0, 8],
+  [1020, -46, 9],
+  [1170, 24, 18],
+  [1270, 43, 22],
+  [1430, -5, 25],
+  [1580, -12, 26],
+  [1750, 38, 29],
+  [1900, 74, 46],
+  [2080, 88, 67],
+  [2190, 82, 82],
+  [2300, -72, 94],
+  [2470, -85, 112],
+  [2580, 65, 127],
+  [2740, 73, 146],
+  [2860, -44, 155],
+  [3000, -60, 173],
+  [3150, 3, 186],
+  [3280, 14, 194],
+  [3410, -25, 194],
+  [3520, 4, 188],
+  [3680, -42, 168],
+  [3760, -40, 159],
+  [3910, -40, 140],
+  [4050, 11, 123],
+  [4160, 63, 112],
+  [4320, 69, 90],
+  [4450, -65, 78],
+  [4590, -63, 60],
+  [4730, 35, 44],
+  [4970, 61, 25],
+  [5130, -42, 13],
+  [5350, -40, 7],
+  [5460, 12, 2],
+  [5600, 0, 0],
 ]
-export function gates(mode:number){
- const m=modes[mode]
- return m.end===0?[]:Array.from({length:6},(_,i)=>({s:mode===5?[30,62,94,126,158,210][i]:mix(m.start,m.end,(i+1)/6),d:mode===5&&i<5?(i%2?-2:2):0}))
+function spline(s: number, j: number) {
+  let i = 1
+  while (i < keys.length - 1 && s > keys[i][0]) i++
+  const a = keys[i - 1],
+    b = keys[i],
+    p = keys[i - 2] || a,
+    q = keys[i + 1] || b,
+    h = b[0] - a[0],
+    t = (s - a[0]) / h
+  return (
+    mix(a[j], b[j], t * t * (3 - 2 * t)) +
+    h * t * (1 - t) * (((1 - t) * (b[j] - p[j])) / (b[0] - p[0]) - (t * (q[j] - a[j])) / (q[0] - a[0]))
+  )
+}
+const samples = [] as { x: number; z: number; y: number; a: number; bank: number }[]
+let x = 0,
+  z = 0
+for (let i = 0; i <= length; i++) {
+  const a = (spline(i, 1) * Math.PI) / 180
+  samples.push({
+    x,
+    z,
+    y: spline(i, 2),
+    a,
+    bank: clamp((spline(i + 3, 1) - spline(i - 3, 1)) * 0.007, -0.074, 0.074),
+  })
+  const mid = (spline(i + 0.5, 1) * Math.PI) / 180
+  x += Math.sin(mid)
+  z -= Math.cos(mid)
+}
+export function road(s: number, d = 0) {
+  const l = local(s),
+    j = Math.floor(l),
+    t = l - j,
+    k = Math.round((s - l) / length),
+    p = samples[j],
+    q = samples[j + 1]
+  const a = mix(p.a, q.a, t),
+    bank = mix(p.bank, q.bank, t)
+  return {
+    x: mix(p.x, q.x, t) + k * samples[length].x + Math.cos(a) * d,
+    z: mix(p.z, q.z, t) + k * samples[length].z + Math.sin(a) * d,
+    y: mix(p.y, q.y, t) - d * bank - 0.009 * Math.abs(d),
+    a,
+    bank,
+  }
+}
+export function project(x: number, z: number, s: number) {
+  for (let n = 0; n < 3; n++) {
+    const p = road(s)
+    s += clamp((x - p.x) * Math.sin(p.a) - (z - p.z) * Math.cos(p.a), -10, 10)
+  }
+  const p = road(s)
+  return { s, d: (x - p.x) * Math.cos(p.a) + (z - p.z) * Math.sin(p.a) }
+}
+export const tunnel = (s: number) => local(s) >= 3744 && local(s) < 3904
+export const bridge = (s: number) => local(s) >= 672 && local(s) <= 848
+export const width = (s: number) => 5.15 - 0.92 * clamp((road(s).y - 55) / 38)
+// Serein Scenic Spur runs over the water and rejoins the lakeside route.
+export function spur(s: number) {
+  const u = local(s)
+  return u < 480 || u > 912 ? 0 : 1.42 + 23 * Math.sin((Math.PI * (u - 480)) / 432) ** 2
+}
+export function corridor(s: number, d: number) {
+  const b = spur(s),
+    main = limit(s)
+  if (!b) return [-main, main]
+  if (b < 10.4) return [-main, Math.max(main, b + 3.15)]
+  return d > b * 0.5 ? [b - 3.15, b + 3.15] : [-main, main]
+}
+export const onSpur = (s: number, d: number) => spur(s) > 0 && d > Math.max(5, spur(s) / 2)
+export const limit = (s: number) => width(s) + (tunnel(s) ? 0.03 : bridge(s) ? -0.33 : 0.38)
+export const isSnow = (s: number) => clamp((road(s).y - 132) / 28)
+export const milestones = (s: number) =>
+  locations.map(([km, n, t]) => ({ s: km + length * Math.floor((s + 80) / length), n, t }))
+export const modes = [
+  {
+    name: 'Free Roam',
+    desc: 'Explore the entire Alpine road at your own pace.',
+    start: 0,
+    end: 0,
+    gold: 0,
+    xp: 0,
+  },
+  {
+    name: 'Mountain Drive',
+    desc: 'From Lake Serein through Silver Pines to the lodge.',
+    start: 390,
+    end: 1510,
+    gold: 0,
+    xp: 160,
+  },
+  {
+    name: 'Time Trial',
+    desc: 'Race the lakeside clock through six gates.',
+    start: 0,
+    end: 1080,
+    gold: 40,
+    xp: 240,
+  },
+  {
+    name: 'Hill Climb',
+    desc: 'Master the switchbacks to Summit Lookout.',
+    start: 1750,
+    end: 3310,
+    gold: 72,
+    xp: 320,
+  },
+  {
+    name: 'Downhill Challenge',
+    desc: 'Control the descent from the summit to Pine Hollow.',
+    start: 3310,
+    end: 4820,
+    gold: 62,
+    xp: 300,
+  },
+  {
+    name: 'Precision Driving',
+    desc: 'Weave between cones. Stop inside the last box.',
+    start: 0,
+    end: 210,
+    gold: 25,
+    xp: 240,
+  },
+  {
+    name: 'Cinematic Cruise',
+    desc: 'Orbiting views and a relaxed golden-hour drive.',
+    start: 420,
+    end: 0,
+    gold: 0,
+    xp: 0,
+  },
+]
+export function gates(mode: number) {
+  const m = modes[mode]
+  return m.end === 0
+    ? []
+    : Array.from({ length: 6 }, (_, i) => ({
+        s: mode === 5 ? [30, 62, 94, 126, 158, 210][i] : mix(m.start, m.end, (i + 1) / 6),
+        d: mode === 5 && i < 5 ? (i % 2 ? -2 : 2) : 0,
+      }))
 }

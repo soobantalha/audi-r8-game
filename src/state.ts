@@ -1,80 +1,232 @@
-import {clamp, modes, locations} from './route'
-export const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1&&Math.min(screen.width,screen.height)<1000
-export const cameras=['Chase','Close chase','Cockpit','Hood','Front','Cinematic','Drone']
-export const weather=['Clear','Cloudy','Light rain','Heavy rain','Thunderstorm','Fog','Light snow','Heavy snow','Blizzard','Windy','Morning mist']
-export const levels=['Battery Saver','Mobile Low','Mobile Medium','Mobile High','Mobile Ultra','Low','Medium','High','Very High','Ultra','Cinematic']
-export const bindings={gas:'KeyW',brake:'KeyS',left:'KeyA',right:'KeyD',hand:'Space',boost:'ShiftLeft',camera:'KeyC',reset:'KeyR',lights:'KeyF',leftSignal:'KeyQ',rightSignal:'KeyE',map:'KeyM',pause:'KeyP',photo:'KeyT',up:'KeyX',down:'KeyZ'}
-export const stock={paint:'#b4beca',finish:0,wheels:0,rims:'#43474a',leather:'#783c29',tint:.42,brakes:'#ff2720',plate:'VELOCITY',led:'#e2f7ff'}
-const defaults={
- version:2,setup:false,name:'Driver 01',lang:0,quality:mobile?(navigator.hardwareConcurrency<6?1:2):(navigator.hardwareConcurrency<6?6:7),
- camera:0,control:0,steering:1,smoothing:9,deadzone:.14,abs:true,tc:true,esc:true,manual:false,mph:false,hud:true,shake:true,contrast:false,scale:1,
- master:.75,music:.4,engine:.62,environment:.55,ui:.4,muted:false,fps:0,res:1,adaptive:true,shadows:true,traffic:true,cycle:true,dynamic:false,weather:0,hour:16.5,
- car:{...stock},keys:{...bindings},xp:0,distance:0,high:0,wins:0,photos:0,discovered:[] as number[],best:Array(modes.length).fill(0) as number[],achieved:[] as number[],completed:[] as number[],
- run:{valid:false,s:0,d:1.85,angle:0,mode:0,time:0,gate:0,penalty:0}
+import { clamp, modes, locations } from './route'
+export const mobile =
+  matchMedia('(pointer:coarse)').matches ||
+  (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 1000)
+export const cameras = ['Chase', 'Close chase', 'Cockpit', 'Hood', 'Front', 'Cinematic', 'Drone']
+export const weather = [
+  'Clear',
+  'Cloudy',
+  'Light rain',
+  'Heavy rain',
+  'Thunderstorm',
+  'Fog',
+  'Light snow',
+  'Heavy snow',
+  'Blizzard',
+  'Windy',
+  'Morning mist',
+]
+export const levels = [
+  'Battery Saver',
+  'Mobile Low',
+  'Mobile Medium',
+  'Mobile High',
+  'Mobile Ultra',
+  'Low',
+  'Medium',
+  'High',
+  'Very High',
+  'Ultra',
+  'Cinematic',
+]
+export const bindings = {
+  gas: 'KeyW',
+  brake: 'KeyS',
+  left: 'KeyA',
+  right: 'KeyD',
+  hand: 'Space',
+  boost: 'ShiftLeft',
+  camera: 'KeyC',
+  reset: 'KeyR',
+  lights: 'KeyF',
+  leftSignal: 'KeyQ',
+  rightSignal: 'KeyE',
+  map: 'KeyM',
+  pause: 'KeyP',
+  photo: 'KeyT',
+  up: 'KeyX',
+  down: 'KeyZ',
 }
-export type Data=typeof defaults
-const key='alpine-elite'
-function validate<T extends object>(target:T,value:any):T{
- if(!value||typeof value!=='object')throw Error('Not a save file')
- for(const k in target){
-  const def=target[k],v=value[k]
-  if(typeof def!==typeof v||v==null)continue
-  if(Array.isArray(def)){
-   if(Array.isArray(v)&&v.length<=100&&v.every(n=>Number.isFinite(n)&&n>=0))target[k]=v as typeof def
-  }else if(typeof def==='object')validate(def as object,v)
-  else if(typeof v==='string'&&v.length<40||typeof v==='boolean'||Number.isFinite(v))target[k]=v
- }
- return target
+export const stock = {
+  paint: '#b4beca',
+  finish: 0,
+  wheels: 0,
+  rims: '#43474a',
+  leather: '#783c29',
+  tint: 0.42,
+  brakes: '#ff2720',
+  plate: 'VELOCITY',
+  led: '#e2f7ff',
 }
-export function parse(raw:string){
- const obj=JSON.parse(raw)
- if(![1,2].includes(obj?.version))throw Error('Unsupported save')
- const v=validate(structuredClone(defaults),obj)
- v.version=2
- for(const k of ['camera','quality','weather','lang','control','fps'] as const){
-  const max={camera:6,quality:10,weather:10,lang:1,control:2,fps:3}[k]
-  v[k]=Math.round(clamp(v[k],0,max))
- }
- for(const k of ['ui','master','environment','engine','music','deadzone'] as const)v[k]=clamp(v[k])
- v.scale=clamp(v.scale,.8,1.2);v.res=clamp(v.res,.5,1.35);v.hour=clamp(v.hour,0,24)
- v.smoothing=clamp(v.smoothing,3,20);v.steering=clamp(v.steering,.4,1.6)
- for(const k of ['paint','rims','leather','brakes','led'] as const)if(!/^#[0-9a-f]{6}$/i.test(v.car[k]))v.car[k]=stock[k]
- if(!Number.isInteger(v.run.mode)||!modes[v.run.mode]||Math.abs(v.run.s)>1e7||Math.abs(v.run.d)>8||Math.abs(v.run.angle)>10||!Number.isInteger(v.run.gate)||v.run.gate<0||v.run.gate>6)v.run=structuredClone(defaults.run)
- v.discovered=v.discovered.filter(i=>Number.isInteger(i)&&locations[i])
- v.best=modes.map((_,i)=>v.best[i]||0)
- return v
+const defaults = {
+  version: 2,
+  setup: false,
+  name: 'Driver 01',
+  lang: 0,
+  quality: mobile
+    ? navigator.hardwareConcurrency < 6
+      ? 1
+      : 2
+    : navigator.hardwareConcurrency < 6
+      ? 6
+      : 7,
+  camera: 0,
+  control: 0,
+  steering: 1,
+  smoothing: 9,
+  deadzone: 0.14,
+  abs: true,
+  tc: true,
+  esc: true,
+  manual: false,
+  mph: false,
+  hud: true,
+  shake: true,
+  contrast: false,
+  scale: 1,
+  master: 0.75,
+  music: 0.4,
+  engine: 0.62,
+  environment: 0.55,
+  ui: 0.4,
+  muted: false,
+  fps: 0,
+  res: 1,
+  adaptive: true,
+  shadows: true,
+  traffic: true,
+  cycle: true,
+  dynamic: false,
+  weather: 0,
+  hour: 16.5,
+  car: { ...stock },
+  keys: { ...bindings },
+  xp: 0,
+  distance: 0,
+  high: 0,
+  wins: 0,
+  photos: 0,
+  discovered: [] as number[],
+  best: Array(modes.length).fill(0) as number[],
+  achieved: [] as number[],
+  completed: [] as number[],
+  run: { valid: false, s: 0, d: 1.85, angle: 0, mode: 0, time: 0, gate: 0, penalty: 0 },
 }
-function load(){for(const id of [key,key+'-backup'])try{return parse(localStorage.getItem(id)||'')}catch{}return structuredClone(defaults)}
-export const data=load()
-export const level=()=>1+Math.floor(data.xp/300)
-export const touch=()=>data.control===1||data.control===0&&mobile
-export function save(){
- try{const value=JSON.stringify(data)
- localStorage.setItem(key,value);localStorage.setItem(key+'-backup',value);return true}catch{return false}
+export type Data = typeof defaults
+const key = 'alpine-elite'
+function validate<T extends object>(target: T, value: any): T {
+  if (!value || typeof value !== 'object') throw Error('Not a save file')
+  for (const k in target) {
+    const def = target[k],
+      v = value[k]
+    if (typeof def !== typeof v || v == null) continue
+    if (Array.isArray(def)) {
+      if (Array.isArray(v) && v.length <= 100 && v.every((n) => Number.isFinite(n) && n >= 0))
+        target[k] = v as typeof def
+    } else if (typeof def === 'object') validate(def as object, v)
+    else if ((typeof v === 'string' && v.length < 40) || typeof v === 'boolean' || Number.isFinite(v))
+      target[k] = v
+  }
+  return target
 }
-export function restore(){Object.assign(data,structuredClone(defaults));save()}
-export function download(url:string,name:string){
- const link=document.createElement('a');link.href=url;link.download=name;link.click()
- setTimeout(()=>URL.revokeObjectURL(url),60000)
+export function parse(raw: string) {
+  const obj = JSON.parse(raw)
+  if (![1, 2].includes(obj?.version)) throw Error('Unsupported save')
+  const v = validate(structuredClone(defaults), obj)
+  v.version = 2
+  for (const k of ['camera', 'quality', 'weather', 'lang', 'control', 'fps'] as const) {
+    const max = { camera: 6, quality: 10, weather: 10, lang: 1, control: 2, fps: 3 }[k]
+    v[k] = Math.round(clamp(v[k], 0, max))
+  }
+  for (const k of ['ui', 'master', 'environment', 'engine', 'music', 'deadzone'] as const)
+    v[k] = clamp(v[k])
+  v.scale = clamp(v.scale, 0.8, 1.2)
+  v.res = clamp(v.res, 0.5, 1.35)
+  v.hour = clamp(v.hour, 0, 24)
+  v.smoothing = clamp(v.smoothing, 3, 20)
+  v.steering = clamp(v.steering, 0.4, 1.6)
+  for (const k of ['paint', 'rims', 'leather', 'brakes', 'led'] as const)
+    if (!/^#[0-9a-f]{6}$/i.test(v.car[k])) v.car[k] = stock[k]
+  if (
+    !Number.isInteger(v.run.mode) ||
+    !modes[v.run.mode] ||
+    Math.abs(v.run.s) > 1e7 ||
+    Math.abs(v.run.d) > 28 ||
+    Math.abs(v.run.angle) > 10 ||
+    !Number.isInteger(v.run.gate) ||
+    v.run.gate < 0 ||
+    v.run.gate > 6
+  )
+    v.run = structuredClone(defaults.run)
+  v.car.tint = clamp(v.car.tint, 0.12, 0.94)
+  v.car.wheels = Math.round(clamp(v.car.wheels))
+  v.car.finish = Math.round(clamp(v.car.finish, 0, 3))
+  v.discovered = v.discovered.filter((i) => Number.isInteger(i) && locations[i])
+  v.best = modes.map((_, i) => v.best[i] || 0)
+  return v
 }
-export function exportData(){download(URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),'velocity-save.json')}
-function openPhotos(){
- return new Promise<IDBDatabase>((resolve,reject)=>{
- const req=indexedDB.open('alpine-photos',1)
- req.onupgradeneeded=()=>req.result.createObjectStore('photos',{autoIncrement:true})
- req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)
- })
+function load() {
+  for (const id of [key, key + '-backup'])
+    try {
+      return parse(localStorage.getItem(id) || '')
+    } catch {}
+  return structuredClone(defaults)
 }
-export async function gallery(action:'read'|'add'|'clear',file?:Blob){
- const db=await openPhotos()
- return new Promise<Blob[]>((resolve,reject)=>{
- const store=db.transaction('photos','readwrite').objectStore('photos')
- const req=action==='read'?store.getAll():action==='clear'?store.clear():store.add(file)
- req.onsuccess=()=>resolve(action==='read'?req.result as Blob[]:[])
- req.onerror=()=>reject(req.error);db.close()
- })
+export const data = load()
+export const level = () => 1 + Math.floor(data.xp / 300)
+export const touch = () => data.control === 1 || (data.control === 0 && mobile)
+export function save() {
+  try {
+    const value = JSON.stringify(data)
+    localStorage.setItem(key, value)
+    localStorage.setItem(key + '-backup', value)
+    return true
+  } catch {
+    return false
+  }
 }
-export function preset(){
- const rank=[0,1,2,3,4,1,2,3,4,5,6][data.quality]
- return {rank,ratio:[.67,.78,.88,1,1.18,1.35,1.6][rank],radius:[2,2,3,4,5,6,7][rank],fps:[data.quality===0?24:mobile&&rank<3?30:60,30,45,60][data.fps],trees:[.22,.38,.55,.72,.86,.95,1][rank]}
+export function restore() {
+  Object.assign(data, structuredClone(defaults))
+  save()
+}
+export function download(url: string, name: string) {
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+export function exportData() {
+  download(
+    URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })),
+    'velocity-save.json',
+  )
+}
+function openPhotos() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open('alpine-photos', 1)
+    req.onupgradeneeded = () => req.result.createObjectStore('photos', { autoIncrement: true })
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+export async function gallery(action: 'read' | 'add' | 'clear', file?: Blob) {
+  const db = await openPhotos()
+  return new Promise<Blob[]>((resolve, reject) => {
+    const store = db.transaction('photos', 'readwrite').objectStore('photos')
+    const req = action === 'read' ? store.getAll() : action === 'clear' ? store.clear() : store.add(file)
+    req.onsuccess = () => resolve(action === 'read' ? (req.result as Blob[]) : [])
+    req.onerror = () => reject(req.error)
+    db.close()
+  })
+}
+export function preset() {
+  const rank = [0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 6][data.quality]
+  return {
+    rank,
+    ratio: [0.67, 0.78, 0.88, 1, 1.18, 1.35, 1.6][rank],
+    radius: [2, 2, 3, 4, 5, 6, 7][rank],
+    fps: [data.quality === 0 ? 24 : mobile && rank < 3 ? 30 : 60, 30, 45, 60][data.fps],
+    trees: [0.22, 0.38, 0.55, 0.72, 0.86, 0.95, 1][rank],
+  }
 }
