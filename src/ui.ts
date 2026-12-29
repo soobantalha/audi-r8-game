@@ -195,7 +195,7 @@ export const controls = () =>
 export const credits = () =>
   panel(
     'Credits',
-    `<div class="credit">${brand}<h3>Velocity: Alpine Elite</h3><p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Audi R8 from the supplied KeyShot export. Alpine materials and HDR sky by Poly Haven (CC0). Original generated title art, distant panorama, spruce cutout and instrumental score.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
+    `<div class="credit">${brand}<h3>Velocity: Alpine Elite</h3><p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Audi R8 from the supplied KeyShot export. Alpine materials and HDR sky by Poly Haven (CC0). Original generated title art, spruce cutout and instrumental score.</p><p>Mountain photography adapted from Gornergrat by H. Zell (CC BY-SA 3.0) and Panorama of Brienzersee by Nicojonesgodel (CC BY-SA 4.0). <a href="./ALPINE-CREDITS.txt" target="_blank" rel="noopener">Sources and licences</a>.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
   )
 const modeIcons: Icon[] = [
   'Compass',

@@ -41,9 +41,9 @@ export class Car {
     metalness: 0.68,
     roughness: 0.21,
     clearcoat: 1,
-    clearcoatRoughness: 0.075,
+    clearcoatRoughness: 0.105,
   })
-  rim = mat('#393939', 0.8, 0.26)
+  rim = mat('#393939', 0.73, 0.31)
   caliper = mat('#e92419', 0.4, 0.4)
   leather = mat('#81312b')
   glass = new T.MeshPhysicalMaterial({
@@ -97,7 +97,7 @@ export class Car {
       Glass: this.glass,
       Leather: this.leather,
       Hub: mat('#222326', 0.8, 0.25),
-      Rotor: mat('#7a7875', 0.85, 0.4),
+      Rotor: mat('#474747', 0.6, 0.63),
       Rim: this.rim,
       Lens: new T.MeshPhysicalMaterial({
         color: '#afc2d7',
@@ -200,7 +200,7 @@ export class Car {
     this.caliper.color.set(c.brakes)
     this.paint.roughness = [0.245, 0.67, 0.29, 0.11][c.finish] ?? 0.2
     this.paint.clearcoat = [1, 0.03, 0.42, 1][c.finish] ?? 1
-    this.paint.metalness = [0.63, 0.19, 0.45, 0.91][c.finish] ?? 0.63
+    this.paint.metalness = [0.55, 0.19, 0.45, 0.91][c.finish] ?? 0.63
     this.glass.opacity = c.tint
     this.glass.envMapIntensity = 0.32
     this.head.emissive.set(c.led)

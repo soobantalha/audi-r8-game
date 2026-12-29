@@ -17,8 +17,8 @@ export class Clouds {
       range=mix(haze,range,.7*smoothstep(.16,.49,row)+.28*smoothstep(.4,.91,row));
       diffuseColor.rgb*=range;
     `
-    material.onBeforeCompile=(s)=>{
-      s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',horizon)
+    material.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', horizon)
     }
     if (preset().rank < 2) return
     const worker = new Worker(new URL('./cloud.worker.ts', import.meta.url), { type: 'module' })

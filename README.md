@@ -24,6 +24,8 @@ npm run preview -- --host 127.0.0.1 --port 4896 --strictPort
 
 Select **Start Drive** to configure the local driver or skip setup. **Continue Drive** restores the saved location with the car stopped. **Game Modes** starts a different route. Drive through six marker pairs on a scored route. In Precision Driving, weave through the cones and stop inside the parking box. Contact and resets add time. Free Roam and Cinematic Cruise are open-ended.
 
+Select **Game Modes → Cinematic Cruise** for a golden-hour drive at Lake Serein. The camera cycles through a rear three-quarter tracking shot, a front tracking shot, a rising wide shot and a long-lens follow. You still control the car. Press **C** or use the camera button to switch views at any time.
+
 | Action | Desktop | Mobile |
 | --- | --- | --- |
 | Accelerate and brake | W and S or arrows | Gas and brake |
@@ -48,8 +50,8 @@ In **Garage**, select an angle or drag to orbit. Change body colour and finish, 
 - Phones can use Battery Saver or Mobile Low through Mobile Ultra. The game caps frame rate on low battery if the browser exposes battery state. Dynamic resolution adapts to measured frame rate.
 - Three.js WebGL 2 uses ACES tone mapping, HDR lighting, PBR surfaces and custom GLSL. A worker attempts a WebGPU compute pass for the cloud volume on supported devices. A CPU worker supplies a smaller volume otherwise. Low presets skip the volume. WebGPU is limited to this compute task.
 - The car uses a fixed 120 Hz tire and body simulation with four analytic surface contacts. The model approximates an R8 and has no manufacturer calibration. Traffic, dashboard and collisions are simplified. The playable area follows the roads and shoulders.
-- Workers build 160 m sections near the driver. Compatible devices transcode KTX2 textures through Basis Universal. WebP remains available. Ultra and Cinematic load a 4K asphalt image. Other textures use smaller resolutions.
-- Distant peaks and title art are generated imagery. The foreground is real-time 3D. The lake reflects the mountain panorama with animated ripples. Higher presets use a planar garage reflection. There is no hardware ray tracing, full global illumination, screen-space reflection pass, temporal upscaling, full erosion simulation or direct thermal monitoring. German localisation covers the main menu. Physical Android and iOS testing is still needed.
+- A worker builds 160 m road sections and 96 m ground tiles. The carriageway, props and camera sample one terrain surface through the hairpins. Adjacent tiles share boundary heights and normals. Compatible devices transcode KTX2 textures through Basis Universal. WebP remains available. Ultra and Cinematic load a 4K asphalt image. Other textures use smaller resolutions.
+- The foreground uses real-time 3D with instanced trees, grass, scanned rocks, and layered terrain materials. The distant ranges use two photographic backdrops at different visual depths. These are scenic approximations of Switzerland. The route is fictional. The lake reflects the mountain panorama with animated ripples. Higher presets use a planar garage reflection. On desktop High, the camera and photo modes can use a local reflection probe and depth of field. Very High and above also enable the probe during regular driving. Dynamic resolution and battery conditions can turn these effects off. There is no hardware ray tracing, full global illumination, screen-space reflection pass, temporal upscaling, full erosion simulation or direct thermal monitoring. German localisation covers the main menu. Physical Android and iOS testing is still needed.
 
 ## Source and assets
 
@@ -57,8 +59,8 @@ In **Garage**, select an angle or drag to orbit. Change body colour and finish, 
 | --- | --- |
 | src/main.ts, src/ui.ts, src/style.css | Screens, input, scoring and controls |
 | src/car.ts, src/vehicle.ts | Vehicle rig, materials and dynamics |
-| src/route.ts, src/map.ts, src/land.ts, src/world.ts | Road coordinates, map, terrain, scenery and traffic |
-| src/render.ts, src/clouds.ts, worker modules | Cameras, garage, lighting, clouds, weather and photo effects |
+| src/route.ts, src/map.ts, src/land.ts, src/world.ts, src/terrain.ts, src/foliage.ts | Road coordinates, map, terrain, scenery and traffic |
+| src/render.ts, src/clouds.ts, src/foothills.ts, src/reflections.ts, worker modules | Cameras, garage, lighting, clouds, weather and photo effects |
 | src/audio.ts, src/state.ts | Web Audio, settings, saves and photo album |
 | public/car/r8.glb | Meshopt-compressed R8 derived from the supplied KeyShot OBJ |
 
@@ -66,7 +68,9 @@ The playable vehicle is included. Rebuild from the matching 167-group source wit
 
 The [Poly Haven CC0 assets](https://polyhaven.com/license) are [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Snow 02](https://polyhaven.com/a/snow_02) and [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky). To refresh these prepared files, run `node tools/assets.mjs`, then `node tools/compress.mjs`. The latter also copies the Three.js Basis decoder. See [third-party notices](public/NOTICE.txt).
 
-The instrumental score, title artwork, mountain panorama and spruce cutout were generated for this project. Vehicle assets come from the owner's export and are separate from Poly Haven's CC0 assets.
+The Swiss skyline uses [Gornergrat by H. Zell](https://commons.wikimedia.org/wiki/File:Gornergrat_-_360%C2%B0-Panorama.JPG) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The lake uses [Panorama of Brienzersee by Nicojonesgodel](https://commons.wikimedia.org/wiki/File:Panorama_of_Brienzersee.jpg) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The crops, mirrored displays and colour adjustments for each photo retain its respective licence. See [alpine asset credits](public/ALPINE-CREDITS.txt) for all sources, including the additional CC0 terrain, rock and fir assets. Refresh those with `node tools/alpine-assets.mjs gornergrat brienz rock_face_03 rock_face_04 leafy_grass asphalt_floor` and `node tools/nature.mjs`.
+
+The instrumental score, title artwork, fallback reflection texture and spruce cutout were generated for this project. Vehicle assets come from the owner's export and are separate from Poly Haven's CC0 assets.
 
 ## Tests
 
