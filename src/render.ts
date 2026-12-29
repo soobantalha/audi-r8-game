@@ -245,6 +245,7 @@ export class Simulation {
       tex.loadAsync(this.r.capabilities.maxTextureSize>=6800 && preset().rank>=3?'./gornergrat.webp':'./gornergrat_s.webp'),
       new HDRLoader().loadAsync('./kloppenheim_06_puresky_hdri.hdr'),
       this.car.load(),
+      this.world.loadRocks().catch(()=>{}),
     ])
     panorama.wrapS = T.MirroredRepeatWrapping
     panorama.repeat.x = 2

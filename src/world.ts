@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { buildTerrain,tileSize } from './terrain'
+import { foliage } from './foliage'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { buildSection, size, Section } from './land'
@@ -101,6 +102,7 @@ export class World {
   wet = { value: 0 }
   snow = { value: 0 }
   time = { value: 0 }
+  vegetation=foliage(this.time,this.snow)
   mats: Record<string, T.Material> = {}
   traffic: T.Group[] = []
   gate = new T.Group()
@@ -258,6 +260,7 @@ export class World {
     }
     const metal = mat('#a3a7aa', 0.64, 0.38)
     this.mats = {
+      ...this.vegetation.materials,
       road: asphalt,
       bypass: asphalt,
       stripe: mat('#eeeeea'),
@@ -461,13 +464,14 @@ export class World {
       geo.computeVertexNormals()
       const mesh = new T.Mesh(geo, this.mats[name])
       mesh.receiveShadow = detail
+      mesh.castShadow=detail&&name==='rail'
       group.add(mesh)
     }
     const tmp = new T.Object3D()
     for (const [key, rows] of Object.entries(props)) {
       const scanned=detail&&key==='rock'&&!!this.mats.crag
       const mesh = new T.InstancedMesh(
-        key === 'tree' ? cross : scanned?this.outcrop:key === 'rock' ? rock : cube,
+        this.vegetation.geometry[key]?? (key === 'tree' ? cross : scanned?this.outcrop:key === 'rock' ? rock : cube),
         scanned?this.mats.crag:this.mats[key],
         rows.length,
       )
@@ -480,7 +484,7 @@ export class World {
         if (key === 'tree')
           mesh.setColorAt(i, new T.Color(k, k, k).lerp(new T.Color(1, 0.99, 1), isSnow(id * size) * 0.9))
       })
-      mesh.castShadow = detail && ['tree', 'rock', 'wall', 'lodge', 'post'].includes(key)
+      mesh.castShadow = detail && ['tree','spruce', 'rock', 'wall', 'lodge', 'post', 'rail'].includes(key)
       mesh.receiveShadow = detail
       group.add(mesh)
     }

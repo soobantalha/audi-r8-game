@@ -148,13 +148,33 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         prop('wall', p.x, p.y - 6, p.z, -p.a, 1.8, 12, 3)
       }
     }
+    if(detail){
+      const scatter=random(id*221+side*83)
+      for(let i=0;i<density*680;i++){
+        const s=first+scatter()*size
+        if(bridge(s)||tunnel(s)||isSnow(s)>.79||(side>0&&spur(s)))continue
+        const d=side*(width(s)+1.79+scatter()**2*5.2)
+        const p=surface(s,d)
+        if(noise(p.x*.46,p.z*.43)<.41)continue
+        const k=.19+.54*scatter()
+        prop('verge',p.x,p.y-.05,p.z,scatter()*6.28,k*1.5,k,k*1.5)
+      }
+      for(let i=0;i<density*32;i++){
+        const s=first+scatter()*size,d=(9.3+scatter()*12)*side
+        if(tunnel(s)||bridge(s)||(local(s)>1390&&local(s)<1640)||(side>0&&local(s)<960)||Math.abs(d)>reach(s,side)-3)continue
+        const p=surface(s,d)
+        const h=2.2+scatter()*4.3
+        const a=scatter()*6.28
+        for(const type of ['spruce','trunk'])prop(type,p.x,p.y-.31,p.z,a,h,h,h)
+      }
+    }
     const points: number[][] = []
     for (let n = 0; n < 420 * density; n++) {
       const s = first + rand() * size,
         l = local(s),
-        d = (10 + rand() ** 1.5 * 46) * side
+        d = (10 + rand() ** 1.38 * 54) * side
       if (
-        Math.abs(d) > Math.min(43, reach(s, side) - 3) ||
+        Math.abs(d) > Math.min(60, reach(s, side) - 2) ||
         tunnel(s) ||
         bridge(s) ||
         (l > 1410 && l < 1640) ||
@@ -168,12 +188,12 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
       if (r < 0.21 || (d < 0 && d > -12)) {
         const k = 0.33 + rand() ** 2 * (d < -15 ? 4.6 : 2.3)
         prop('rock', p.x, p.y - 0.17 * k, p.z, s, k * (1.14+rand()*.55), k*(.67+rand()*.51), k * 0.86)
-      } else if (rand() > 0.68 * isSnow(s) && noise(p.x*.048,p.z*.05) > .27 && !(side > 0 && (l < 135 || (l>1780 && l<4650 && rand()<.69)))) {
-        const h = (6 + rand() * 11) * (1 - 0.28 * isSnow(s))
+      } else if (rand() > 0.68 * isSnow(s) && noise(p.x*.048,p.z*.05) > .27 && !(side > 0 && (l < 135 || (l>1780 && l<4650 && d<26 && rand()<.63)))) {
+        const h = (5 + rand() * 13) * (1 - 0.28 * isSnow(s))
         prop(
           'tree',
           p.x,
-          p.y - .64,
+          p.y - 1.12,
           p.z,
           rand() * Math.PI,
           h * (0.5 + 0.17 * rand()),
