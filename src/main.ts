@@ -189,7 +189,7 @@ ui.addEventListener('input',e=>{
  if(key==='shadows'||key==='quality')sim?.configure()
  if(key==='res')sim?.resize()
  if(key==='contrast'||key==='scale')applyPrefs()
- if(d.manual&&d.control===2&&touch())d.control=1
+
  save()
 })
 ui.addEventListener('change',async e=>{
@@ -288,7 +288,7 @@ document.addEventListener('keydown',e=>{
 })
 document.addEventListener('keyup',e=>keys.delete(e.code))
 const drags=new Map<number,{x:number,y:number,startX:number,startY:number,type:string}>()
-let wheelAngle=0
+
 function deltaZoom(f:number){
  if(screen==='map'){atlas.scale(1/f);drawMap()}
  if(screen==='garage')sim.distance=clamp(sim.distance*f,1.3,13)
@@ -301,7 +301,7 @@ document.addEventListener('pointerdown',e=>{
  if(btn&&playing()){
   e.preventDefault();btn.setPointerCapture(e.pointerId)
   if(btn.dataset.pedal){pedals.set(e.pointerId,btn.dataset.pedal);btn.classList.add('held')}
-  else{const b=btn.getBoundingClientRect();turn=clamp((e.clientX-b.left-b.width/2)/b.width*1.75,-1,1);drags.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX-turn*b.width*.52,startY:e.clientY,type:'wheel'});wheelAngle=turn;btn.style.transform='rotate('+turn*90+'deg)'}
+  else{const b=btn.getBoundingClientRect();turn=clamp((e.clientX-b.left-b.width/2)/b.width*1.75,-1,1);drags.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX-turn*b.width*.52,startY:e.clientY,type:'wheel'});btn.style.transform='rotate('+turn*90+'deg)'}
  }else if(el.id==='scene'||el.id==='atlas'){
   el.setPointerCapture(e.pointerId);drags.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,type:el.id})
  }

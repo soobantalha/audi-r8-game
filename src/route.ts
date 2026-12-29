@@ -6,7 +6,7 @@ export const length=5600, local=(s:number)=>mod(s,length)
 export const locations=[
  [0,'Alpine Valley','Garage'],[420,'Lake Serein','Viewpoint'],[760,'Serein Viaduct','Bridge'],[1080,'Silver Pines','Forest'],[1510,'Nordlicht Lodge','Resort'],[1860,'Arolla Pass','Mountain'],[2340,'Eagle Bend','Hairpin'],[2850,'Glacier Ridge','Snow'],[3310,'Summit Lookout','Viewpoint'],[3800,'Icefall Gallery','Tunnel'],[4180,'Falcon Ridge','Descent'],[4820,'Pine Hollow','Forest'],[5280,'Valley Run','Meadow']
 ] as const
-export const region=(s:number)=>locations.reduce((a,v)=>local(s)>=v[0]-60?v:a,locations[0] as typeof locations[number])
+export const region=(s:number)=>local(s)>length-60?locations[0]:locations.reduce((a,v)=>local(s)>=v[0]-60?v:a,locations[0] as typeof locations[number])
 // Cubic Hermite interpolation in arc length. Headings vary independently of grade.
 const keys=[[0,0,0],[105,0,2],[230,-34,5],[410,23,8],[540,38,8],[685,0,8],[840,0,8],[1020,-46,9],[1170,24,18],[1270,43,22],[1430,-5,25],[1580,-12,26],[1750,38,29],[1900,74,46],[2080,88,67],[2190,82,82],[2300,-72,94],[2470,-85,112],[2580,65,127],[2740,73,146],[2860,-44,155],[3000,-60,173],[3150,3,186],[3280,14,194],[3410,-25,194],[3520,4,188],[3680,-42,168],[3760,-40,159],[3910,-40,140],[4050,11,123],[4160,63,112],[4320,69,90],[4450,-65,78],[4590,-63,60],[4730,35,44],[4970,61,25],[5130,-42,13],[5350,-40,7],[5460,12,2],[5600,0,0]]
 function spline(s:number,j:number){
@@ -22,7 +22,7 @@ for(let i=0;i<=length;i++){
  const mid=spline(i+.5,1)*Math.PI/180;x+=Math.sin(mid);z-=Math.cos(mid)
 }
 export function road(s:number,d=0){
- const l=local(s),j=Math.floor(l),t=l-j,k=Math.floor(s/length),p=samples[j],q=samples[j+1]
+ const l=local(s),j=Math.floor(l),t=l-j,k=Math.round((s-l)/length),p=samples[j],q=samples[j+1]
  const a=mix(p.a,q.a,t),bank=mix(p.bank,q.bank,t)
  return {x:mix(p.x,q.x,t)+k*samples[length].x+Math.cos(a)*d,z:mix(p.z,q.z,t)+k*samples[length].z+Math.sin(a)*d,y:mix(p.y,q.y,t)-d*bank-.009*Math.abs(d),a,bank}
 }
@@ -37,7 +37,7 @@ export function project(x:number,z:number,s:number){
 export const tunnel=(s:number)=>local(s)>=3744&&local(s)<3904
 export const bridge=(s:number)=>local(s)>=672&&local(s)<=848
 export const width=(s:number)=>5.15-.92*clamp((road(s).y-55)/38)
-export const limit=(s:number)=>width(s)+(tunnel(s)?.15:bridge(s)?.05:1.05)
+export const limit=(s:number)=>width(s)+(tunnel(s)?.03:bridge(s)?-.33:.38)
 export const isSnow=(s:number)=>clamp((road(s).y-132)/28)
 export const milestones=(s:number)=>locations.map(([km,n,t])=>({s:km+length*Math.floor((s+80)/length),n,t}))
 export const modes=[

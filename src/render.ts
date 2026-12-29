@@ -99,7 +99,7 @@ export class Simulation{
   panorama.wrapS=T.MirroredRepeatWrapping;panorama.repeat.x=2;panorama.colorSpace=T.SRGBColorSpace
   this.sky.material.map=panorama;this.sky.rotation.y=-1.65
   const reflection=panorama.clone();reflection.repeat.set(1,1);reflection.mapping=T.EquirectangularReflectionMapping;reflection.needsUpdate=true
-  this.world.water.envMap=reflection;this.world.water.envMapIntensity=.76
+  this.world.water.envMap=reflection;this.world.water.envMapIntensity=.65
   for(const m of [this.car.paint,this.car.rim]){m.envMap=reflection;m.envMapIntensity=1.35}
   hdr.mapping=T.EquirectangularReflectionMapping;this.scene.environment=hdr
   this.world.stream(data.run.s)
@@ -221,7 +221,7 @@ export class Simulation{
    if(c===4||c===5||c===6)target.copy(origin).y+=.62
    if(garage||photo){
     const a=garage?this.orbit:p.angle
-    az=angle+Math.PI+a;tilt=garage?this.tilt:p.tilt;dist=garage?this.distance:p.distance
+    az=angle+Math.PI+a;tilt=garage?this.tilt:p.tilt;dist=garage?this.distance*1.1:p.distance
     target.copy(origin);target.y+=garage?.57:p.height
     if(garage&&this.view===7)target.add(new T.Vector3(-.86,-.2,-1.21))
     if(photo)target.add(new T.Vector3(p.pan,0,0).applyAxisAngle(up,-angle))

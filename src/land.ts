@@ -10,15 +10,39 @@ function ridge(x:number,y:number){
  for(let i=0;i<5;i++){h+=f*(1-Math.abs(noise(x,y)*2-1));f*=.49;x*=2.11;y*=2.11}
  return h
 }
+// Bound each roadside strip by the bisectors of nearby road samples.
+// Inside a switchback, the hillside must end before the next carriageway.
+const bounds=new Map<number,number>()
+function reach(s:number,side:number){
+ const key=Math.round(local(s))*2+Number(side>0)
+ let r=bounds.get(key)
+ if(r!==undefined)return r
+ r=97
+ const a=road(s),cs=Math.cos(a.a)*side,sn=Math.sin(a.a)*side
+ for(let j=-680;j<=680;j+=10){
+  if(!j)continue
+  const p=road(s+j),dx=p.x-a.x,dz=p.z-a.z
+  const projection=cs*dx+sn*dz
+  if(projection>.01)r=Math.min(r,(dx*dx+dz*dz)/(2*projection))
+ }
+ r=Math.max(15,r)
+ bounds.set(key,r)
+ return r
+}
 export function surface(s:number,d:number){
+ const extent=reach(s,Math.sign(d)),skirt=Math.abs(d)>155
+ d=clamp(d,-extent,extent)
  const p=road(s,d),l=local(s),u=Math.max(0,Math.abs(d)-width(s)-1.6)
  if(u>0){
   const cliff=d<0?1:-1
   const amount=ridge(s*.024,d*.057)
   let h=cliff>0?u*(.12+amount*.84):u*(-.7+.8*amount)
   if(l>=930&&l<=1740||l>4670)h=u*(amount-.41)*.6
+  if(u>19)h*=.75+.25*Math.cos(clamp((u-19)/66)*Math.PI)
+  if(d>0&&l>1800&&l<4700)h-=.23*u
   if(l>1400&&l<1650&&Math.abs(d)<38)h=0
   if((l<970||l>5490)&&d>0||bridge(s))h=-u*.68
+  if(skirt)h-=53
   p.y+=h+clamp(u/3)*(noise(s*.62,d*.92)-.5)*.64
  }
  return p
@@ -35,7 +59,7 @@ export function buildSection(id:number,detail:boolean,density:number):Section{
   for(let i=0;i<=n;i++){
    const s=mix(start,stop,i/n),w=width(s)
    for(let j=0;j<count;j++){
-    const u=offsets[j],d=(kind==='road'?u*w:kind==='edge'?w+u:kind==='terrain'?u+w:kind==='rail'?w+(bridge(s)?.86:1.55):u)*side
+    const u=offsets[j],d=(kind==='road'?u*w:kind==='edge'?w+u:kind==='terrain'?u+w:kind==='rail'?w+(bridge(s)?.86:1.55)-(u===.50||u===.7?.09:0):u)*side
     const p=kind==='terrain'?surface(s,d):road(s,d),index=part.p.length/3
     part.p.push(p.x,p.y+dy+(kind==='rail'?u:0),p.z)
     part.uv.push(d/5.4,s/5.4)
@@ -53,10 +77,10 @@ export function buildSection(id:number,detail:boolean,density:number):Section{
  for(const side of [-1,1]){
   strip('stripe',first,end,2,[-.36,-.2],'edge',.027,side)
   strip('grit',first,end,2,[-.01,1.65],'edge',-.012,side)
-  strip('land',first,end,detail?2.5:5,[1.57,2.1,3.3,5,7,10,14,19,25,33,42,55,76,110,155],'terrain',-.025,side)
+  strip('land',first,end,detail?2.5:5,[1.57,2.1,3.3,5,7,10,14,19,25,33,42,55,76,100,160],'terrain',-.025,side)
   for(let s=first;s<end;s+=8){
    if((side>0||bridge(s)||local(s)>1760&&local(s)<4600)&&!tunnel(s)){
-    strip('rail',s,s+8,2,[.42,.53,.59,.7,.78],'rail',0,side)
+    strip('rail',s,s+8,2,[.42,.50,.59,.7,.79],'rail',0,side)
     for(let a=s;a<s+8;a+=4){
      const p=road(a,(width(a)+(bridge(a)?.86:1.55))*side)
      prop('post',p.x,p.y+.4,p.z,-p.a,.13,.84,.16)
@@ -81,7 +105,7 @@ export function buildSection(id:number,detail:boolean,density:number):Section{
   const points:number[][]=[]
   for(let n=0;n<420*density;n++){
    const s=first+rand()*size,l=local(s),d=(10+rand()**1.5*46)*side
-   if(tunnel(s)||bridge(s)||l>1410&&l<1640||d>0&&l<940)continue
+   if(Math.abs(d)>reach(s,side)-3||tunnel(s)||bridge(s)||l>1410&&l<1640||d>0&&l<940)continue
    if(points.some(([a,b])=>(a-s)**2+(b-d)**2<10))continue
    points.push([s,d])
    const p=surface(s,d),r=rand()
@@ -89,7 +113,7 @@ export function buildSection(id:number,detail:boolean,density:number):Section{
     const k=.22+rand()**2*2.45
     prop('rock',p.x,p.y-.17*k,p.z,s,k*1.3,k,k*.86)
    }else if(rand()>.67*isSnow(s)&&!(side>0&&l<135)){
-    const h=(6+rand()*13)*(1-.28*isSnow(s))
+    const h=(6+rand()*11)*(1-.28*isSnow(s))
     prop('tree',p.x,p.y-1.3,p.z,rand()*Math.PI,h*(.5+.17*rand()),h,1,.6+.4*rand())
    }
   }

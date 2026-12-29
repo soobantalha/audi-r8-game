@@ -47,6 +47,8 @@ export class Vehicle{
   if(o.esc&&!u.hand){this.side*=Math.exp(-h*2.5);this.yaw=clamp(this.yaw,-17/(b+2),17/(b+2))}
   if(b<5){this.side*=Math.exp(-h*18);this.yaw=mix(this.yaw,v*Math.tan(this.steer)/base,1-Math.exp(-h*28))}
   this.heading+=h*this.yaw
+  // Hill hold prevents gravity and small numeric errors from moving a parked vehicle.
+  if(b<.085&&!gas){this.speed=0;this.side=0;this.yaw=0;this.ax=0}
   const sin=Math.sin(this.heading),cos=Math.cos(this.heading)
   this.x+=h*(sin*this.speed+cos*this.side);this.z+=h*(-cos*this.speed+sin*this.side)
   const pos=project(this.x,this.z,this.s);this.s=pos.s;this.d=pos.d

@@ -65,10 +65,10 @@ export class World{
    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb+=vec3(.014,.022,.023);')
    s.uniforms.t=this.time;s.vertexShader='uniform float t;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=uv.y*uv.y*.012*sin(t*1.3+instanceMatrix[3].x);')
   }
-  const metal=mat('#949aa2',.64,.34)
+  const metal=mat('#9298a3',.76,.27)
   this.mats={road:asphalt,stripe:mat('#eeeeea'),land:ground,tree:fir,rock:boulder,grit,rail:metal,post:metal,marker:mat('#eaeaea'),reflect:unlit('#ff873e'),tube:unlit('#fff4cd'),wall:mat('#626364'),lodge:mat('#895a40'),roof:mat('#292729'),window:mat('#643c1d')}
   for(const m of Object.values(this.mats))m.side=T.DoubleSide
-  const ripple=asphalt.normalMap.clone();ripple.repeat.set(65,65);this.water.normalMap=ripple;this.water.normalScale.set(.08,.17)
+  const ripple=asphalt.normalMap.clone();ripple.repeat.set(65,65);this.water.normalMap=ripple;this.water.fog=false;this.water.normalScale.set(.18,.31)
   const water=new T.Mesh(new T.PlaneGeometry(1600,1600),this.water);water.rotation.x=-Math.PI/2;this.group.add(water);water.name='lake'
   const lime=unlit('#d3ff3f')
   for(const sign of [-1,1]){
@@ -121,7 +121,7 @@ export class World{
   for(const [key,rows] of Object.entries(props)){
    const mesh=new T.InstancedMesh(key==='tree'?detail?cross:tree:key==='rock'?rock:cube,this.mats[key],rows.length)
    rows.forEach(([x,y,z,a,w,h,d,k],i)=>{
-    tmp.position.set(x,y,z);tmp.rotation.y=a;tmp.scale.set(w,h,d);tmp.updateMatrix()
+    tmp.position.set(x,y,z);tmp.rotation.y=a;tmp.scale.set(w,h,key==='tree'?w:d);tmp.updateMatrix()
     mesh.setMatrixAt(i,tmp.matrix)
     if(key==='tree')mesh.setColorAt(i,new T.Color(k,k,k).lerp(new T.Color(1,.99,1),isSnow(id*size)*.9))
    })
@@ -145,9 +145,9 @@ export class World{
  }
  update(v:Vehicle,t:number,dt:number,wet:number,snow:number,mode:number,next?:{s:number,d:number}){
   this.stream(v.s);this.wet.value=wet;this.snow.value=clamp(snow*.8+.2*isSnow(v.s));this.time.value=t
-  this.water.normalMap!.offset.x=t*.018
-  const lake=this.group.getObjectByName('lake')!,p=road(v.s-local(v.s)+650,450)
-  lake.position.set(p.x,-5,p.z);lake.visible=local(v.s)<1300
+  this.water.normalMap!.offset.x=t*.018;this.water.normalMap!.offset.y=t*.005
+  const lake=this.group.getObjectByName('lake')!,p=road(v.s-local(v.s)+(local(v.s)>5490?5600:0)+650,450)
+  lake.position.set(p.x,-5,p.z);lake.visible=local(v.s)<1300||local(v.s)>5490
   this.gate.visible=!!next&&mode!==5;this.cones.visible=mode===5
   if(next){const q=road(next.s,next.d);this.gate.position.set(q.x,q.y+.06,q.z);this.gate.rotation.set(0,-q.a,-q.bank,'YXZ')}
   const inTunnel=tunnel(v.s)&&local(v.s)>3770&&local(v.s)<3875
