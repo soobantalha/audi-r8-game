@@ -1,0 +1,254 @@
+import * as T from 'three'
+import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
+import {Reflector} from 'three/addons/objects/Reflector.js'
+import {data,mobile,preset} from './state'
+import {Car,tex,box,mat} from './car'
+import {Vehicle} from './vehicle'
+import {World} from './world'
+import {clamp,mix,tunnel,road,random} from './route'
+export const views=['Orbit','Front','Rear','Left','Right','Top','Interior','Wheel']
+export const photoDefault={angle:.64,tilt:.23,distance:7,pan:0,height:.64,lens:48,focus:7,aperture:0,exposure:1,contrast:1,grade:0,rotation:0}
+export type View='drive'|'garage'|'photo'
+const up=new T.Vector3(0,1,0)
+function studio(){
+ const g=new T.Group(),slate=mat('#24292e',.39,.3),walls=mat('#46515a',.48,.32),tube=new T.MeshBasicMaterial({color:'#effaff',toneMapped:false})
+ box(g,slate,36,.16,36,0,-.095,0);box(g,slate,36,.1,36,0,6,0)
+ for(const side of [-1,1]){
+  box(g,walls,36,6,.2,0,3,side*14)
+  for(let i=-5;i<=5;i++){
+   box(g,slate,.13,6,.16,i*2.5,3,side*13.84)
+   if(i%3===0)box(g,tube,.085,5.5,.06,i*2.5+.15,3,side*13.8)
+   box(g,slate,.25,6,.16,side*13.8,3,i*2.6)
+   box(g,slate,.022,.012,30,i*2,.004,0)
+   box(g,slate,30,.012,.022,0,.004,i*2)
+  }
+  box(g,tube,22,.06,.06,0,.23,side*13.79)
+  box(g,tube,22,.05,.26,0,5.9,side*5)
+  box(g,tube,.12,.05,25,side*4,5.9,0)
+  const l=new T.SpotLight('#e2f1ff',160,18,.78,.82);l.position.set(side*3,5.71,-2);g.add(l,l.target)
+ }
+ const mirror=new Reflector(new T.PlaneGeometry(26,26),{textureHeight:512,textureWidth:512,color:0x454b53,clipBias:.001})
+ mirror.rotation.x=-Math.PI/2;mirror.position.y=-.002;g.add(mirror)
+ g.userData.mirror=mirror;return g
+}
+class Lens{
+ target=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,depthTexture:new T.DepthTexture(8,8)})
+ scene=new T.Scene();camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ uniforms={frame:{value:this.target.texture},depth:{value:this.target.depthTexture},resolution:{value:new T.Vector2()},focus:{value:7},aperture:{value:0},grade:{value:0},contrast:{value:1},exposure:{value:1}}
+ constructor(){
+  const material=new T.ShaderMaterial({uniforms:this.uniforms,vertexShader:'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
+  varying vec2 coord;uniform sampler2D frame,depth;uniform vec2 resolution;uniform float focus,aperture,grade,contrast,exposure;
+  void main(){
+   float z=texture2D(depth,coord).x;
+   float dist=.05*2000./(2000.-z*1999.95);
+   float blur=min(1.,abs(dist-focus)/max(.1,dist))*aperture*12.;
+   vec3 c=texture2D(frame,coord).rgb;
+   if(blur>.3){for(int i=1;i<=20;i++){
+   float n=float(i),a=n*2.39996;
+   c+=texture2D(frame,coord+vec2(cos(a),sin(a))*sqrt(n*.05)*blur/resolution).rgb;
+   }c/=21.;}
+   c*=exposure;
+   if(grade==1.)c*=vec3(1.28,1.,.74);
+   if(grade==2.)c*=vec3(.79,1.02,1.25);
+   if(grade==3.)c=vec3(dot(c,vec3(.21,.72,.07)));
+   c*=1.-.46*dot(coord-.5,coord-.5);
+   gl_FragColor=vec4(max(vec3(0.),(c-.18)*contrast+.18),1.);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+  }`})
+  this.scene.add(new T.Mesh(new T.PlaneGeometry(2,2),material))
+ }
+ draw(r:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,p:typeof photoDefault){
+  const u=this.uniforms;r.getDrawingBufferSize(u.resolution.value)
+  this.target.setSize(u.resolution.value.x,u.resolution.value.y)
+  for(const key of ['aperture','grade','exposure','focus','contrast'] as const)u[key].value=p[key]
+  r.setRenderTarget(this.target);r.render(scene,camera);r.setRenderTarget(null);r.render(this.scene,this.camera)
+ }
+}
+export class Simulation{
+ canvas=document.querySelector<HTMLCanvasElement>('#scene')!
+ overlay=document.querySelector<HTMLCanvasElement>('#glass')!
+ r=new T.WebGLRenderer({canvas:this.canvas,antialias:!mobile,alpha:false,powerPreference:mobile?'low-power':'high-performance'})
+ scene=new T.Scene();camera=new T.PerspectiveCamera(58,1,.05,2000);car=new Car();world=new World()
+ sun=new T.DirectionalLight('#ffe6c0',2.25);ambient=new T.HemisphereLight('#e2efff','#878e98',1.15)
+ sky=new T.Mesh(new T.CylinderGeometry(810,810,1140,128,1,true),new T.MeshBasicMaterial({fog:false,side:T.BackSide,toneMapped:false}))
+ night=new T.Color('#192945');day=new T.Color('#bad1e3');fog=new T.FogExp2('#cbdced',.0029)
+ garage?:T.Group;photo={...photoDefault};lens?:Lens;view=0;orbit=.75;tilt=.23;distance=6.5;pan=0
+ initCam=true;cameraYaw=0;lastCam=-1;look=0;elevation=0;zoom=1;light=false;indicator=0;brake=false
+ wet=0;snow=0;rain=0;flakes=0;scale=1;lowPower=false;frames=0;elapsed=0;quality=0;time=0
+ points=new T.BufferGeometry();particle=new T.PointsMaterial({size:.058,transparent:true,depthWrite:false})
+ spray=new T.PointsMaterial({size:.105,transparent:true,opacity:.52,depthWrite:false});smoke=new T.BufferGeometry()
+ constructor(){
+  this.r.toneMapping=T.ACESFilmicToneMapping;this.r.shadowMap.type=T.PCFSoftShadowMap
+  this.scene.fog=this.fog;this.scene.background=this.fog.color
+  this.scene.add(this.sky,this.world.group,this.car.root,this.sun,this.sun.target,this.ambient)
+  Object.assign(this.sun.shadow.camera,{left:-27,right:27,top:27,bottom:-27,near:1,far:130});this.sun.shadow.normalBias=.029;this.sun.shadow.bias=-.00018
+  this.points.setAttribute('position',new T.BufferAttribute(new Float32Array(7200),3))
+  this.smoke.setAttribute('position',new T.BufferAttribute(new Float32Array(270),3))
+  const rain=new T.Points(this.points,this.particle),dust=new T.Points(this.smoke,this.spray);rain.frustumCulled=dust.frustumCulled=false
+  this.car.root.add(dust);this.scene.add(rain);rain.name='rain'
+  this.configure()
+  addEventListener('resize',()=>this.resize())
+  ;(navigator as any).getBattery?.().then((b:any)=>{
+   const check=()=>{this.lowPower=!b.charging&&b.level<.18;this.resize()}
+   check();b.addEventListener('levelchange',check);b.addEventListener('chargingchange',check)
+  }).catch(()=>{})
+ }
+ async load(){
+  const [panorama,hdr]=await Promise.all([tex.loadAsync('./alps.webp'),new HDRLoader().loadAsync('./kloppenheim_06_puresky_hdri.hdr'),this.car.load()])
+  panorama.wrapS=T.MirroredRepeatWrapping;panorama.repeat.x=2;panorama.colorSpace=T.SRGBColorSpace
+  this.sky.material.map=panorama;this.sky.rotation.y=-1.65
+  const reflection=panorama.clone();reflection.repeat.set(1,1);reflection.mapping=T.EquirectangularReflectionMapping;reflection.needsUpdate=true
+  this.world.water.envMap=reflection;this.world.water.envMapIntensity=.76
+  for(const m of [this.car.paint,this.car.rim]){m.envMap=reflection;m.envMapIntensity=1.35}
+  hdr.mapping=T.EquirectangularReflectionMapping;this.scene.environment=hdr
+  this.world.stream(data.run.s)
+ }
+ configure(){
+  const {rank}=preset()
+  this.scale=1;this.world.clear();this.sun.castShadow=this.r.shadowMap.enabled=rank>1&&data.shadows
+  const res=rank>3?2048:1024
+  if(this.sun.shadow.mapSize.x!==res){this.sun.shadow.mapSize.set(res,res);this.sun.shadow.map?.dispose();this.sun.shadow.map=null}
+  this.resize()
+ }
+ resize(){
+  const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
+  const ratio=Math.min(preset().ratio,Math.max(1,devicePixelRatio),Math.sqrt((mobile?1750000:3800000)/w/h))
+  this.r.setPixelRatio(Math.max(.36,ratio*this.scale*data.res*(this.lowPower?.8:1)))
+  this.r.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix()
+  this.overlay.width=w;this.overlay.height=h
+ }
+ performance(dt:number){
+  this.frames++;this.elapsed+=dt
+  if(this.elapsed>2.8){
+   const fps=this.frames/this.elapsed,min=this.lowPower?24:preset().fps
+   const factor=fps<min*.76?-.1:fps>min*.94?.04:0
+   if(data.adaptive&&factor!==0){const old=this.scale;this.scale=clamp(this.scale+factor,.55,1);if(old!==this.scale)this.resize()}
+   this.frames=this.elapsed=0
+  }
+ }
+ weather(dt:number,v:Vehicle,garage:boolean){
+  const hour=data.hour,w=garage?0:data.weather,day=Math.sin((hour-6)*Math.PI/12),sun=garage?1:clamp(day*3+.3,.036,1),evening=clamp(1-Math.abs(day)*2)
+  this.rain=([0,0,.32,.82,1][w]||0);this.flakes=w===6?.3:w===7?.7:w===8?1:0
+  const cover=garage?false:tunnel(v.s)
+  const factor=1-Math.exp(-.9*dt)
+  this.wet=mix(this.wet,cover?0:this.rain?Math.min(1,this.rain*1.8):0,factor)
+  this.snow=mix(this.snow,cover?0:this.flakes,factor*.48)
+  const storm=!!w&&w!==9,cloud=storm?.56:1,flash=w===4&&Math.sin(this.time*2.6)>.996?1.6:0
+  this.car.paint.envMapIntensity=garage?1.5:cover?.08:sun*cloud*1.65;this.car.rim.envMapIntensity=this.car.paint.envMapIntensity
+  this.sun.position.set(v.x+Math.cos(hour/12*Math.PI)*48,v.y+18+Math.abs(day)*41,v.z+27)
+  this.sun.target.position.set(v.x,v.y,v.z)
+  this.sun.color.set(day<0?'#b4daff':evening>.35?'#ffb16a':'#ffdfb4')
+  this.sun.intensity=garage?.3:cover?.01:sun*(storm?.37:2.55)+flash
+  this.ambient.intensity=garage?.79:cover?.22:1.32*sun*cloud+.09+flash
+  this.scene.environmentIntensity=garage?.48:cover?.06:.025+.35*sun*cloud
+  this.scene.environmentRotation.y=1.3+this.time*.002
+  this.r.toneMappingExposure=mix(this.r.toneMappingExposure,garage?1.04:cover?1.4:1.03+.27*(1-sun),1-Math.exp(-dt*4))
+  this.sky.position.copy(this.camera.position);this.sky.position.y+=116
+  this.sky.material.color.setRGB(sun*cloud+.02,(sun*(1-evening*.15)+.021)*cloud,(sun*(1-evening*.29)+.09)*cloud)
+  this.fog.color.copy(this.night).lerp(this.day,sun*cloud)
+  const density=[.0025,.005,.007,.011,.014,.031,.008,.014,.036,.003,.016][w]||.003
+  this.fog.density=garage?.004:cover?.026:Math.max(density,.009/preset().radius)
+  this.sky.visible=!cover;this.sky.material.transparent=true;this.sky.material.opacity=clamp(1-(density-.0025)*49)
+  const drop=this.scene.getObjectByName('rain')!,n=(cover||garage)?0:Math.floor((this.rain+this.flakes)*(preset().rank<3?920:2400))
+  drop.position.copy(this.camera.position);this.points.setDrawRange(0,n)
+  const pos=this.points.getAttribute('position'),rand=random(613)
+  this.particle.size=this.flakes?.087:.042;this.particle.opacity=this.flakes?.86:.58
+  for(let i=0;i<n;i++){
+   const a=this.time*(this.flakes?2:17)
+   pos.setXYZ(i,(rand()*34+this.time*(w===8?6:1))%34-17,12-(rand()*18+a)%18,rand()*34-17)
+  }
+  pos.needsUpdate=true
+  const smoke=this.smoke.getAttribute('position'),spray=this.wet>.3||Math.abs(v.d)>5||v.slip>.1
+  this.spray.color.set(this.wet>.3?'#ddecff':Math.abs(v.d)>5?'#947357':'#dbdbe0')
+  const count=garage?0:spray&&Math.abs(v.speed)>3?90:v.speed<1&&sun<.7?10:0
+  this.smoke.setDrawRange(0,count)
+  for(let i=0;i<count;i++){
+   const t=(this.time*2.5+rand())%1
+   smoke.setXYZ(i,(i%2?1:-1)*(.83+t*(rand()-.5)),.15+t*rand()*.62,1.85+t*(.6+Math.abs(v.speed)*.14))
+  }
+  smoke.needsUpdate=true
+ }
+ cockpit(v:Vehicle,active:boolean){
+  const c=this.overlay.getContext('2d')!,w=innerWidth,h=innerHeight
+  c.clearRect(0,0,w,h)
+  if(!active)return
+  const k=Math.min(w*.46,h*.65),x=w*.5,y=h*.95
+  c.save();c.translate(x,y);c.scale(k,k)
+  c.fillStyle='#0b1016';c.beginPath();c.roundRect(-.44,-.32,.88,.4,.13);c.fill()
+  c.textAlign='center';c.fillStyle='#d4ff36';c.font='italic bold .115px Arial';c.scale(.001,.001);c.font='italic bold 112px Arial';c.fillText(String(Math.round(Math.abs(v.speed)*3.6)),0,-132)
+  c.fillStyle='white';c.font='bold 43px Arial';c.fillText((v.speed<-.2?'R':v.gear)+'   /   KM/H',0,-65)
+  c.fillStyle='#c2ed3d';c.fillRect(-280,-260,560*v.rpm/8650,11);c.restore()
+  if(!this.rain||tunnel(v.s))return
+  const r=random(4),angle=.21+Math.abs(Math.sin(this.time*2.9))*2.3
+  c.save();c.strokeStyle='rgba(255,255,255,.48)'
+  for(let i=0;i<this.rain*540;i++){
+   const px=r()*w,py=(r()*h+this.time*27)%h
+   if(Math.atan2(h-py,px-w*.24)<angle&&Math.hypot(px-w*.24,h-py)<h*.82)continue
+   c.beginPath();c.ellipse(px,py,1+r()*2,2+r()*4,0,0,Math.PI*2);c.stroke()
+  }
+  c.lineWidth=6;c.strokeStyle='#141619'
+  for(const a of [.24,.6]){c.beginPath();c.moveTo(a*w,h);c.lineTo(a*w+Math.cos(angle)*.82*h,h-Math.sin(angle)*.82*h);c.stroke()}
+  c.restore()
+ }
+ frame(v:Vehicle,dt:number,view:View,mode:number,next?:{s:number,d:number},simDt=0){
+  const garage=view==='garage',photo=view==='photo',cam=this.camera,aspect=cam.aspect
+  this.time+=dt
+  if(garage&&!this.garage){this.garage=studio();this.scene.add(this.garage)}
+  if(this.garage){
+   this.garage.visible=garage;this.garage.position.set(v.x,v.y,v.z);this.garage.userData.mirror.visible=preset().rank>=3
+  }
+  this.world.group.visible=!garage
+  const p=this.photo,angle=garage?0:v.heading
+  this.car.update(v,garage,this.light,this.brake,this.indicator,this.time)
+  if(photo)this.car.root.rotation.y+=p.rotation
+  const origin=new T.Vector3(v.x,v.y,v.z),target=origin.clone(),pos=origin.clone()
+  const c=garage?this.view===6?2:-1:photo?-2:data.camera
+  const snap=this.initCam||c!==this.lastCam;this.initCam=false;this.lastCam=c
+  this.cameraYaw=snap?angle:this.cameraYaw+Math.atan2(Math.sin(angle-this.cameraYaw),Math.cos(angle-this.cameraYaw))*(1-Math.exp(-dt*7))
+  let fov=58+Math.abs(v.speed)*.22
+  cam.clearViewOffset()
+  if(c===2||c===3){
+   pos.add(new T.Vector3(c===2?.337:0,c===2?.966:1.01,c===2?-.19:-1.08).applyAxisAngle(up,-angle))
+   target.copy(pos).add(new T.Vector3(Math.sin(angle+this.look),Math.tan(v.pitch-.065+this.elevation),-Math.cos(angle+this.look)))
+   fov=c===2?81:72
+  }else{
+   let az=this.cameraYaw+this.look,tilt=.241+this.elevation,dist=(c===1?5.1:7.25)*this.zoom
+   if(c===4)az+=Math.PI
+   if(c===5){az+=Math.sin(this.time*.27)*1.3;dist=8;tilt=.178+.13*Math.sin(this.time*.48)}
+   if(c===6){tilt=.66+this.elevation;dist=14*this.zoom}
+   target.y+=.73;target.x+=Math.sin(angle)*1.92;target.z-=Math.cos(angle)*1.92
+   if(c===4||c===5||c===6)target.copy(origin).y+=.62
+   if(garage||photo){
+    const a=garage?this.orbit:p.angle
+    az=angle+Math.PI+a;tilt=garage?this.tilt:p.tilt;dist=garage?this.distance:p.distance
+    target.copy(origin);target.y+=garage?.57:p.height
+    if(garage&&this.view===7)target.add(new T.Vector3(-.86,-.2,-1.21))
+    if(photo)target.add(new T.Vector3(p.pan,0,0).applyAxisAngle(up,-angle))
+    fov=garage?33:T.MathUtils.radToDeg(2*Math.atan(18/p.lens))
+    const narrow=aspect<.96
+    if(garage||document.querySelector('.studio-tools')){
+     const panel=document.querySelector('.studio-tools')?.getBoundingClientRect()
+     if(panel){
+      if(narrow){cam.setViewOffset(innerWidth,innerHeight,0,panel.height*.47,innerWidth,innerHeight);dist*=1.47}
+      else{cam.setViewOffset(innerWidth,innerHeight,panel.width*.49,0,innerWidth,innerHeight);dist*=Math.max(1,1.47/aspect)}
+     }
+    }
+   }else{dist*=Math.max(1,1.06/aspect);tilt-=v.pitch}
+   const anchor=garage||photo?target:origin
+   pos.copy(anchor).add(new T.Vector3(-Math.sin(az)*dist*Math.cos(tilt),Math.sin(tilt)*dist+(garage||photo?0:1.1),Math.cos(az)*dist*Math.cos(tilt)))
+   pos.y=Math.max(pos.y,v.y+.21)
+   if(!garage&&tunnel(v.s))pos.y=Math.min(pos.y,v.y+4.3)
+   if(c===0||c===1)target.y+=v.pitch*2.15
+  }
+  if(data.shake&&v.hit>.3&&view==='drive')pos.y+=v.hit*.067*Math.sin(this.time*98)
+  cam.fov=fov;cam.updateProjectionMatrix()
+  cam.position.lerp(pos,snap||c<0||c===2||c===3?1:1-Math.exp(-dt*18));cam.lookAt(target)
+  this.weather(dt,v,garage)
+  const hit=!garage&&this.world.update(v,this.time,simDt,this.wet,this.snow,mode,next)
+  this.cockpit(v,c===2&&!garage)
+  if(photo&&this.r.extensions.has('EXT_color_buffer_float')){this.lens??=new Lens();this.lens.draw(this.r,this.scene,cam,p)}
+  else this.r.render(this.scene,cam)
+  return hit
+ }
+}
