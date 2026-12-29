@@ -672,6 +672,7 @@ function step(h: number) {
 }
 function updateHUD() {
   if (!playing()) return
+  $('.hud').classList.toggle('film',d.camera===5)
   const speed = Math.round(Math.abs(car.speed) * (d.mph ? 2.237 : 3.6)),
     next = checkpoints[run().gate]
   $('#speed').textContent = String(speed).padStart(3, '0')

@@ -909,6 +909,20 @@ input[type='color'] {
   color: var(--accent);
   text-shadow: 0 4px 12px #000;
 }
+.hud::before {
+  content: "";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:radial-gradient(ellipse at 50% 45%,transparent 47%,rgba(5,17,28,.16) 108%);
+}
+.hud.film::before {
+  background:linear-gradient(0deg,rgba(5,12,20,.14),transparent 30%,transparent 75%,rgba(4,12,20,.15)),radial-gradient(ellipse,transparent 36%,rgba(4,12,24,.22) 108%);
+  border-block:clamp(0px,calc((100dvh - 100vw / 2.39) / 2),7dvh) solid #060708;
+}
+.hud.film :is(.dash,.minimap,.hud-title){ display:none; }
+.hud.film .hud-tools {opacity:.46;transition:opacity .2s}
+.hud.film .hud-tools:is(:hover,:focus-within),.hud.film.touch .hud-tools{opacity:1}
 .minimal :is(#weather, #telemetry, .hud-title) {
   display: none;
 }

@@ -200,7 +200,7 @@ export const modes = [
   },
   {
     name: 'Cinematic Cruise',
-    desc: 'Orbiting views and a relaxed golden-hour drive.',
+    desc: 'Tracking shots, sweeping curves and a golden-hour drive.',
     start: 420,
     end: 0,
     gold: 0,

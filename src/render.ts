@@ -6,6 +6,7 @@ import { Car, tex, box, mat } from './car'
 import { Clouds } from './clouds'
 import { Vehicle } from './vehicle'
 import { surface } from './land'
+import { Foothills } from './foothills'
 import { World } from './world'
 import { clamp, mix, tunnel, road, random, onSpur, project } from './route'
 export const views = ['Orbit', 'Front', 'Rear', 'Left', 'Right', 'Top', 'Interior', 'Wheel']
@@ -132,9 +133,11 @@ export class Simulation {
   sun = new T.DirectionalLight('#ffe6c0', 2.25)
   ambient = new T.HemisphereLight('#e2efff', '#878e98', 1.15)
   sky = new T.Mesh(
-    new T.CylinderGeometry(810, 810, 1140, 128, 1, true),
+    new T.CylinderGeometry(810, 810, 2100, 192, 1, true),
     new T.MeshBasicMaterial({ fog: false, side: T.BackSide, toneMapped: false }),
   )
+  foothills = new Foothills()
+  shotTime=0
   clouds = new Clouds(this.sky.material)
   night = new T.Color('#192945')
   day = new T.Color('#bad1e3')
@@ -175,8 +178,10 @@ export class Simulation {
     this.r.toneMapping = T.ACESFilmicToneMapping
     this.r.shadowMap.type = T.PCFSoftShadowMap
     this.scene.fog = this.fog
+    this.sky.renderOrder=-3
+    this.sky.material.depthWrite=false
     this.scene.background = this.fog.color
-    this.scene.add(this.sky, this.world.group, this.car.root, this.sun, this.sun.target, this.ambient)
+    this.scene.add(this.sky,this.foothills, this.world.group, this.car.root, this.sun, this.sun.target, this.ambient)
     Object.assign(this.sun.shadow.camera, {
       left: -27,
       right: 27,
@@ -237,7 +242,7 @@ export class Simulation {
   }
   async load() {
     const [panorama, hdr] = await Promise.all([
-      tex.loadAsync('./alps.webp'),
+      tex.loadAsync(this.r.capabilities.maxTextureSize>=6800 && preset().rank>=3?'./gornergrat.webp':'./gornergrat_s.webp'),
       new HDRLoader().loadAsync('./kloppenheim_06_puresky_hdri.hdr'),
       this.car.load(),
     ])
@@ -245,13 +250,14 @@ export class Simulation {
     panorama.repeat.x = 2
     panorama.colorSpace = T.SRGBColorSpace
     this.sky.material.map = panorama
-    this.sky.rotation.y = -1.65
-    const reflection = panorama.clone()
+    this.sky.rotation.y = -2.29
+    const reflection = await tex.loadAsync('./alps.webp')
+    reflection.colorSpace=T.SRGBColorSpace
     reflection.repeat.set(1, 1)
     reflection.mapping = T.EquirectangularReflectionMapping
     reflection.needsUpdate = true
     this.world.water.envMap = reflection
-    this.world.water.envMapIntensity = 0.52
+    this.world.water.envMapIntensity = 0.29
     this.world.water.onBeforeCompile = (s) => {
       s.uniforms.skyAtlas = { value: panorama }
       s.uniforms.skyLight = this.clouds.light
@@ -269,13 +275,18 @@ export class Simulation {
           `
     vec3 ray=normalize(lakeCoords-cameraPosition);
     vec3 refl=reflect(ray,vec3(0.,1.,0.));
-    float u=fract((atan(refl.x,refl.z)+1.65)/6.2831853)*2.;
-    float v=.5+(810.*refl.y/max(.1,length(refl.xz))-116.)/1140.;
+    float u=fract((atan(refl.x,refl.z)+2.29)/6.2831853)*2.;
+    float v=clamp(.398+2.62*refl.y/max(.1,length(refl.xz)),.04,.945);
     vec2 flow=texture2D(normalMap,lakeCoords.xz*.024+vec2(.013,-.032)*rippleTime).rg-.5;
-    vec2 refraction=vec2(u,v)+vec2(.045,.135)*flow;
+    vec2 refraction=vec2(u,v)+vec2(.033,.21)*flow;
+    refraction.y=clamp(refraction.y,.08,.976);
     vec3 reflection=texture2D(skyAtlas,refraction).rgb*skyLight*vec3(.53,.69,.82);
     float fresnel=pow(1.-clamp(refl.y,0.,1.),4.);
-    outgoingLight=mix(outgoingLight*.36,reflection,.18+.8*fresnel);
+    float dist=length(cameraPosition-lakeCoords);
+    vec3 depth=vec3(.014,.104,.145)*skyLight*(.92+flow.x*.3);
+    vec3 lake=mix(depth,reflection,.07+.14*fresnel);
+    lake=mix(lake,vec3(.131,.224,.322)*skyLight,smoothstep(25.,280.,dist)*.94);
+    outgoingLight=lake+outgoingLight*.059;
     #include <opaque_fragment>
    `,
         )
@@ -294,7 +305,7 @@ export class Simulation {
     this.world.clear()
     this.world.setRoadQuality(rank)
     this.sun.castShadow = this.r.shadowMap.enabled = rank > 1 && data.shadows
-    const res = rank > 3 ? 2048 : 1024
+    const res = rank > 4 ? 3072 : rank >= 3 ? 2048 : 1024
     if (this.sun.shadow.mapSize.x !== res) {
       this.sun.shadow.mapSize.set(res, res)
       this.sun.shadow.map?.dispose()
@@ -326,7 +337,7 @@ export class Simulation {
       const factor = fps < min * 0.76 ? -0.1 : fps > min * 0.94 ? 0.04 : 0
       if (data.adaptive && factor !== 0) {
         const old = this.scale
-        this.scale = clamp(this.scale + factor, 0.55, 1)
+        this.scale = clamp(this.scale + factor, mobile||this.lowPower ? .59 : .78, 1)
         if (old !== this.scale) this.resize()
       }
       this.frames = this.elapsed = 0
@@ -350,7 +361,7 @@ export class Simulation {
     const storm = !!w && w !== 9,
       cloud = storm ? 0.56 : 1,
       flash = w === 4 && Math.sin(this.time * 2.6) > 0.996 ? 1.6 : 0
-    this.car.paint.envMapIntensity = garage ? 1.5 : cover ? 0.08 : sun * cloud * 1.65
+    this.car.paint.envMapIntensity = garage ? 1.5 : cover ? 0.08 : sun * cloud * 1.32
     this.car.rim.envMapIntensity = this.car.paint.envMapIntensity
     this.sun.position.set(
       v.x + Math.cos((hour / 12) * Math.PI) * 48,
@@ -358,10 +369,10 @@ export class Simulation {
       v.z + 27,
     )
     this.sun.target.position.set(v.x, v.y, v.z)
-    this.sun.color.set(day < 0 ? '#b4daff' : evening > 0.35 ? '#ffb16a' : '#ffdfb4')
-    this.sun.intensity = garage ? 0.3 : cover ? 0.01 : sun * (storm ? 0.37 : 2.55) + flash
-    this.ambient.intensity = garage ? 0.79 : cover ? 0.22 : 1.32 * sun * cloud + 0.09 + flash
-    this.scene.environmentIntensity = garage ? 0.48 : cover ? 0.06 : 0.025 + 0.35 * sun * cloud
+    this.sun.color.set(day < 0 ? '#b4daff' : evening > 0.35 ? '#ffbd85' : '#ffe0b8')
+    this.sun.intensity = garage ? 0.3 : cover ? 0.01 : sun * (storm ? 0.49 : 3.34) + flash
+    this.ambient.intensity = garage ? 0.79 : cover ? 0.22 : 1.52 * sun * cloud + 0.15 + flash
+    this.scene.environmentIntensity = garage ? 0.48 : cover ? 0.06 : 0.035 + 0.44 * sun * cloud
     this.scene.environmentRotation.y = 1.3 + this.time * 0.002
     this.r.toneMappingExposure = mix(
       this.r.toneMappingExposure,
@@ -369,7 +380,6 @@ export class Simulation {
       1 - Math.exp(-dt * 4),
     )
     this.sky.position.copy(this.camera.position)
-    this.sky.position.y += 116
     this.sky.material.color.setRGB(
       sun * cloud + 0.02,
       (sun * (1 - evening * 0.15) + 0.021) * cloud,
@@ -382,8 +392,10 @@ export class Simulation {
     )
     this.fog.color.copy(this.night).lerp(this.day, sun * cloud)
     const density =
-      [0.0025, 0.005, 0.007, 0.011, 0.014, 0.031, 0.008, 0.014, 0.036, 0.003, 0.016][w] || 0.003
+      [0.0036, 0.005, 0.007, 0.011, 0.014, 0.031, 0.008, 0.014, 0.036, 0.003, 0.016][w] || 0.003
     this.fog.density = garage ? 0.004 : cover ? 0.026 : Math.max(density, 0.009 / preset().radius)
+    this.foothills.visible=!garage&&!cover
+    if(this.foothills.visible)this.foothills.update(this.camera.position,sun*cloud,this.fog)
     this.sky.visible = !cover
     this.sky.material.transparent = true
     this.sky.material.opacity = clamp(1 - (density - 0.0025) * 49)
@@ -506,7 +518,13 @@ export class Simulation {
       target = origin.clone(),
       pos = origin.clone()
     const c = garage ? (this.view === 6 ? 2 : -1) : photo ? -2 : data.camera
-    const snap = this.initCam || c !== this.lastCam
+    let snap = this.initCam || c !== this.lastCam
+    const shotSeconds=6.4
+    const before=Math.floor(this.shotTime/shotSeconds)
+    if(snap)this.shotTime=0
+    else if(c===5)this.shotTime=(this.shotTime+dt)%(4*shotSeconds)
+    const shot=Math.floor(this.shotTime/shotSeconds)
+    if(c===5 && before!==shot)snap=true
     this.initCam = false
     this.lastCam = c
     this.cameraYaw = snap
@@ -514,7 +532,7 @@ export class Simulation {
       : this.cameraYaw +
         Math.atan2(Math.sin(angle - this.cameraYaw), Math.cos(angle - this.cameraYaw)) *
           (1 - Math.exp(-dt * 7))
-    let fov = 58 + Math.abs(v.speed) * 0.22
+    let fov = 52 + Math.abs(v.speed) * 0.145
     cam.clearViewOffset()
     if (c === 2 || c === 3) {
       pos.add(
@@ -536,22 +554,30 @@ export class Simulation {
       fov = c === 2 ? 81 : 72
     } else {
       let az = this.cameraYaw + this.look,
-        tilt = 0.241 + this.elevation,
-        dist = (c === 1 ? 5.1 : 7.25) * this.zoom
+        tilt = 0.162 + this.elevation,
+        dist = (c === 1 ? 5.45 : 7.65) * this.zoom
       if (c === 4) az += Math.PI
       if (c === 5) {
-        az += Math.sin(this.time * 0.27) * 1.3
-        dist = 8
-        tilt = 0.178 + 0.13 * Math.sin(this.time * 0.48)
+        // Dolly beside the rear wheel, approach from the front, rise over
+        // the curve and finish with a long-lens follow along the centreline.
+        const t=.5-.5*Math.cos(Math.PI*(this.shotTime/shotSeconds-shot))
+        const side=v.d>0?1:-1
+        const lens=[35,50,26,85][shot]
+        const sweep=[.69-.46*t,Math.PI-.34+.28*t,-.21+.55*t,.14-.23*t][shot]
+        dist=[7.7+1.6*t,11.8-1.35*t,13+6*t,19.8-2*t][shot]*this.zoom
+        tilt=[.015+.105*t,.059-.043*t,.47+.32*t,.098+.085*t][shot]+this.elevation
+        az=angle+side*sweep+this.look
+        fov=T.MathUtils.radToDeg(2*Math.atan(18/(lens*Math.min(1.98,Math.max(1.26,aspect)))))
       }
       if (c === 6) {
         tilt = 0.66 + this.elevation
         dist = 14 * this.zoom
       }
-      target.y += 0.73
-      target.x += Math.sin(angle) * 1.92
-      target.z -= Math.cos(angle) * 1.92
+      target.y += 1.12
+      target.x += Math.sin(angle) * 3.1
+      target.z -= Math.cos(angle) * 3.1
       if (c === 4 || c === 5 || c === 6) target.copy(origin).y += 0.62
+      if(c===5)target.y+=shot===2?.63:.25
       if (garage || photo) {
         const a = garage ? this.orbit : p.angle
         az = angle + Math.PI + a
@@ -577,7 +603,7 @@ export class Simulation {
         }
       } else {
         dist *= Math.max(1, 1.06 / aspect)
-        tilt -= v.pitch
+        tilt -= v.pitch*(c===5?Math.cos(az-angle):1)
       }
       const anchor = garage || photo ? target : origin
       pos
@@ -589,7 +615,13 @@ export class Simulation {
             Math.cos(az) * dist * Math.cos(tilt),
           ),
         )
-      pos.y = Math.max(pos.y, v.y + 0.21)
+      if(c===5 && !this.look && (shot===1||shot===3)){
+        const q=project(pos.x,pos.z,v.s)
+        const adjusted=road(q.s,clamp(q.d,-4.1,4.1))
+        pos.x=adjusted.x
+        pos.z=adjusted.z
+        pos.y=adjusted.y+Math.max(.64,1.1+dist*Math.sin(tilt+v.pitch*Math.cos(az-angle)))
+      }else pos.y = Math.max(pos.y, v.y + 0.21)
       if (!garage && tunnel(v.s)) {
         pos.y = Math.min(pos.y, v.y + 4.3)
         const q = project(pos.x, pos.z, v.s)
@@ -602,15 +634,15 @@ export class Simulation {
         for (const f of [0.48, 0.75, 1]) {
           const q = project(mix(origin.x, pos.x, f), mix(origin.z, pos.z, f), v.s)
           if (Math.abs(q.d) > 6 && !onSpur(q.s, q.d))
-            pos.y = Math.max(pos.y, v.y + (surface(q.s, q.d).y + 0.5 - v.y) / f)
+            pos.y = Math.max(pos.y, v.y + (surface(q.s, q.d).y + 1.22 - v.y) / f)
         }
       }
-      if (c === 0 || c === 1) target.y += v.pitch * 2.15
+      if (c === 0 || c === 1) target.y += v.pitch * 3.1
     }
     if (data.shake && v.hit > 0.3 && view === 'drive') pos.y += v.hit * 0.067 * Math.sin(this.time * 98)
     cam.fov = fov
     cam.updateProjectionMatrix()
-    cam.position.lerp(pos, snap || c < 0 || c === 2 || c === 3 ? 1 : 1 - Math.exp(-dt * 18))
+    cam.position.lerp(pos, snap || c < 0 || c === 2 || c === 3 || c===5 ? 1 : 1 - Math.exp(-dt * 18))
     cam.lookAt(target)
     this.weather(dt, v, garage)
     const hit = !garage && this.world.update(v, this.time, simDt, this.wet, this.snow, mode, next)

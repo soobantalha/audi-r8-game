@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { buildTerrain,tileSize } from './terrain'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { buildSection, size, Section } from './land'
 import { clamp, road, tunnel, local, gates, width, isSnow } from './route'
@@ -6,13 +8,20 @@ import { tex, mat, box, canvasMap } from './car'
 import { data, preset } from './state'
 import { Vehicle } from './vehicle'
 const cube = new T.BoxGeometry(),
-  rock = new T.DodecahedronGeometry(1, 1)
+  rock = new T.IcosahedronGeometry(1, 2)
+const corners=rock.getAttribute('position')
+for(let i=0;i<corners.count;i++){
+  const x=corners.getX(i),y=corners.getY(i),z=corners.getZ(i)
+  const cut=.96+.14*Math.sin(x*4+y*2)*Math.cos(z*6)+.085*Math.sin(x*8+z*9-y)
+  corners.setXYZ(i,cut*x+.21*y,Math.min(.68-.19*x,cut*y),cut*z+.12*y)
+}
+rock.computeVertexNormals()
 const tree = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0)
 const cross = mergeGeometries([tree, tree.clone().rotateY(Math.PI / 2)])
 let compress = false
 function stream(name: string, color = true) {
   const t = tex.load('./' + name + '_s.webp', () => {
-    if (preset().rank >= 2 && (!compress || !color || name === 'snow_02_Diffuse'))
+    if (preset().rank >= 2 && (!compress || !color || !['grass_path_2_Diffuse','asphalt_02_Diffuse','aerial_rocks_02_Diffuse'].includes(name)))
       tex.load('./' + name + '.webp', (m) => {
         t.image = m.image
         t.needsUpdate = true
@@ -27,7 +36,65 @@ const unlit = (color: string) => new T.MeshBasicMaterial({ color, toneMapped: fa
 export class World {
   group = new T.Group()
   tiles = new Map<number, T.Group>()
+  outcrop=rock as T.BufferGeometry
+  async loadRocks(){
+    const gltf=await new GLTFLoader().loadAsync('./rock_07.glb')
+    const stone=gltf.scene.children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    const geometry=stone.geometry
+    geometry.center()
+    geometry.computeBoundingBox()
+    const size=geometry.boundingBox!.getSize(new T.Vector3())
+    geometry.scale(1.86/size.x,1.76/size.y,2/size.z)
+    stone.material.color.set('#aeafb4')
+    this.mats.crag=stone.material
+    this.outcrop=geometry
+  }
   pending = new Set<number>()
+  terrain = new Map<string,T.Mesh>()
+  requests = new Set<string>()
+  around = new Set<string>()
+  lastTile = ''
+  private addTerrain(tile:ReturnType<typeof buildTerrain>){
+    const {i,j,positions,normals,colors,indices}=tile
+    const key=i+','+j
+    this.requests.delete(key)
+    if (!this.around.has(key) || this.terrain.has(key))return
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.BufferAttribute(positions,3))
+    geometry.setAttribute('normal',new T.BufferAttribute(normals,3))
+    geometry.setAttribute('color',new T.BufferAttribute(colors,3))
+    geometry.setIndex(new T.BufferAttribute(indices,1))
+    const mesh=new T.Mesh(geometry,this.mats.land)
+    mesh.receiveShadow=true
+    mesh.castShadow=preset().rank>=3
+    this.terrain.set(key,mesh)
+    this.group.add(mesh)
+  }
+  private streamTerrain(s:number){
+    const {x,z}=road(s)
+    const a=Math.floor(x/tileSize),b=Math.floor(z/tileSize),center=a+','+b
+    if(center===this.lastTile)return
+    this.lastTile=center
+    const radius=preset().rank>=3?3:2
+    this.around.clear()
+    for(let r=0;r<=radius;r++)
+    for(let i=a-r;i<=a+r;i++)for(let j=b-r;j<=b+r;j++){
+      if(Math.max(Math.abs(i-a),Math.abs(j-b))!==r)continue
+      const key=i+','+j
+      this.around.add(key)
+      if(this.terrain.has(key)||this.requests.has(key))continue
+      if(r===0)this.addTerrain(buildTerrain(i,j))
+      else {
+       this.requests.add(key)
+       this.worker.postMessage({tile:true,i,j,version:this.version})
+      }
+    }
+    for(const [key,mesh] of this.terrain)if(!this.around.has(key)){
+     this.group.remove(mesh)
+     mesh.geometry.dispose()
+     this.terrain.delete(key)
+    }
+  }
   worker = new Worker(new URL('./land.worker.ts', import.meta.url), { type: 'module' })
   version = 0
   center = 1e7
@@ -49,29 +116,44 @@ export class World {
         'EXT_texture_compression_bptc',
         'WEBGL_compressed_texture_s3tc',
       ].some((key) => renderer.extensions.has(key))
+    const aggregate=stream('asphalt_floor_Diffuse')
+    const grain=stream('asphalt_floor_nor_gl',false)
     const asphalt = mat('#c8c8c8', 0.04, 0.89)
     asphalt.map = stream('asphalt_02_Diffuse')
     asphalt.normalMap = stream('asphalt_02_nor_gl', false)
-    asphalt.normalScale.setScalar(0.57)
+    asphalt.normalScale.setScalar(0.46)
     asphalt.roughnessMap = asphalt.metalnessMap = asphalt.aoMap = stream('asphalt_02_arm', false)
-    asphalt.aoMapIntensity = 0.42
+    asphalt.aoMapIntensity = 0.05
     asphalt.displacementMap = stream('asphalt_02_Displacement', false)
     asphalt.displacementScale = 0.009
     asphalt.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { wet: this.wet, snow: this.snow })
+      Object.assign(s.uniforms, { wet: this.wet, snow: this.snow,aggregate:{value:aggregate},grain:{value:grain} })
       s.fragmentShader =
-        'uniform float wet,snow;\n' +
+        'uniform float wet,snow;uniform sampler2D aggregate,grain;\n' +
         s.fragmentShader
           .replace(
             '#include <map_fragment>',
-            `#include <map_fragment>
-   float patches = texture2D(displacementMapWet,vMapUv*.32).r;
-   float rain=wet*smoothstep(.16,.60,1.-patches);
-   diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.6*rain),vec3(.72,.79,.83),snow*smoothstep(.15,.6,patches));`,
+            `
+   vec2 uv=vMapUv;
+   vec2 fine=uv*2.68;
+   float patches=texture2D(displacementMapWet,uv*vec2(.38,.135)).r;
+   float band=texture2D(displacementMapWet,uv*vec2(.87,.046)).r;
+   float wear=smoothstep(.36,.64,band);
+   float x=abs(uv.x*5.4)+.09*sin(uv.y*.36);
+   float track=1.-smoothstep(.12,.48,abs(abs(x-2.19)-.84));
+   float shoulder=smoothstep(3.85,5.14,x+patches*.4);
+   vec2 drift=vec2(.222*sin(uv.y*.31)+.092*sin(uv.y*.78),.06*cos(uv.x*3.));
+   vec3 baseRoad=texture2D(map,uv+drift).rgb;
+   float grit=dot(texture2D(aggregate,fine).rgb,vec3(.27,.61,.12));
+   vec3 asphalt=mix(vec3(.32,.355,.394)*grit,baseRoad,.08+.45*wear);
+   diffuseColor.rgb*=asphalt*(.87+.23*patches-.11*track+.11*shoulder);
+   diffuseColor.rgb+=vec3(.022,.016,.011)*shoulder*wear;
+   float rain=wet*smoothstep(.16,.57,1.-patches);
+   diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.6*rain),vec3(.72,.79,.83),snow*(1.-.83*track)*smoothstep(.32,.88,patches));`,
           )
           .replace(
             '#include <roughnessmap_fragment>',
-            '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.085,rain);',
+            '#include <roughnessmap_fragment>\nroughnessFactor=mix(max(.42,roughnessFactor-.12*track),.085,rain);',
           )
           .replace(
             '#include <metalnessmap_fragment>',
@@ -79,8 +161,11 @@ export class World {
           )
       s.fragmentShader = 'uniform sampler2D displacementMapWet;\n' + s.fragmentShader
       s.uniforms.displacementMapWet = { value: asphalt.displacementMap }
+      s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replace('vNormalMapUv ).xyz','vNormalMapUv+drift ).xyz').replace('mapN.xy *= normalScale;', 'mapN.xy=mix(texture2D(grain,fine).xy*2.-1.,mapN.xy,.13+.38*wear)*normalScale*(1.-rain*.64);'))
     }
     const stone = stream('aerial_rocks_02_Diffuse'),
+      cliff=stream('rock_face_03_Diffuse'),meadow=stream('leafy_grass_Diffuse'),
+      stoneNormal=stream('rock_face_03_nor_gl',false),grassNormal=stream('leafy_grass_nor_gl',false),
       grass = stream('grass_path_2_Diffuse'),
       ice = stream('snow_02_Diffuse')
     const rockTexture = { value: stone }
@@ -89,7 +174,7 @@ export class World {
     ground.map = grass
     ground.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, {
-        rocks: rockTexture,
+        rocks: rockTexture,cliff:{value:cliff},meadow:{value:meadow},stoneNormal:{value:stoneNormal},grassNormal:{value:grassNormal},
         ice: { value: ice },
         snow: this.snow,
         t: this.time,
@@ -101,40 +186,68 @@ export class World {
           '#include <begin_vertex>\nvPos=position;vSlope=normal;',
         )
       s.fragmentShader =
-        'varying vec3 vPos;varying vec3 vSlope;uniform sampler2D rocks,ice;uniform float snow,t;\n' +
+        'varying vec3 vPos;varying vec3 vSlope;uniform sampler2D rocks,ice,cliff,meadow,stoneNormal,grassNormal;uniform float snow,t;\n' +
         s.fragmentShader
           .replace(
             '#include <map_fragment>',
             `
-    vec3 weight=pow(abs(normalize(vSlope)),vec3(4.));weight/=max(.001,dot(weight,vec3(1.)));
-    vec3 rock=mix(texture2D(rocks,vPos.xy/6.).rgb,texture2D(rocks,vPos.zy/6.).rgb,weight.x/(weight.x+weight.z+.001));
-    rock=mix(rock,texture2D(rocks,vPos.xz/6.).rgb,weight.y);
-    vec3 g=texture2D(map,vPos.xz/5.).rgb*vec3(.48,.75,.37);
-    float alpine=clamp(vColor.g+snow,0.,1.);
-    vec3 base=mix(g,rock,clamp(1.-weight.y+.3*vColor.b,0.,1.));
-    float cloud= .72+.27*sin(vPos.z*.027+t*.07+sin(vPos.x*.04));
-    diffuseColor.rgb=cloud*mix(base,texture2D(ice,vPos.xz/5.).rgb,alpine*(.4+.6*weight.y));`,
+    vec3 N=normalize(vSlope);
+    vec3 weight=pow(abs(N),vec3(4.));weight/=max(.001,dot(weight,vec3(1.)));
+    vec2 groundUV=vPos.xz;
+    vec2 macroUV=mat2(.69,-.72,.72,.69)*groundUV/18.;
+    vec3 mineral=texture2D(rocks,macroUV).rgb;
+    vec3 rock=texture2D(cliff,vPos.xy/9.).rgb*weight.z+texture2D(cliff,vPos.zy/9.).rgb*weight.x+texture2D(cliff,groundUV/9.).rgb*weight.y;
+    rock=mix(rock,mineral,.31)*vec3(.45,.588,.707)*(.42+.94*vColor.r);
+    vec3 grass=texture2D(meadow,groundUV/4.7).rgb*vec3(.46,.70,.38);
+    vec3 floorTex=texture2D(map,macroUV*2.3).rgb*vec3(.59,.65,.5);
+    vec3 meadowColor=mix(floorTex,grass,smoothstep(.12,.82,vColor.r+.23*vColor.b));
+    float exposure=1.-smoothstep(.63,.91,N.y+.26*(vColor.b-.5));
+    float alpine=smoothstep(.03,.98,vColor.g+snow+.24*(vColor.r-.5));
+    vec3 base=mix(meadowColor,rock,exposure);
+    float cloud=.84+.14*sin(vPos.z*.027+t*.07+sin(vPos.x*.04));
+    vec3 snowColor=texture2D(ice,groundUV/6.).rgb*(.84+.22*vColor.r);
+    diffuseColor.rgb=cloud*mix(base,snowColor,alpine*smoothstep(.29,.8,N.y+.19*(vColor.b-.5)));`,
           )
+          .replace('#include <normal_fragment_begin>',`
+          #include <normal_fragment_begin>
+          vec3 detailN=mix(texture2D(grassNormal,groundUV/4.7).xyz,texture2D(stoneNormal,(groundUV+vPos.y)/9.).xyz,exposure)*2.-1.;
+          vec3 bump=vec3(detailN.x,0.,detailN.y);
+          normal=normalize(normal+mat3(viewMatrix)*(bump-N*dot(bump,N))*(.44+.38*exposure)*(1.-alpine*.87));
+          `)
           .replace('#include <color_fragment>', '')
     }
-    const grit = mat('#a29682')
+    const grit = mat('#969a9b')
     grit.map = stone
-    const boulder = mat('#b1aca9')
+    grit.normalMap=grain
+    grit.onBeforeCompile=(s)=>{
+      s.uniforms.aggregate={value:aggregate}
+      s.uniforms.snow=this.snow
+      s.fragmentShader='uniform sampler2D aggregate;uniform float snow;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+        vec3 gravel=texture2D(map,vMapUv*2.55).rgb;
+        vec3 dust=texture2D(aggregate,vMapUv*3.7).rgb;
+        diffuseColor.rgb*=mix(mix(gravel*vec3(.67,.79,.9),dust,.67),vec3(.76,.83,.91),clamp(snow*3.9,0.,1.));
+      `)
+    }
+    const boulder = mat('#b6c0cd')
     boulder.map = stone
     boulder.normalMap = stream('aerial_rocks_02_nor_gl', false)
     const needles = tex.load('./pine.webp')
     needles.colorSpace = T.SRGBColorSpace
     const fir = new T.MeshLambertMaterial({
       map: needles,
-      color: '#adc7b5',
+      color: '#d7e2c9',
       side: T.DoubleSide,
       alphaTest: 0.46,
     })
     fir.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <map_fragment>',
-        '#include <map_fragment>\ndiffuseColor.rgb+=vec3(.014,.022,.023);',
+        '#include <map_fragment>\ndiffuseColor.rgb=diffuseColor.rgb*1.38+vec3(.026,.04,.032);',
       )
+      s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>', `
+        #include <normal_fragment_begin>
+        normal=normalize(mix(normal,mat3(viewMatrix)*vec3(0.,1.,0.),.69));
+      `)
       s.uniforms.t = this.time
       s.vertexShader =
         'uniform float t;\n' +
@@ -143,7 +256,7 @@ export class World {
           '#include <begin_vertex>\ntransformed.x+=uv.y*uv.y*.012*sin(t*1.3+instanceMatrix[3].x);',
         )
     }
-    const metal = mat('#9298a3', 0.76, 0.27)
+    const metal = mat('#a3a7aa', 0.64, 0.38)
     this.mats = {
       road: asphalt,
       bypass: asphalt,
@@ -268,6 +381,7 @@ export class World {
     this.group.add(this.gate, this.cones)
     this.worker.onmessage = ({ data: d }) => {
       if (d.version !== this.version) return
+      if(d.tile){this.addTerrain(d.tile);return}
       this.pending.delete(d.id)
       if (Math.abs(d.id - this.center) <= preset().radius) this.insert(d)
     }
@@ -314,6 +428,13 @@ export class World {
   clear() {
     this.version++
     this.pending.clear()
+    this.requests.clear()
+    this.lastTile=''
+    for(const mesh of this.terrain.values()){
+      this.group.remove(mesh)
+      mesh.geometry.dispose()
+    }
+    this.terrain.clear()
     for (const id of this.tiles.keys()) this.release(id)
     this.center = 1e7
   }
@@ -344,9 +465,10 @@ export class World {
     }
     const tmp = new T.Object3D()
     for (const [key, rows] of Object.entries(props)) {
+      const scanned=detail&&key==='rock'&&!!this.mats.crag
       const mesh = new T.InstancedMesh(
-        key === 'tree' ? (detail ? cross : tree) : key === 'rock' ? rock : cube,
-        this.mats[key],
+        key === 'tree' ? cross : scanned?this.outcrop:key === 'rock' ? rock : cube,
+        scanned?this.mats.crag:this.mats[key],
         rows.length,
       )
       rows.forEach(([x, y, z, a, w, h, d, k], i) => {
@@ -367,7 +489,7 @@ export class World {
   }
   stream(s: number) {
     const center = Math.floor(s / size)
-    if (this.center === center) return
+    if (this.center === center) return this.streamTerrain(s)
     this.center = center
     const { radius, trees } = preset()
     for (const id of this.tiles.keys()) if (Math.abs(id - center) > radius) this.release(id)
@@ -382,6 +504,7 @@ export class World {
           this.worker.postMessage({ id, density, detail, version: this.version })
         }
       }
+    this.streamTerrain(s)
   }
   update(
     v: Vehicle,
@@ -410,7 +533,10 @@ export class World {
       this.gate.rotation.set(0, -q.a, -q.bank, 'YXZ')
     }
     const inTunnel = tunnel(v.s) && local(v.s) > 3770 && local(v.s) < 3875
-    for (const [id, g] of this.tiles) g.visible = !inTunnel || Math.abs(id - this.center) <= 1
+    for (const [id,g] of this.tiles){
+      const mid=road((id+.5)*size)
+      g.visible=(!inTunnel||Math.abs(id-this.center)<=1) && Math.hypot(v.x-mid.x,v.z-mid.z)<(preset().rank>=3?270:194)
+    }
     let collision = false
     this.traffic.forEach((g, i) => {
       g.visible = data.traffic && preset().rank >= 2 && (mode === 0 || mode === 6 || mode === 1)

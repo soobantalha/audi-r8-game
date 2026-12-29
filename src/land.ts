@@ -1,32 +1,7 @@
-import { road, width, bridge, tunnel, local, isSnow, random, clamp, mix, spur } from './route'
+import { terrainHeight,noise } from './terrain'
+import { road, width, bridge, tunnel, local, isSnow, random, mix, spur } from './route'
 export const size = 160
-const hash = (x: number, y: number) => {
-  const v = Math.sin(127.1 * x + 311.7 * y) * 43758.5453
-  return v - Math.floor(v)
-}
-function noise(x: number, y: number) {
-  const a = Math.floor(x),
-    b = Math.floor(y),
-    u = x - a,
-    v = y - b,
-    s = u * u * (3 - 2 * u),
-    t = v * v * (3 - 2 * v)
-  return mix(mix(hash(a, b), hash(a + 1, b), s), mix(hash(a, b + 1), hash(a + 1, b + 1), s), t)
-}
-function ridge(x: number, y: number) {
-  let h = 0,
-    f = 0.54
-  x += noise(x * 0.72, y * 0.72) * 0.85
-  for (let i = 0; i < 5; i++) {
-    h += f * (1 - Math.abs(noise(x, y) * 2 - 1))
-    f *= 0.49
-    x *= 2.11
-    y *= 2.11
-  }
-  return h
-}
-// Bound each roadside strip by the bisectors of nearby road samples.
-// Inside a switchback, the hillside must end before the next carriageway.
+// Limit vegetation to each bend's side of the nearest centreline bisector.
 const bounds = new Map<number, number>()
 function reach(s: number, side: number) {
   const key = Math.round(local(s)) * 2 + Number(side > 0)
@@ -49,34 +24,8 @@ function reach(s: number, side: number) {
   return r
 }
 export function surface(s: number, d: number) {
-  const extent = reach(s, Math.sign(d)),
-    skirt = Math.abs(d) > 155
-  d = clamp(d, -extent, extent)
-  const p = road(s, d),
-    l = local(s),
-    u = Math.max(0, Math.abs(d) - width(s) - 1.6)
-  if (u > 0) {
-    const cliff = d < 0 ? 1 : -1
-    const amount = ridge(s * 0.024, d * 0.057)
-    let h = cliff > 0 ? u * (0.12 + amount * 0.84) : u * (-0.7 + 0.8 * amount)
-    if ((l >= 930 && l <= 1740) || l > 4670) h = u * (amount - 0.41) * 0.6
-    if (d < 0) {
-      const approach = clamp((Math.abs(l - 760) - 88) / 72)
-      h = mix(-u * 0.68, h, approach * approach * (3 - 2 * approach))
-    }
-    if (u > 19) h *= 0.75 + 0.25 * Math.cos(clamp((u - 19) / 66) * Math.PI)
-    if (d > 0 && l > 1800 && l < 4700) h -= 0.23 * u
-    if (l > 1400 && l < 1650 && Math.abs(d) < 38) h = 0
-    if ((l < 970 || l > 5490) && d > 0) h = -u * 0.68
-    if (bridge(s)) h = -u * 0.68
-    // Taper distant ridges down into the backdrop before the closing skirt.
-    if (extent > 48) {
-      const fade = clamp((u - 28) / (extent - 36))
-      h = mix(h, -13, fade * fade * (3 - 2 * fade))
-    }
-    if (skirt) h -= 26
-    p.y += h + clamp(u / 3) * (noise(s * 0.62, d * 0.92) - 0.5) * 0.64
-  }
+  const p = road(s,d)
+  p.y = terrainHeight(p.x,p.z)
   return p
 }
 type Shape = { p: number[]; uv: number[]; idx: number[]; colors: number[] }
@@ -123,21 +72,13 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
                   ? u * w
                   : kind === 'edge'
                     ? w + u
-                    : kind === 'terrain'
-                      ? u + w
-                      : kind === 'rail'
+                    : kind === 'rail'
                         ? w + (bridge(s) ? 0.86 : 1.55) - (u === 0.5 || u === 0.7 ? 0.09 : 0)
                         : u) * side
-        const p = kind === 'terrain' ? surface(s, d) : road(s, d),
+        const p = road(s, d),
           index = part.p.length / 3
         part.p.push(p.x, p.y + dy + (kind === 'rail' || kind === 'outer' ? u : 0), p.z)
         part.uv.push(d / 5.4, s / 5.4)
-        if (kind === 'terrain')
-          part.colors.push(
-            clamp((Math.abs(d) - 6.5) * 0.19 + noise(s * 0.1, d * 0.2) * 0.4),
-            isSnow(s),
-            noise(s * 0.17, d * 0.23),
-          )
         if (i > 0 && j > 0) {
           const a = index - count - 1,
             b = index - count,
@@ -153,16 +94,6 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
   for (const side of [-1, 1]) {
     if (side === -1) strip('stripe', first, end, 2, [-0.36, -0.2], 'edge', 0.027, side)
     strip('grit', first, end, 2, [-0.01, 1.65], 'edge', -0.012, side)
-    strip(
-      'land',
-      first,
-      end,
-      detail ? 2.5 : 5,
-      [1.57, 2.1, 3.3, 5, 7, 10, 14, 19, 25, 33, 42, 55, 76, 100, 160],
-      'terrain',
-      -0.025,
-      side,
-    )
     for (let s = first; s < end; s += 8) {
       const b = spur(s + 4)
       if (side === 1 && (!b || b > 10.4)) strip('stripe', s, s + 8, 2, [-0.36, -0.2], 'edge', 0.027)
@@ -234,21 +165,21 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
       points.push([s, d])
       const p = surface(s, d),
         r = rand()
-      if (r < 0.22 || (d < 0 && d > -12)) {
-        const k = 0.22 + rand() ** 2 * 2.45
-        prop('rock', p.x, p.y - 0.17 * k, p.z, s, k * 1.3, k, k * 0.86)
-      } else if (rand() > 0.67 * isSnow(s) && !(side > 0 && l < 135)) {
+      if (r < 0.21 || (d < 0 && d > -12)) {
+        const k = 0.33 + rand() ** 2 * (d < -15 ? 4.6 : 2.3)
+        prop('rock', p.x, p.y - 0.17 * k, p.z, s, k * (1.14+rand()*.55), k*(.67+rand()*.51), k * 0.86)
+      } else if (rand() > 0.68 * isSnow(s) && noise(p.x*.048,p.z*.05) > .27 && !(side > 0 && (l < 135 || (l>1780 && l<4650 && rand()<.69)))) {
         const h = (6 + rand() * 11) * (1 - 0.28 * isSnow(s))
         prop(
           'tree',
           p.x,
-          p.y - 1.3,
+          p.y - .64,
           p.z,
           rand() * Math.PI,
           h * (0.5 + 0.17 * rand()),
           h,
           1,
-          0.6 + 0.4 * rand(),
+          0.7 + 0.53 * rand(),
         )
       }
     }

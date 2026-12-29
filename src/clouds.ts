@@ -6,6 +6,20 @@ export class Clouds {
   amount = { value: 0 }
   light = { value: 1 }
   constructor(material: T.MeshBasicMaterial) {
+    const horizon = `
+      // Cylindrical projection retains vertical mountain faces at the edges of the screen.
+      float elevation=(vMapUv.y-.5)*2.5926;
+      float row=.398+elevation*2.62;
+      vec3 range=texture2D(map,vec2(vMapUv.x,clamp(row,.002,.997))).rgb;
+      vec3 haze=vec3(.45,.59,.76);
+      vec3 sky=mix(vec3(.235,.474,.78),vec3(.041,.14,.34),smoothstep(.26,.98,elevation));
+      range=mix(range,sky,smoothstep(.827,1.025,row));
+      range=mix(haze,range,.7*smoothstep(.16,.49,row)+.28*smoothstep(.4,.91,row));
+      diffuseColor.rgb*=range;
+    `
+    material.onBeforeCompile=(s)=>{
+      s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',horizon)
+    }
     if (preset().rank < 2) return
     const worker = new Worker(new URL('./cloud.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = ({ data }) => {
@@ -29,8 +43,8 @@ export class Clouds {
           s.fragmentShader.replace(
             '#include <map_fragment>',
             `
-    #include <map_fragment>
-    float height=smoothstep(.55,.72,vMapUv.y);
+    ${horizon}
+    float height=smoothstep(.56,.7,vMapUv.y);
     vec3 cloud=vec3(vMapUv.x*4.+wind,vMapUv.y*2.7,wind*.4);
     float opacity=0.;
     if(height>.0){
