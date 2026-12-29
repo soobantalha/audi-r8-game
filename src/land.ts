@@ -174,6 +174,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         const h = 2.2 + scatter() * 4.3
         const a = scatter() * 6.28
         for (const type of ['spruce', 'trunk']) prop(type, p.x, p.y - 0.31, p.z, a, h, h, h)
+        prop('tree', p.x, p.y - 0.42, p.z, a, h * 0.47, h * 1.02, 1, 0.78)
       }
     }
     const points: number[][] = []
@@ -198,7 +199,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         prop(
           'rock',
           p.x,
-          p.y - 0.17 * k,
+          p.y - 0.26 * k,
           p.z,
           s,
           k * (1.14 + rand() * 0.55),

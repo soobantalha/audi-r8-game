@@ -141,6 +141,7 @@ export class Simulation {
   )
   foothills = new Foothills()
   shotTime = 0
+  private shotSide = 1
   clouds = new Clouds(this.sky.material)
   night = new T.Color('#192945')
   day = new T.Color('#bad1e3')
@@ -541,6 +542,14 @@ export class Simulation {
     else if (c === 5) this.shotTime = (this.shotTime + dt) % (4 * shotSeconds)
     const shot = Math.floor(this.shotTime / shotSeconds)
     if (c === 5 && before !== shot) snap = true
+    if (snap) {
+      this.shotSide = v.d > 0 ? 1 : -1
+      const label = ['Rear tracking', 'Front tracking', 'Aerial', 'Telephoto'][shot]
+      this.canvas.setAttribute(
+        'aria-label',
+        c === 5 ? label + ' cinematic view' : 'Alpine driving world',
+      )
+    }
     this.initCam = false
     this.lastCam = c
     this.cameraYaw = snap
@@ -577,7 +586,7 @@ export class Simulation {
         // Dolly beside the rear wheel, approach from the front, rise over
         // the curve and finish with a long-lens follow along the centreline.
         const t = 0.5 - 0.5 * Math.cos(Math.PI * (this.shotTime / shotSeconds - shot))
-        const side = v.d > 0 ? 1 : -1
+        const side = this.shotSide
         const lens = [35, 50, 26, 85][shot]
         const sweep = [0.69 - 0.46 * t, Math.PI - 0.34 + 0.28 * t, -0.21 + 0.55 * t, 0.14 - 0.23 * t][
           shot

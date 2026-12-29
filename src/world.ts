@@ -57,7 +57,49 @@ export class World {
     stone.material.color.set('#b0b7bb')
     stone.material.roughness = 0.97
     stone.material.metalness = 0
-    stone.material.normalScale.setScalar(0.56)
+    // The scan's UV islands are tiny on the underside. Use rock in world
+    // units on larger instances so those islands never smear across a cliff.
+    stone.material.normalScale.setScalar(0.18)
+    stone.material.roughnessMap = null
+    stone.material.aoMapIntensity = 0.32
+    const cliff = this.mats.land.userData.cliff
+    const slate = this.mats.land.userData.slate
+    stone.material.onBeforeCompile = (s) => {
+      s.uniforms.cliffRock = { value: cliff }
+      s.uniforms.slateRock = { value: slate }
+      s.uniforms.flakes = this.snow
+      const varying = 'varying vec3 stoneP, stoneN;varying float stoneSize;\n'
+      s.vertexShader =
+        varying +
+        s.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+        #include <begin_vertex>
+        vec3 scale3=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+        stoneP=position*scale3+instanceMatrix[3].xyz;
+        stoneN=normal;
+        stoneSize=scale3.y;
+      `,
+        )
+      s.fragmentShader =
+        varying +
+        'uniform sampler2D cliffRock,slateRock;uniform float flakes;\n' +
+        s.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+          #include <map_fragment>
+          vec3 k=pow(abs(normalize(stoneN)),vec3(3.));
+          k/=max(.001,k.x+k.y+k.z);
+          vec3 shell=texture2D(cliffRock,stoneP.xy/3.).rgb*k.z
+            +texture2D(slateRock,stoneP.xz/4.).rgb*k.y
+            +texture2D(cliffRock,stoneP.zy/3.).rgb*k.x;
+          vec3 lichen=texture2D(slateRock,(stoneP.xy+.52*stoneP.z)/6.).rgb;
+          vec3 mineral=mix(shell,lichen,.33)*vec3(.68,.8,.91);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mineral,.5+.46*smoothstep(.42,1.66,stoneSize));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.7,.76),smoothstep(.33,.85,stoneN.y)*min(1.,flakes*4.));
+        `,
+        )
+    }
     this.mats.crag = stone.material
     this.outcrop = geometry
   }
@@ -226,6 +268,8 @@ export class World {
     const strata = stream('rock_face_04_Diffuse')
     const strataNormal = stream('rock_face_04_nor_gl', false)
     const ground = mat('#ffffff')
+    ground.userData.cliff = cliff
+    ground.userData.slate = strata
     ground.vertexColors = true
     ground.map = grass
     ground.onBeforeCompile = (s) => {

@@ -8,7 +8,10 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 })
 try {
-  const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const sequence = process.argv.includes('--sequence')
+  const p = await browser.newPage({
+    viewport: sequence ? { width: 864, height: 486 } : { width: 1280, height: 720 },
+  })
   const errors = []
   p.on('pageerror', (e) => {
     errors.push(e.message)
@@ -27,7 +30,7 @@ try {
       .click()
   await p.goto(process.env.TEST_URL || 'http://127.0.0.1:4896/', { waitUntil: 'networkidle' })
   await p.locator('#boot').waitFor({ state: 'detached' })
-  const args = process.argv.slice(2)
+  const args = sequence ? ['420-5-17.25-0-2'] : process.argv.slice(2)
   for (const arg of args.length
     ? args
     : ['2257', '2190', '2340', '2540', '2780', '3310', '420', '0', '4370', '420-5']) {
@@ -48,19 +51,25 @@ try {
       run: { mode: s === 2257 ? 3 : 0, valid: true, s, d: 1.85, angle: 0, gate: 1, time: 27 },
     }
     await click('profile')
-    await p
-      .locator('#file')
-      .setInputFiles({
-        name: 'scenery.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(data)),
-      })
+    await p.locator('#file').setInputFiles({
+      name: 'scenery.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
     await p.locator('.home').waitFor()
     await click('continue')
     await p.locator('.hud').waitFor()
     await p.waitForTimeout(1900)
     await p.screenshot({ path: '.qa/road' + arg + '.jpg', quality: 96 })
     console.log('captured', arg)
+    if (sequence) {
+      for (const name of ['Front tracking', 'Aerial', 'Telephoto']) {
+        await p.locator('[aria-label="' + name + ' cinematic view"]').waitFor({ timeout: 90000 })
+        await p.waitForTimeout(700)
+        await p.screenshot({ path: '.qa/' + name + '.jpg', quality: 96 })
+        console.log(name)
+      }
+    }
     await click('pause')
     await click('home')
   }
