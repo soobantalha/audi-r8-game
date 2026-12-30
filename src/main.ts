@@ -2,6 +2,7 @@ import { closeDirectory, showDirectory } from './destinations'
 import { activeHome, approach, bay, district, bearing, driveAngle, driveway, entries, homeAt, lane, onLane } from './places'
 import './style.css'
 import './salon.css'
+import './premium.css'
 import {
   data as d,
   save,
