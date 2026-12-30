@@ -1,5 +1,5 @@
-import { district, turnout, coast, river, riverEdge, strand, bayHeight, wrap, span } from './places'
-import { clamp, road, mix, local, length, random } from './route'
+import { driveAt, district, turnout, coast, river, riverEdge, strand, bayHeight, wrap, span } from './places'
+import { estateHeight, clamp, road, mix, local, length, random } from './route'
 
 // A single elevation function covers the valley and every overlapping switchback.
 // All road sections, terrain tiles and vegetation query this same surface.
@@ -117,15 +117,13 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   if (d <= 7.8 || (lateralD > 0 && d < 7.8 + turnout(route))) return deck
   if (route > 5550) {
     const zone = district(route)
-    if (lateralD < 0 && zone && d < 116) {
-      if (distances && d < 73) distances[index] = 0
-      const hill =
-        deck +
-        bayHeight(route, lateralD) -
-        0.07 +
-        0.085 * (relief - 0.5) +
-        Math.max(0, d - 72) * relief * 0.72
-      return mix(hill, floor, ease((d - 95) / 21))
+    if (lateralD < 0 && zone && d < 125) {
+      const house=d>48?driveAt(route):undefined
+      if (distances && (d<74||house)) distances[index]=0
+      const ground=deck+bayHeight(route,lateralD)
+      const hill=estateHeight(route,lateralD,ground)-.1+.08*(relief-.5)
+      const edge=house?114:95
+      return mix(hill+(house?0:Math.max(0,d-72)*relief*.54),floor,ease((d-edge)/(125-edge)))
     }
     if (lateralD > 0 && river(route)) {
       const edge = riverEdge(route)

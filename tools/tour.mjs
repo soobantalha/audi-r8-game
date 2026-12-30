@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import { lane, bearing } from '../src/places.ts'
+import { driveAt, driveway, driveAngle,lane, bearing } from '../src/places.ts'
 await mkdir('.qa', { recursive: true })
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -67,8 +67,8 @@ try {
         mode: 0,
         valid: true,
         s,
-        d: (!main && lane(s)) || 1.85,
-        angle: (!main && bearing(s)) || 0,
+        d: main===2?driveway(s):(!main && lane(s)) || 1.85,
+        angle: main===2?driveAngle(s,driveAt(s)):(!main && bearing(s)) || 0,
         gate: 0,
         time: 1,
       },

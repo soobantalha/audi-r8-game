@@ -1,4 +1,4 @@
-import { span, overlooks, turnout, district, lane, pad, villageWidth, bayHeight, markers } from './places'
+import { span, overlooks, turnout, district, lane, pad, villageWidth, bayHeight, markers, driveAt, driveway, driveHalf, yard, smooth } from './places'
 export const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export function random(seed: number) {
@@ -83,11 +83,12 @@ const keys = [
   [6820, 4, 95],
   [7100, 43, 109],
   [7330, 57, 103],
-  [7540, -35, 98],
-  [7780, -21, 105],
-  [8200, -16, 124],
-  [8530, -11, 125],
-  [8890, -14, 112],
+  [7540, -35, 116],
+  [7780, -21, 143],
+  [8200, -16, 181],
+  [8460, -11, 194],
+  [8580, -10, 188],
+  [8890, -14, 139],
   [9130, 36, 102],
   [9360, -36, 89],
   [9610, -47, 77],
@@ -188,6 +189,16 @@ for (let i = 0; i <= length; i++) {
   x += Math.sin(mid)
   z -= Math.cos(mid)
 }
+// A shared height field keeps the tyres, terrace, landscape and road mesh
+// together. Blend to a level landing on the ridge, clear of the house steps.
+export function estateHeight(s:number,d:number,y:number) {
+  if(d>=-52)return y
+  const h=driveAt(s)
+  if(!h)return y
+  const u=local(s), endFade=smooth(Math.min(u-h.entry,h.exit-u)/24)
+  const climb=smooth((-d-52)/(-h.top-58))
+  return mix(y,samples[h.s].y+h.rise,climb*endFade)
+}
 export function road(s: number, d = 0) {
   const l = local(s),
     j = Math.floor(l),
@@ -200,7 +211,7 @@ export function road(s: number, d = 0) {
   return {
     x: mix(p.x, q.x, t) + k * samples[length].x + Math.cos(a) * d,
     z: mix(p.z, q.z, t) + k * samples[length].z + Math.sin(a) * d,
-    y: mix(p.y, q.y, t) - d * bank - 0.009 * Math.abs(d) + (d < -7 ? bayHeight(s, d) : 0),
+    y: estateHeight(s,d,mix(p.y,q.y,t)-d*bank-.009*Math.abs(d)+(d< -7?bayHeight(s,d):0)),
     a,
     bank,
   }
@@ -235,7 +246,14 @@ export function corridor(s: number, d: number) {
       high = main + turnout(s)
     if (!l) return [-main, high]
     const side = villageWidth(s) - 0.8
-    const left = l - side - pad(s)
+    let left = l - side - pad(s)
+    const h=d<l+2?driveAt(s):undefined
+    if(h){
+      const center=driveway(s,h), half=driveHalf(s,h)-.85
+      const min=center-half-5.7*yard(s,h),max=center+half+3.9*yard(s,h)
+      if(max>=left-1.75)left=Math.min(left,min)
+      else if(d<(left+max)*.5)return [min,max]
+    }
     if (l > -width(s) - villageWidth(s) + 0.22) return [Math.min(left, -main), high]
     return d < (l + side - main) * 0.5 ? [left, l + side] : [-main, high]
   }
@@ -249,9 +267,9 @@ export const milestones = (s: number) =>
   locations.map(([km, n, t]) => ({ s: km + length * Math.floor((s + 80) / length), n, t }))
 export const modes = [
   {
-    name: 'Free Roam',
-    desc: 'Alps to the sea · 32 km',
-    start: 0,
+    name: 'Open World',
+    desc: 'Villages · Summits · Seaside',
+    start: 6046,
     end: 0,
     gold: 0,
     xp: 0,
@@ -290,7 +308,7 @@ export const modes = [
   },
   {
     name: 'Precision Driving',
-    desc: 'Weave between cones. Stop inside the last box.',
+    desc: 'Weave through six pairs of cones.',
     start: 0,
     end: 210,
     gold: 25,
@@ -304,9 +322,6 @@ export const modes = [
     gold: 0,
     xp: 0,
   },
-  { name: 'Village Parking', desc: 'Val Fleuri', start: 6355, end: 0, gold: 0, xp: 120 },
-  { name: 'River Run', desc: 'Rivière Claire', start: 10240, end: 16160, gold: 0, xp: 320 },
-  { name: 'Sunset Coast', desc: 'Port Azur', start: 19080, end: 0, gold: 0, xp: 0 },
 ]
 export function gates(mode: number) {
   const m = modes[mode]

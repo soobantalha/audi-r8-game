@@ -75,14 +75,13 @@ try {
     [3, 3310],
     [4, 4820],
     [5, 210],
-    [8, 16160],
   ]) {
     await file({
       ...original,
-      run: { s: end - (mode === 5 ? 1 : 1.5), d: 0, angle: 0, mode, valid: true, gate: 5, time: 67 },
+      run: { s: end - 1.5, d: 0, angle: 0, mode, valid: true, gate: 5, time: 67 },
     })
     await click('continue')
-    if (mode !== 5) await p.keyboard.down('w')
+    await p.keyboard.down('w')
     await p.locator('[data-act=restart]').waitFor({ timeout: 60000 })
     await p.keyboard.up('w')
     const save = await p.evaluate(() => JSON.parse(localStorage.getItem('aurevolt-drive')))

@@ -1,8 +1,9 @@
 import { road, length, locations, clamp, spur } from './route'
-import { overlooks, districts, lane, bay, onLane, entries, district, wrap } from './places'
+import { activeHome, homeAt, residences, driveway, overlooks, districts, lane, bay, onLane, entries, district, wrap } from './places'
 import { data } from './state'
 import { Vehicle } from './vehicle'
 export class Atlas {
+  houses:{x:number;y:number;index:number;s:number}[]=[]
   zoom = 1
   dx = 0
   dy = 0
@@ -24,20 +25,30 @@ export class Atlas {
     this.site = -1
     this.sideRoad = false
   }
+  get home(){return this.site>=0&&this.waypoint!==null?homeAt(this.waypoint):undefined}
   targetD(s: number) {
     if (!this.sideRoad || this.waypoint === null || district(s) !== district(this.waypoint)) return 0
+    const h=this.home
+    if(h&&wrap(s)>=h.entry&&wrap(s)<=h.exit)return driveway(s,h)
     return this.site < 0
       ? lane(s)
       : lane(s) + (bay(s) - lane(s)) * clamp((21 - Math.abs(s - this.waypoint)) / 17)
   }
   // Drivers on opposite branches must go through one of the two junctions.
-  junction(v: Vehicle) {
-    const goal = this.waypoint,
-      zone = district(v.s)
-    if (goal === null || !zone || zone !== district(goal) || Math.abs(goal - v.s) > 1140) return null
-    if (lane(v.s) > -7 || lane(goal) > -7 || onLane(v.s, v.d) === this.sideRoad) return null
-    const mid = v.s - wrap(v.s) + zone[0]
-    return mid + ((v.s + goal) * 0.5 < mid ? -528 : 528)
+  junction(v:Vehicle){
+    const goal=this.waypoint,zone=district(v.s)
+    if(goal===null||!zone||zone!==district(goal)||Math.abs(goal-v.s)>1140)return null
+    const base=v.s-wrap(v.s)
+    const village=onLane(v.s,v.d)
+    if(lane(v.s)<-7&&lane(goal)<-7&&village!==this.sideRoad){
+      const mid=base+zone[0]
+      return mid+((v.s+goal)*.5<mid?-528:528)
+    }
+    const home=this.home
+    if(home&&village&&!activeHome(v.s,v.d)&&wrap(v.s)>home.entry+12&&wrap(v.s)<home.exit-12){
+      return base+(wrap(v.s)<home.s?home.entry:home.exit)
+    }
+    return null
   }
   guidance(v: Vehicle) {
     const goal = this.waypoint
@@ -57,6 +68,8 @@ export class Atlas {
       const target = district(goal)
       if (target && Math.abs(target[0] - u) < 710) hint = way === 1 ? '↖' : '↗'
     }
+    if(this.home&&onLane(v.s,v.d)&&!activeHome(v.s,v.d)&&distance<124)
+      hint=way===1?'↖':'↗'
     const name =
       this.site < 0
         ? (locations.find((l) => Math.abs(l[0] - wrap(goal)) < 0.1)?.[1] ?? 'Pin')
@@ -116,6 +129,7 @@ export class Atlas {
         c.stroke()
       }
       this.points = []
+      this.houses=[]
     }
     const path = (
       start: number,
@@ -136,10 +150,18 @@ export class Atlas {
       }
       c.stroke()
     }
+    if(!mini) {
+      path(base+10080,base+16320,'#307b91',Math.max(3,22*k),()=>23)
+      path(base+18400,base+26400,'#275a72',Math.max(5,116*k),()=>89)
+    }
     path(mini ? v.s - 225 : base - 200, mini ? v.s + 260 : base + length + 220, '#e3ebee', mini ? 5.5 : 5)
     for (const [a] of districts) {
       if (mini && Math.abs(wrap(v.s) - a) > 820) continue
       path(base + a - 560, base + a + 560, '#aebbc9', 3.25, lane)
+    }
+    for(const h of residences){
+      if(mini?Math.abs(wrap(v.s)-h.s)>210:this.zoom<6)continue
+      path(base+h.entry,base+h.exit,'#e6cc9a',mini?2.6:2.4,s=>driveway(s,h))
     }
     for (const [a, name] of overlooks) {
       if (mini ? Math.abs(wrap(v.s) - a) > 132 : this.zoom < 7) continue
@@ -158,14 +180,19 @@ export class Atlas {
     }
     for (const [a, name] of entries) {
       if (mini ? Math.abs(wrap(v.s) - a) > 140 : this.zoom < 6) continue
-      const p = project(base + a, bay(a))
-      if (p.x < -60 || p.y < 0 || p.x > w + 60 || p.y > h) continue
-      c.fillStyle = '#669cbb'
-      c.fillRect(p.x - 6, p.y - 6, 12, 12)
-      c.fillStyle = 'white'
-      c.textAlign = 'center'
-      c.font = 'bold 9px Inter,Arial'
-      c.fillText('P', p.x, p.y + 3.5)
+      const home=homeAt(a),p=project(base+a,home?.top??bay(a))
+      if(p.x< -60||p.y<0||p.x>w+60||p.y>h)continue
+      if(home){
+        if(!mini)this.houses.push({...p,index:home.index})
+        c.fillStyle='#f2d09c'
+        c.beginPath();c.moveTo(p.x-7,p.y);c.lineTo(p.x,p.y-7);c.lineTo(p.x+7,p.y);c.fill()
+        c.fillRect(p.x-5,p.y-1,10,7)
+        c.fillStyle='#2b241d';c.fillRect(p.x-1.5,p.y+1,3,5)
+      }else{
+        c.fillStyle='#669cbb';c.fillRect(p.x-6,p.y-6,12,12)
+        c.textAlign='center';c.font='bold 9px Inter,Arial';c.fillStyle='white';c.fillText('P',p.x,p.y+3.5)
+      }
+      c.fillStyle='white'
       if (!mini && this.zoom >= 16) {
         c.textAlign = 'right'
         c.font = 'bold 11px Inter'
@@ -221,13 +248,17 @@ export class Atlas {
           offset,
         )
       }
+      const currentHome=activeHome(v.s,v.d)
+      const fromCar=(s:number)=>{
+        if(currentHome&&wrap(s)>=currentHome.entry&&wrap(s)<=currentHome.exit)return driveway(s,currentHome)
+        return current&&district(s)===current?lane(s):0
+      }
       if (exit !== null) {
-        segment(v.s, exit, (s) => (branch ? lane(s) : 0))
+        segment(v.s,exit,fromCar)
         segment(exit, goal, (s) => this.targetD(s))
       } else
         segment(v.s, goal, (s) => {
-          if (current && district(s) === current && !this.targetD(s)) return lane(s)
-          return this.targetD(s)
+          return this.targetD(s)||fromCar(s)
         })
       c.beginPath()
       c.arc(p.x, p.y, 8, 0, Math.PI * 2)
@@ -253,6 +284,9 @@ export class Atlas {
   }
   set(x: number, y: number) {
     let best = Infinity
+    for(const {x:px,y:py,index,s} of this.houses){
+      if(Math.hypot(x-px,y-py)<11){this.choose(s,index);return}
+    }
     for (const p of this.points) {
       const d = Math.hypot(x - p.x, y - p.y)
       if (d < best) {

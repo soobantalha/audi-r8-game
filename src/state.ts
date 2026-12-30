@@ -109,8 +109,6 @@ const defaults = {
   distance: 0,
   high: 0,
   wins: 0,
-  parkBest: 0,
-  parked: [] as number[],
   photos: 0,
   discovered: [] as number[],
   best: Array(modes.length).fill(0) as number[],
@@ -154,11 +152,17 @@ export function parse(raw: string) {
   v.steering = clamp(v.steering, 0.4, 1.6)
   for (const k of ['paint', 'rims', 'leather', 'brakes', 'led'] as const)
     if (!/^#[0-9a-f]{6}$/i.test(v.car[k])) v.car[k] = stock[k]
+  // Retired destination modes resume at the same spot in the shared world.
+  if([7,8,9].includes(v.run.mode)){
+    Object.assign(v.run,{mode:0,gate:0,penalty:0,time:0})
+  }
+  v.completed=v.completed.filter(i=>Number.isInteger(i)&&modes[i]?.end)
+  v.achieved=v.achieved.filter(i=>i<6)
   if (
     !Number.isInteger(v.run.mode) ||
     !modes[v.run.mode] ||
     Math.abs(v.run.s) > 1e7 ||
-    Math.abs(v.run.d) > 74 ||
+    Math.abs(v.run.d) > 110 ||
     Math.abs(v.run.angle) > 10 ||
     !Number.isInteger(v.run.gate) ||
     v.run.gate < 0 ||

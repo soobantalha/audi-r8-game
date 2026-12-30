@@ -1,4 +1,4 @@
-import { onLane, nearby, bay, wrap, entries, turnout } from './places'
+import { activeHome, driveSlope, homeAt, onLane, nearby, bay, wrap, entries, turnout } from './places'
 import { clamp, road, project, width, isSnow, mix, corridor, spur } from './route'
 export type Inputs = {
   gas: number
@@ -59,7 +59,7 @@ export class Vehicle {
       z: p.z,
       heading: p.a + angle,
       roll: Math.atan((road(s, d + 0.8).y - road(s, d - 0.8).y) / 1.6),
-      pitch: Math.atan((road(s + 1).y - road(s - 1).y) / 2),
+      pitch: Math.atan((road(s+Math.cos(angle),d+Math.sin(angle)).y-road(s-Math.cos(angle),d-Math.sin(angle)).y)/2),
     })
   }
   change(step: number) {
@@ -158,7 +158,7 @@ export class Vehicle {
     let crash = false
     const [low, high] = corridor(this.s, this.d)
     const place = nearby(this.s, 12)
-    if (place && onLane(this.s, this.d) && Math.abs(this.d - bay(this.s)) < 2.05) {
+    if (place && !homeAt(place[0]) && onLane(this.s, this.d) && Math.abs(this.d - bay(this.s)) < 2.05) {
       const along = wrap(this.s) - place[0]
       if (
         (entries.indexOf(place) % 3 !== 1 && Math.abs(along - 8.8) < 4.42) ||
@@ -176,9 +176,11 @@ export class Vehicle {
       this.x = p.x
       this.z = p.z
       crash = this.collide()
+      const entry=activeHome(this.s,this.d)
+      const tangent=p.a+(entry?Math.atan(driveSlope(this.s,entry)):0)
       this.heading =
-        p.a +
-        Math.round((this.heading - p.a) / Math.PI) * Math.PI -
+        tangent +
+        Math.round((this.heading - tangent) / Math.PI) * Math.PI -
         Math.sign(rebound * this.speed || 1) * 0.095
     }
     this.travel += b * h

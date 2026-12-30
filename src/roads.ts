@@ -1,5 +1,6 @@
 import { local, road, width } from './route'
 import {
+  driveAt, driveway, driveHalf, yard, homeAt,
   overlooks,
   turnout,
   district,
@@ -41,9 +42,28 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
         (u) => [lane(u) - edge(u), lane(u) - 1, lane(u), lane(u) + 1, lane(u) + edge(u)],
         0.046,
       )
+      const h=driveAt(s+.5)
+      if(h){
+        // Lay continuous curved stone drives, wide at the gate and across the
+        // house terrace. Sample the cross-slope so the car follows the paving.
+        const edges=(u:number)=>{
+          const d=driveway(u,h),w=driveHalf(u,h),open=yard(u,h)
+          return [d-w-5.7*open,d+w+3.9*open]
+        }
+        ribbon(h.summit?'setts':'pavers',s,u=>{
+          const [a,b]=edges(u)
+          return Array.from({length:11},(_,i)=>a+(b-a)*i/10)
+        },.035)
+        if(lane(s+.5)-driveway(s+.5,h)>6){
+          for(const i of [0,1])ribbon('curb',s,u=>{
+            const d=edges(u)[i]
+            return [d-.13,d+.13]
+          },.078)
+        }
+      }
       if (lane(s) < -8) {
         for (const side of [-1, 1]) {
-          if (side === -1 && nearby(s + 0.5, 27)) continue
+          if(side===-1&&(h?lane(s+.5)-driveway(s+.5,h)<7:nearby(s+.5,27)))continue
           ribbon(
             'curb',
             s,
@@ -52,7 +72,8 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
           )
         }
       }
-      if (nearby(s + 0.5, 27)) {
+      const site=nearby(s+.5,27)
+      if(site&&!homeAt(site[0])){
         ribbon('parkingLot', s, (u) => [lane(u) - edge(u) - pad(u), lane(u) - edge(u) + 0.05], 0.037)
         const spot = nearby(s + 0.5, 13)
         if (spot) {

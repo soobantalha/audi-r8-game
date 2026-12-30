@@ -1,4 +1,4 @@
-import { coast, lane, onLane, turnout, surfaceKind } from './places'
+import { coast, localRoad, onLane, turnout, surfaceKind } from './places'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -649,7 +649,7 @@ export class Simulation {
         )
       if (c === 5 && !this.look && (shot === 1 || shot === 3)) {
         const q = project(pos.x, pos.z, v.s)
-        const center = onLane(v.s, v.d) ? lane(q.s) : 0
+        const center = onLane(v.s, v.d) ? localRoad(q.s,v.d) : 0
         const limit = center ? 2.1 : 4.1
         const adjusted = road(q.s, center + clamp(q.d - center, -limit, limit))
         pos.x = adjusted.x

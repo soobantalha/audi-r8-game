@@ -1,6 +1,6 @@
 import { road, local, random, width } from './route'
 import {
-  turnout,
+  driveAt,driveway,driveHalf,driveAngle,homeAt,turnout,
   overlooks,
   entries,
   bay,
@@ -243,6 +243,19 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
     const [station, , kind] = entries[index],
       s = station + lap
     if (s < start || s >= end) continue
+    const h=homeAt(s)
+    if(h){
+      home(s,h.top-13,1,index)
+      // Low walls frame the landing while keeping the valley side open.
+      const court=frame(s,h.top)
+      for(const dir of [-1,1]){
+        lamp(s+dir*9,h.top-9.1)
+        court('masonry',7.29,.14,dir*6.6,.6,.94,5.1)
+        court('hedge',7.32,.78,dir*6.6,.92,.77,4.85)
+        for(const k of [4.3,9])court('masonry',7.29,.46,dir*k,.71,1.46,.73)
+      }
+      continue
+    }
     const c = lane(s),
       front = c - 17
     const site = frame(s, front, 1, bearing(s))
@@ -274,6 +287,41 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
     stop('rubber', 0, 0.14, 0, 1.9, 0.19, 0.22)
     if (index % 3 !== 1) parked(s + 8.8, bay(s + 8.8))
   }
+  // Keep the gate and edging keyed to metres along the road across chunk seams.
+  for(let j=start;j<end;j++){
+    const h=driveAt(j)
+    if(!h)continue
+    const u=local(j),away=Math.abs(u-h.s)
+    const d=driveway(j,h),offset=lane(j)-d
+    if(away<14||offset<8)continue
+    const fromGate=Math.min(u-h.entry,h.exit-u)
+    const add=frame(j,d,1,driveAngle(j,h))
+    if(fromGate===23){
+      for(const side of [-1,1]){
+        const k=side*3.44
+        add('masonry',k,.65,0,.72,2.75,.72)
+        add('trim',k,2.08,0,.86,.15,.86)
+        add('lightbox',k,2.42,0,.39,.52,.39)
+        add('iron',k,2.73,0,.55,.09,.55)
+      }
+      add('sign'+h.index,-5.58,1.18,0,.15,.67,3.91,0,0,Math.PI/2)
+      add('timber',-7.37,.32,0,.15,1.91,.15)
+    }
+    if(j%3===0&&detail&&away>21){
+      for(const side of [-1,1]){
+        const x=d+side*(driveHalf(j,h)+.51)
+        const post=frame(j,x)
+        post('masonry',0,.03,0,.33,1.08,.33)
+        if(j%9===0)post('lightbox',0,.57,0,.23,.12,.23)
+      }
+    }
+    if(j%8===0&&away>27&&offset>19){
+      const treeD=(d+lane(j))*.5
+      const p=road(j,treeD),height=4+rand()*5
+      if(coast(j))palm(j,treeD)
+      else prop('tree',p.x,p.y-.78,p.z,rand()*3,height*.5,height,1,.79)
+    }
+  }
   for (let j = start; j < end; j += 16) {
     if (district(j) && lane(j) < -27) {
       const s = j + 3,
@@ -288,6 +336,7 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
             : i < 7
               ? -10 - rand() * 3
               : offset + (i % 2 ? -edge : 3.4) + (rand() - 0.5) * 1.1
+        if(d<offset&&driveAt(a))continue
         const p = road(a, d),
           y = terrainHeight(p.x, p.z)
         if (i < 7) {
@@ -313,7 +362,7 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
           if (rand() < 0.23) post('hedge', 1.11, 0.33, 0, 1.43, 1.5, 1.33)
         }
       }
-      if (j % 32 === 0 && !nearby(s, 32))
+      if (j % 32 === 0 && !nearby(s,32)&& !driveAt(s)&& !driveAt(s-12)&& !driveAt(s+12))
         home(s, c - 7.6, 1, Math.floor(local(s) / 32) % entries.length, true)
       if (j % 48 === 0 && Math.abs(c) > 36 && j % 144 !== 0)
         home(s + 6, lane(s + 6) + 12, -1, Math.floor(local(s) / 48) % entries.length, true)

@@ -1,5 +1,5 @@
 import { closeDirectory, showDirectory } from './destinations'
-import { district, bearing, entries, lane, nearby, onLane, parkingScore } from './places'
+import { activeHome, approach, bay, district, bearing, driveAngle, driveway, entries, homeAt, lane, onLane } from './places'
 import './style.css'
 import './salon.css'
 import {
@@ -227,31 +227,19 @@ function back() {
   if (screen === 'result' || (!run().valid && dest === 'drive')) show('home')
   else show(dest, true)
 }
-let heldInBay = 0,
-  lastBay = -1
 function launch(j: number, s = modes[j].start, resume = false) {
   clean = 0
-  heldInBay = 0
-  lastBay = -1
   if (!resume) {
     d.run = { valid: true, mode: j, s, d: 1.85, angle: 0, time: 0, gate: 0, penalty: 0 }
-    if (j === 9) {
-      d.hour = 17.55
-      d.weather = 0
-      d.camera = 0
+    if(j===0&&s===modes[0].start){
+      run().d=lane(s)
+      run().angle=bearing(s)
     }
     if (j === 6) {
       d.camera = 5
       d.hour = 17.25
       d.weather = 0
     } else if (d.camera === 5 && j > 0) d.camera = 0
-  }
-  if (j === 7) {
-    if (!resume) {
-      run().d = lane(s)
-      run().angle = bearing(s)
-    }
-    atlas.choose(s - local(s) + 6390, 2)
   }
   checkpoints = gates(j)
   car.reset(s, run().d, run().angle)
@@ -262,7 +250,6 @@ function launch(j: number, s = modes[j].start, resume = false) {
   sim.world.stream(s)
   record()
   show('drive')
-  if (j === 7) setNotice('Park beside the café · 65%+', 2300)
 }
 function inspect(j: number) {
   const poses = [
@@ -417,7 +404,9 @@ function act(action: string) {
       car.change(id === 'up' ? 1 : -1)
       break
     case 'reset':
-      if (onLane(car.s, car.d) || mode() === 7) car.reset(car.s, lane(car.s), bearing(car.s))
+      const home=activeHome(car.s,car.d)
+      if(home)car.reset(car.s,driveway(car.s,home),driveAngle(car.s,home))
+      else if(onLane(car.s,car.d))car.reset(car.s,lane(car.s),bearing(car.s))
       else car.reset(car.s)
       sim.initCam = true
       if (checkpoints.length) run().penalty += 3
@@ -497,25 +486,19 @@ function begin(action: string) {
   if (id === 'travel') {
     const s = atlas.waypoint ?? 0
     const village = atlas.sideRoad
-    atlas.clear()
-    launch(0, s)
-    if (village) {
-      const approach = s - 27
-      car.reset(approach, lane(approach), bearing(approach))
-      sim.initCam = true
+    const house=atlas.site>=0?homeAt(s):undefined
+    const start=house?s-local(s)+approach(house):village?s-27:s
+    if(!house)atlas.clear()
+    launch(0,start)
+    if(village){
+      car.reset(start,lane(start),bearing(start))
+      sim.initCam=true
       record()
     }
   } else if (id === 'navigate') {
     if (run().valid && mode() === 0) launch(0, car.s, true)
     else launch(0, car.s)
-    if (atlas.waypoint !== null && car.s > (atlas.junction(car) ?? atlas.waypoint)) {
-      car.reset(
-        car.s,
-        onLane(car.s, car.d) ? lane(car.s) : -1.85,
-        Math.PI + (onLane(car.s, car.d) ? bearing(car.s) : 0),
-      )
-      sim.initCam = true
-    }
+    // Navigation never moves a car that is already on the road.
   } else if (id === 'continue') launch(mode(), run().s, true)
   else {
     atlas.clear()
@@ -610,7 +593,6 @@ function checkMissions(gold = false) {
     d.photos > 0,
     gold,
     clean >= 500,
-    d.parkBest >= 65,
   ]
   met.forEach((yes, i) => {
     if (yes && !d.achieved.includes(i)) {
@@ -636,7 +618,6 @@ function finish() {
     '<h2>' +
     m.name +
     '</h2><p class="required">' +
-    (mode() === 7 ? parkingScore(car.s, car.d, car.heading - road(car.s).a) + '% · ' : '') +
     UI.time(t) +
     ' · ' +
     run().penalty +
@@ -675,18 +656,9 @@ function step(h: number) {
   if (d.dynamic && Math.floor(run().time / 135) !== Math.floor((run().time - h) / 135))
     d.weather = Math.floor(Math.random() * weather.length)
   const cp = checkpoints[run().gate]
-  if (cp && car.s >= cp.s - (mode() === 5 && run().gate === 5 ? 3 : 0)) {
-    if (mode() === 5) {
-      if (run().gate === 5) {
-        if (car.s > cp.s + 4) {
-          car.reset(cp.s - 16)
-          run().penalty += 4
-          sim.initCam = true
-          setNotice('Stop in the box  ·  +4 s')
-          return
-        }
-        if (Math.abs(car.speed) > 0.48 || Math.abs(car.d) > 1.5) return
-      } else if (Math.abs(car.d - cp.d) > 1.33) {
+  if(cp&&car.s>=cp.s){
+    if(mode()===5){
+      if(Math.abs(car.d-cp.d)>1.33){
         run().penalty += 3
         setNotice('Missed cones  ·  +3 s')
       }
@@ -701,31 +673,9 @@ function step(h: number) {
       return
     }
   }
-  const lot = nearby(car.s, 4)
-  const accuracy = lot ? parkingScore(car.s, car.d, car.heading - road(car.s).a) : 0
-  if (!lot) lastBay = -1
-  if (lot && accuracy >= 65 && Math.abs(car.speed) < 0.32 && lastBay !== lot[0]) {
-    heldInBay += h
-    if (heldInBay > 0.63) {
-      lastBay = lot[0]
-      d.parkBest = Math.max(d.parkBest, accuracy)
-      if (!d.parked.includes(lot[0])) {
-        d.parked.push(lot[0])
-        d.xp += 25
-      }
-      if (atlas.site >= 0 && entries[atlas.site][0] === lot[0]) atlas.clear()
-      setNotice('Parked · ' + accuracy + '%')
-      navigator.vibrate?.([12, 55, 12])
-      if (mode() === 7 && lot[0] === 6390) {
-        finish()
-        return
-      }
-      record()
-    }
-  } else heldInBay = 0
   if (
     atlas.waypoint !== null &&
-    atlas.site < 0 &&
+    (atlas.site<0||Math.abs(car.d-(homeAt(atlas.waypoint)?.top??bay(atlas.waypoint)))<6) &&
     Math.abs(car.s - atlas.waypoint) < 10 &&
     (!atlas.sideRoad || onLane(car.s, car.d))
   ) {
@@ -752,7 +702,7 @@ function updateHUD() {
   $('.rev b').style.width = car.rpm / 86.5 + '%'
   $('#region').textContent = onSpur(car.s, car.d)
     ? 'Serein Scenic Spur'
-    : (district(car.s)?.[1] ?? region(car.s)[1])
+    : (activeHome(car.s,car.d)?.name ?? district(car.s)?.[1] ?? region(car.s)[1])
   $('#telemetry').textContent =
     Math.round(car.rpm) +
     ' RPM  ·  ' +
@@ -766,22 +716,14 @@ function updateHUD() {
   $('#count').textContent = countdown ? String(Math.ceil(countdown)) : ''
   document.querySelector('[data-act=leftSignal]')?.classList.toggle('active', sim.indicator === 1)
   document.querySelector('[data-act=rightSignal]')?.classList.toggle('active', sim.indicator === 2)
-  const lot = onLane(car.s, car.d) ? nearby(car.s, 24) : undefined
-  const quality = parkingScore(car.s, car.d, car.heading - road(car.s).a)
-  const hint =
-    lot && (atlas.waypoint === null || entries[atlas.site] === lot)
-      ? quality > 0
-        ? 'P  ' + quality + '%  ·  ' + (quality >= 65 ? 'Hold' : 'Align')
-        : 'P  ' + lot[1] + '  ·  ' + Math.ceil(Math.abs(local(car.s) - lot[0])) + ' m'
-      : ''
-  $('#mission').textContent = next
-    ? (mode() === 5 && run().gate === 5 ? 'Park' : run().gate + 1 + ' / 6') +
+  $('#mission').textContent=next
+    ? (run().gate+1+' / 6')+
       '  ·  ' +
       Math.ceil(Math.max(0, next.s - car.s)) +
       ' m  ·  ' +
       UI.time(run().time + run().penalty)
-    : hint || atlas.waypoint !== null
-      ? hint || atlas.guidance(car)
+    : atlas.waypoint !== null
+      ? atlas.guidance(car)
       : sim.indicator === 1
         ? '←'
         : sim.indicator === 2

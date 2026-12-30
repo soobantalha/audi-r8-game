@@ -512,11 +512,6 @@ export class World {
       }
     })
     this.cones.add(cones)
-    for (const side of [-1, 1]) {
-      const p = road(210, side * 1.6)
-      const line = box(this.cones, lime, 0.1, 0.02, 8, p.x, p.y + 0.05, p.z)
-      line.rotation.y = -p.a
-    }
     this.group.add(this.gate, this.cones)
     this.worker.onmessage = ({ data: d }) => {
       if (d.version !== this.version) return

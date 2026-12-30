@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lane, entries, overlooks, bay, bearing, parkingScore, districts, smooth } from '../src/places'
+import { lane, entries, overlooks, bay, bearing, homeAt,residences,driveway,driveHalf,approach,activeHome, districts, smooth } from '../src/places'
 import { road, clamp, corridor, project } from '../src/route'
 import { Vehicle } from '../src/vehicle'
 import { terrainHeight } from '../src/terrain'
@@ -34,8 +34,9 @@ test('each village branches from and rejoins the main route under steering and t
     assert.equal(hits, 0, name + ' barrier contacts')
   }
 })
-test('every mapped property has a physical marked bay, a reachable approach and an open stop', () => {
+test('public destinations still have an accessible parking apron', () => {
   for (const [i, [s, name]] of entries.entries()) {
+    if(homeAt(s))continue
     const piece = buildSection(Math.floor(s / size), true, 0.45)
     assert.ok(piece.props['sign' + i], name)
     assert.ok(piece.parts.parkingLot, name)
@@ -54,13 +55,53 @@ test('every mapped property has a physical marked bay, a reachable approach and 
       if (follow(car, aim, d, speed)) hits++
       if (speed === 0 && Math.abs(car.speed) < 0.1) break
     }
-    const score = parkingScore(car.s, car.d, car.heading - road(car.s).a)
-    assert.ok(
-      score >= 65 && Math.abs(car.speed) < 0.32,
-      name + ' scored ' + score + ' at ' + car.s + ' offset ' + (car.d - bay(s)),
-    )
+    assert.ok(Math.abs(car.s-s)<2&&Math.abs(car.d-bay(s))<1.5&&Math.abs(car.speed)<.32,name)
     assert.equal(hits, 0, name)
   }
+})
+test('drive from the street into each home courtyard and back to the street in either direction',()=>{
+  let distance=0
+  for(const h of residences){
+    const building=buildSection(Math.floor(h.s/size),true,.45)
+    assert.ok(building.props['sign'+h.index],h.name)
+    const top=road(h.s,h.top)
+    assert.ok(top.y-road(h.s,lane(h.s)).y>3,h.name+' must be above the village')
+    for(const sign of [1,-1]){
+      const start=sign===1?approach(h):h.exit+12,end=sign===1?h.exit+7:h.entry-7
+      const car=new Vehicle()
+      car.reset(start,lane(start),bearing(start)+(sign<0?Math.PI:0))
+      let stopped=false
+      for(let j=0;j<60*90&&sign*(end-car.s)>0;j++){
+        const slope=(driveway(car.s+1,h)-driveway(car.s-1,h))*.5
+        const aim=car.s+sign*4.3/Math.hypot(1,slope)
+        const d=driveway(aim,h)
+        const rem=sign*(h.s-car.s)
+        const speed=stopped?5.6:rem<.38?0:Math.min(5.6,Math.sqrt(Math.max(0,5*rem)))
+        const hit=follow(car,aim,d,speed)
+        assert.ok(!hit,h.name+' '+sign+' impact at '+car.s+' distance from center '+(car.d-driveway(car.s,h)))
+        if(!stopped&&speed===0&&Math.abs(car.speed)<.1){
+          assert.equal(activeHome(car.s,car.d),h)
+          assert.ok(Math.hypot(top.x-car.x,top.z-car.z)<1.5,h.name)
+          stopped=true
+        }
+      }
+      assert.ok(stopped&&sign*(car.s-end)>=0&&Math.abs(car.d-lane(car.s))<2,h.name+' ended at '+car.s)
+      distance+=car.travel
+    }
+  }
+  console.log(residences.length,'homes reached in both directions over',Math.round(distance),'metres')
+})
+test('road surface and all driveway edges stay above the hillside and on the same map frame',()=>{
+  for(const h of residences)for(let s=h.entry;s<=h.exit;s++){
+    const center=driveway(s,h)
+    for(const d of [center,center-driveHalf(s,h),center+driveHalf(s,h)]){
+      const p=road(s,d),q=project(p.x,p.z,s-.2)
+      assert.ok(Math.hypot(s-q.s,d-q.d)<.05,h.name+' projection '+s)
+      const terrain=terrainHeight(p.x,p.z)
+      assert.ok(terrain<p.y+.025,h.name+' terrain above drive at '+s+' by '+(terrain-p.y))
+    }
+  }
+  assert.ok(road(8460,homeAt(8460)!.top).y>road(3310).y)
 })
 test('the village driving surface and all parking bays stay above the terrain', () => {
   for (const [center, name] of districts)

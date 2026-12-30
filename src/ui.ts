@@ -63,7 +63,7 @@ export function home() {
  <span class="divider"></span>${round('mute', d.muted ? 'Enable sound' : 'Mute sound', d.muted ? 'VolumeX' : 'Volume2')}${round('fullscreen', 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'fs')}
  </div></header>
  <main>${title}<nav aria-label="Main menu">
- <button class="start" data-act="${d.run.valid ? 'continue' : 'start'}">${i('ChevronsRight')}<span>${d.run.valid ? tr('Continue', 'Weiter') : tr('Drive', 'Fahren')}</span><b></b></button>
+ <button class="start" data-act="${d.run.valid ? 'continue' : 'start'}">${i('ChevronsRight')}<span>${d.run.valid ? tr('Continue', 'Weiter') : tr('Open World', 'Freie Fahrt')}</span><b></b></button>
  ${rows.map(([id, label, svg]) => `<button class="menu-row" data-act="${id}">${svg}<span>${label}</span></button>`).join('')}
  </nav></main>
  <footer><div class="guide">${btn('controls', tr('Controls', 'Steuerung'), 'Gamepad2', 'plain')}</div>
@@ -200,14 +200,11 @@ const modeIcons: Icon[] = [
   'ArrowDown',
   'Target',
   'Clapperboard',
-  'Target',
-  'Navigation',
-  'Sun',
 ]
 export const gameModes = () =>
   panel(
     tr('Game Modes', 'Spielmodi'),
-    `<div class="modes">${modes.map((m, j) => btn('mode-' + j, `<span><b>${m.name}</b><em>${m.desc}</em><small>${j === 7 ? '65%  ·  120 XP' : m.xp ? m.end - m.start + ' M &nbsp;·&nbsp; ' + m.xp + ' XP' : 'OPEN ROAD'}${d.best[j] ? ' &nbsp; PB ' + time(d.best[j]) : ''}</small></span>${i('ChevronRight')}`, modeIcons[j], 'mode')).join('')}${btn('photo', '<span><b>Photo Mode</b><em>Compose a shot with a free orbit camera.</em><small>PHOTO STUDIO</small></span>' + i('ChevronRight'), 'Camera', 'mode')}</div>`,
+    `<div class="modes">${modes.map((m, j) => btn('mode-' + j, `<span><b>${m.name}</b><em>${m.desc}</em><small>${m.xp ? m.end - m.start + ' M &nbsp;·&nbsp; ' + m.xp + ' XP' : 'OPEN ROAD'}${d.best[j] ? ' &nbsp; PB ' + time(d.best[j]) : ''}</small></span>${i('ChevronRight')}`, modeIcons[j], 'mode')).join('')}${btn('photo', '<span><b>Photo Mode</b><em>Compose a shot with a free orbit camera.</em><small>PHOTO STUDIO</small></span>' + i('ChevronRight'), 'Camera', 'mode')}</div>`,
     'wide-panel',
   )
 export const missions = [
@@ -217,13 +214,12 @@ export const missions = [
   'Take a photograph',
   'Win a gold medal',
   'Drive 500 metres without contact',
-  'Park with 65% accuracy',
 ]
 export const profile = () =>
   panel(
     'Player profile',
     nameField() +
-      `<div class="stats"><b>LVL ${two(level())}<small>${d.xp} XP</small></b><b>${(d.distance / 1000).toFixed(1)} km<small>Driven</small></b><b>${d.wins}<small>Finishes</small></b><b>${d.discovered.length}/${locations.length}<small>Landmarks</small></b></div><h3>Missions</h3><div>Parking · ${d.parked.length}/50 · ${d.parkBest}%</div>${missions.map((label, j) => row(label, d.achieved.includes(j) ? i('Check') : '50 XP')).join('')}<p>Reach level 2 for polished chrome paint. Every 300 XP adds a level.</p><div class="actions">${btn('gallery', 'Photos · ' + d.photos, 'Image')}${btn('save', 'Save', 'Save')}${btn('export', 'Export', 'Download')}${btn('import', 'Import', 'Upload')}${btn('resetSave', 'Reset', 'Trash2')}</div><input id="file" hidden type="file" accept=".json"></input>`,
+      `<div class="stats"><b>LVL ${two(level())}<small>${d.xp} XP</small></b><b>${(d.distance / 1000).toFixed(1)} km<small>Driven</small></b><b>${d.wins}<small>Finishes</small></b><b>${d.discovered.length}/${locations.length}<small>Landmarks</small></b></div><h3>Missions</h3>${missions.map((label, j) => row(label, d.achieved.includes(j) ? i('Check') : '50 XP')).join('')}<p>Reach level 2 for polished chrome paint. Every 300 XP adds a level.</p><div class="actions">${btn('gallery', 'Photos · ' + d.photos, 'Image')}${btn('save', 'Save', 'Save')}${btn('export', 'Export', 'Download')}${btn('import', 'Import', 'Upload')}${btn('resetSave', 'Reset', 'Trash2')}</div><input id="file" hidden type="file" accept=".json"></input>`,
   )
 export function pause(v: Vehicle) {
   return panel(
@@ -236,7 +232,7 @@ export function pause(v: Vehicle) {
 export function worldMap(v: Vehicle) {
   return panel(
     'World Map',
-    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
+    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore">${btn('site-0','Chalet')}${btn('site-8','Summit')}${btn('loc-'+locations.findIndex(v=>v[0]===19680),'Seaside')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
     'map-panel',
     '32 km &nbsp; / &nbsp; ' + region(v.s)[1],
   )

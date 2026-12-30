@@ -106,19 +106,55 @@ export const onLane = (s: number, d: number) => lane(s) < -1 && d < lane(s) * 0.
 export const nearby = (s: number, r = 27) => entries.find(([a]) => Math.abs(wrap(s) - a) <= r)
 export function pad(s: number) {
   const p = nearby(s)
-  return p ? 8.6 * smooth((27 - Math.abs(wrap(s) - p[0])) / 14) : 0
+  return p && !homeAt(p[0]) ? 8.6 * smooth((27 - Math.abs(wrap(s) - p[0])) / 14) : 0
 }
 export const bay = (s: number) => lane(s) - 7.6
 export const bearing = (s: number) => Math.atan((lane(s + 1) - lane(s - 1)) * 0.5)
-export function parkingScore(s: number, d: number, angle: number) {
-  const p = nearby(s, 4)
-  if (!p) return 0
-  const center = p[0],
-    along = Math.abs(wrap(s) - center),
-    across = Math.abs(d - bay(s))
-  const turn = Math.abs(Math.sin(angle - bearing(s)))
-  return Math.max(0, Math.round(100 - along * 17 - across * 34 - turn * 69))
+// Every residential property has a two-ended drive. The village street remains
+// open between the two entrances. Distances are metres along the main route.
+export const residences = entries.flatMap(([s, name, type], index) => {
+  if (!['Chalet','House','Cottage','Villa','Mansion','Cabin'].includes(type)) return []
+  const summit = s===8460 || s===8050 || s===30540
+  const before=s-(entries[index-1]?.[0]??0),after=(entries[index+1]?.[0]??span)-s
+  const half = (gap:number)=>Math.min(summit?94:78,Math.floor(gap/2)-3)
+  const top = summit ? -97 : -(83+index*7%10)
+  return [{s,name,type,index,summit,top,entry:s-half(before),exit:s+half(after),
+    rise:summit?14:coast(s)?6:9+index%3}]
+})
+export type Home=typeof residences[number]
+const byStation=new Map<number,Home>(residences.map(h=>[h.s,h]))
+export const homeAt=(s:number)=>byStation.get(wrap(s))
+const segments=new Map<number,Home>()
+for(const home of residences)for(let i=home.entry;i<=home.exit;i++)segments.set(i,home)
+export const driveAt=(s:number)=>{
+  const u=wrap(s),home=segments.get(Math.floor(u))
+  return home&&u<=home.exit?home:undefined
 }
+// Ease both arms into the existing lane. Each arm flattens into a common
+// forecourt and has a slightly different line on the climb and descent.
+export function driveway(s:number,home=driveAt(s)){
+  if(!home)return lane(s)
+  const u=wrap(s),gap=u-home.s
+  const extent=gap<0?home.s-home.entry:home.exit-home.s
+  const t=smooth((extent-Math.abs(gap))/(extent-10))
+  const sweep=(home.index%2?1:-1)*(gap<0?3.6:-2.6)
+  return lane(s)*(1-t)+home.top*t+sweep*Math.sin(t*Math.PI*2)*Math.sin(t*Math.PI)
+}
+export const driveSlope=(s:number,h:Home)=>(driveway(s+.5,h)-driveway(s-.5,h))
+export const yard=(s:number,h:Home)=>smooth((18-Math.abs(wrap(s)-h.s))/9)
+export function driveHalf(s:number,h:Home){
+  return (2.58+.42*(1-smooth((lane(s)-driveway(s,h))/12)))*Math.hypot(1,driveSlope(s,h))
+}
+export function activeHome(s:number,d:number){
+  const h=driveAt(s)
+  return h&&d<(driveway(s,h)+lane(s))*.5&&d<lane(s)-2.2?h:undefined
+}
+export function localRoad(s:number,d:number){
+  const h=activeHome(s,d)
+  return h?driveway(s,h):onLane(s,d)?lane(s):0
+}
+export const approach=(h:Home)=>h.entry-12
+export const driveAngle=(s:number,h:Home)=>Math.atan(driveSlope(s,h))
 export const bayHeight = (s: number, d: number) => {
   const v = district(s)
   if (!v) return 0

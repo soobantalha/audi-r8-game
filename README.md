@@ -4,9 +4,9 @@
 
 Drive the Audi R8 on a 32 km route through the Alps, Rivière Claire, the coast and the forest. The road continues at either end with a repeating route profile. Each of the ten hillside villages has a connecting road about 1.1 km long. Take the right fork over Lake Serein for a second crossing.
 
-Open **Map** to search by name or type. **Navigate** marks the route from your current position. **Fast travel** puts you on the approach to a property or at the selected landmark. The 50 destinations with a blue P have marked bays. Eight more waterfront and cliff pull-offs are listed under parking. Buildings are exteriors. Driving is confined to the connected roads, driveways and lots.
+**Open World** starts on the village road in Val Fleuri. Follow the first uphill fork to Chalet Lumière or follow the village street back onto the highway. Keep driving for the high pass, river valley and seaside. The 22 named houses each have a climbing driveway, a level courtyard and another exit onto the village road. Pull over anywhere in the courtyard and drive off whenever you like. Buildings are exteriors.
 
-Choose **Modes → Village Parking** to start in Val Fleuri. Pull into the empty marked bay on the left at Café des Fleurs. Position, angle and distance determine your score. Hold still above 65% for a moment to finish. **River Run** follows the water for 5.92 km. **Sunset Coast** starts near the beach in golden light.
+In **Map**, the Chalet, Summit and Seaside shortcuts select destinations in this same world. **Navigate** highlights the route. **Fast travel** puts you before the driveway entrance or at the selected landmark. Follow the gold branches to the houses. Blue P icons indicate public parking, including eight river and coastal pull-offs.
 
 ## Running locally
 
@@ -26,7 +26,7 @@ npm run preview -- --host 127.0.0.1 --port 4896 --strictPort
 
 ## Playing
 
-Select **Drive** to configure the local driver or skip setup. **Continue** restores the saved location with the car stopped. **Modes** starts a different route. Drive through six marker pairs on a scored route. In Precision Driving, weave through the cones and stop inside the parking box. Contact and resets add time. Free Roam and Cinematic Cruise are open-ended.
+Select **Open World** to configure the local driver or skip setup. **Continue** restores the saved location with the car stopped. **Modes** starts a different route. Drive through six marker pairs on a scored route. In Precision Driving, drive through all six pairs of cones. Contact and resets add time. Open World and Cinematic Cruise are open-ended.
 
 Select **Modes → Cinematic Cruise** for a golden-hour drive at Lake Serein. The camera cycles through a rear three-quarter tracking shot, a front tracking shot, a rising wide shot and a long-lens follow. You still control the car. Press **C** or use the camera button to switch views at any time.
 
@@ -89,7 +89,7 @@ node tools/gameplay.mjs
 
 These checks use isolated profiles. Mobile tests emulate touch and phone dimensions in Chromium. The gameplay test imports final-checkpoint fixtures to verify scoring. The physics tests drive two complete stretches and both directions of the spur.
 
-Run `node --import tsx tools/tour.mjs` to drive from saved positions across several regions, or `node --import tsx tools/parking.mjs` for touch search, travel, navigation and a near-complete parking fixture. The physics tests also steer through each village and into all 50 property bays and eight pull-offs.
+Run `node --import tsx tools/tour.mjs` to drive from saved positions across several regions, or `node --import tsx tools/open-world.mjs` for touch search, travel, navigation and save migration. The physics tests steer through the villages, all 22 private drives in both directions, 28 public parking areas and eight scenic pull-offs.
 
 ## Deployment
 
