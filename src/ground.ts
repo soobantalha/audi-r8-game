@@ -60,7 +60,6 @@ export function heightAt(s: number, d: number) {
   if (mt && mt.dist < mt.hw + 2.5) return branchGrade(s,d,mt.dy)+.026
   const plat = villagePlateau(s, d)
   if (plat && plat.blend > 0.5) return branchGrade(s,d,plat.dy)-.10
-  if (d>0 && meadow(s)>.7) return false
   if (d > 0 && beachAccess(s)) return p.y + (Math.abs(d - sandRoute(s)) < 2.46 ? 0.013 : -0.1)
   if (d > 0 && turnout(s) && d < w + turnout(s) + 1.65) return p.y + 0.015
   const t = trail(s)
@@ -95,6 +94,7 @@ export function fixedBarrier(s: number, d: number, prior: number) {
   if (elevated(s) && d < 0) return d < -w - 0.58
   if (bridge(s)) return Math.abs(d) > w - 0.06
   if (u > 1760 && u < 4600 && d < -w - 0.58 && !hasMountainExit(s, -1)) return true
+  if (d>0 && meadow(s)>.7) return false
   if (d > 0 && beachAccess(s)) return d > strand(s) - 1.15
   if (tollBulge(s) > 0.05) return Math.abs(d) > plazaWidth(s,tollBulge(s))+.35
   if (gasForecourt(s) > 0.05 && d < 0) return false

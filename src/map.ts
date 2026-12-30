@@ -92,7 +92,7 @@ export class Atlas {
       : lane(s) + (bay(s) - lane(s)) * clamp((21 - Math.abs(s - this.waypoint)) / 17)
   }
   hasAlternative(v: Vehicle) {
-    if (this.waypoint === null || this.branch) return false
+    if (this.waypoint === null || this.branch || this.mountain) return false
     const base = v.s - wrap(v.s),
       a = Math.min(v.s, this.waypoint) - base,
       b = Math.max(v.s, this.waypoint) - base

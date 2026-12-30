@@ -32,3 +32,30 @@ Gravel Road https://polyhaven.com/a/gravel_road
 Forest Floor https://polyhaven.com/a/forest_floor
 CC0 https://polyhaven.com/license
 8K diffuse and 4K OpenGL normal and ARM sources. Resized and encoded to WebP for trail and forest verge materials.
+
+Vehicle recordings
+The game uses short mono edits of the following recordings. Edits include high-pass and low-pass filters, level changes, loop crossfades, trimming, pitch changes and MP3 encoding. The two SUVs use substitute recordings, not field recordings of the displayed models.
+
+Véloce V10 engine
+Audi R8 Idling Reving Backfire.wav by Jonas Jocys (Jonas_Jocys)
+https://freesound.org/people/Jonas_Jocys/sounds/457733/
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+Véloce V10 horn
+Car Horn (3 blasts: medium, short, long) by iainmccurdy
+https://freesound.org/people/iainmccurdy/sounds/643125/
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+Altis engine and horn
+4WD Engine & Rev.wav by Alex_hears_things (Toyota Hilux diesel)
+https://freesound.org/people/Alex_hears_things/sounds/379914/
+CAR Horn_EU3.wav by ebuzer (Camry)
+https://freesound.org/people/ebuzer/sounds/563897/
+CC0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Montclair 130 engine and horn
+djeep_idle.wav by Mihacappy (diesel Grand Cherokee)
+https://freesound.org/people/Mihacappy/sounds/840649/
+camry horn.wav by vacuumfan7072 (Camry)
+https://freesound.org/people/vacuumfan7072/sounds/322130/
+CC0 https://creativecommons.org/publicdomain/zero/1.0/
