@@ -57,7 +57,7 @@ export function home() {
  <span class="divider"></span>${round('mute', d.muted ? 'Enable sound' : 'Mute sound', d.muted ? 'VolumeX' : 'Volume2')}${round('fullscreen', 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'fs')}
  </div></header>
  <main class="aaa-hero">
-  <div class="aaa-title">${title}<p class="aaa-studio">SOOBAN TALHA TECHNOLOGIES</p></div>
+  <div class="aaa-title">${title}</div>
   <nav class="aaa-rail ${has ? 'has-save' : ''}" aria-label="Main menu">
    <button class="aaa-btn gold" data-act="start">${i('Play')}<span>${tr('START GAME', 'SPIEL STARTEN')}</span></button>
    ${has ? `<button class="aaa-btn" data-act="continue">${i('ChevronsRight')}<span>${tr('CONTINUE', 'WEITER')}</span></button>` : ''}
@@ -69,9 +69,9 @@ export function home() {
   </nav>
   <div class="aaa-hero-cars" aria-label="Quick select vehicle">
    ${[
-     [0, 'R8 V10'],
-     [1, 'FORTUNER'],
-     [2, 'DEFENDER'],
+     [0, 'VÉLOCE'],
+     [1, 'ALTIS'],
+     [2, 'MONTCLAIR'],
    ]
      .map(([m, label]) => `<button class="${d.car.model === m ? 'active' : ''}" data-act="pickCar-${m}">${label}</button>`)
      .join('')}
@@ -205,7 +205,7 @@ export const controls = () =>
 export const credits = () =>
   panel(
     'Credits',
-    `<div class="credit">${brand}${title}<p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Playable vehicles: Audi R8 V10, Toyota Fortuner, and Land Rover Defender 130 Outbound. Includes owner-supplied Indian Highway Toll Plaza and AURÉVOLT Fuel Station 3D assets. Alpine materials and HDR sky by Poly Haven (CC0).</p><p>Mountain photography adapted from Gornergrat by H. Zell (CC BY-SA 3.0) and Panorama of Brienzersee by Nicojonesgodel (CC BY-SA 4.0). <a href="./ALPINE-CREDITS.txt" target="_blank" rel="noopener">Sources and licences</a>.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
+    `<div class="credit">${brand}${title}<p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Drive the AURÉVOLT Véloce V10, Altis and Montclair 130. Includes owner-supplied Indian Highway Toll Plaza and AURÉVOLT Fuel Station 3D assets. Alpine materials and HDR sky by Poly Haven (CC0).</p><p>Mountain photography adapted from Gornergrat by H. Zell (CC BY-SA 3.0) and Panorama of Brienzersee by Nicojonesgodel (CC BY-SA 4.0). <a href="./ALPINE-CREDITS.txt" target="_blank" rel="noopener">Sources and licences</a>.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
   )
 const modeIcons: Icon[] = [
   'Compass',
@@ -291,19 +291,10 @@ const SHOWROOM_FLEET: {
   drive: string
   swatch: string
 }[] = [
-  { id: 2, name: 'Defender 130', brand: 'Land Rover', cats: ['all', 'suv', 'luxury', 'offroad'], playable: true, power: '300 hp', torque: '650 Nm', zero100: '7.5 s', drive: '4WD', swatch: '#7e786c' },
-  { id: 1, name: 'Fortuner', brand: 'Toyota', cats: ['all', 'suv', 'indian', 'offroad'], playable: true, power: '204 hp', torque: '500 Nm', zero100: '9.4 s', drive: '4WD', swatch: '#e8e8e4' },
-  { id: 0, name: 'Audi R8 V10', brand: 'Audi', cats: ['all', 'sports', 'luxury'], playable: true, power: '610 hp', torque: '560 Nm', zero100: '3.2 s', drive: 'AWD', swatch: '#b4beca' },
-  { id: -1, name: 'Thar', brand: 'Mahindra', cats: ['all', 'suv', 'indian', 'offroad'], playable: false, power: '150 hp', torque: '320 Nm', zero100: '10.2 s', drive: '4WD', swatch: '#a8241e' },
-  { id: -2, name: 'Scorpio-N', brand: 'Mahindra', cats: ['all', 'suv', 'indian'], playable: false, power: '200 hp', torque: '380 Nm', zero100: '9.1 s', drive: '4WD', swatch: '#1d2228' },
-  { id: -3, name: 'Safari', brand: 'Tata', cats: ['all', 'suv', 'indian'], playable: false, power: '170 hp', torque: '350 Nm', zero100: '10.8 s', drive: 'FWD', swatch: '#35495e' },
-  { id: -4, name: 'Jimny', brand: 'Maruti', cats: ['all', 'suv', 'indian', 'offroad'], playable: false, power: '103 hp', torque: '134 Nm', zero100: '12.5 s', drive: '4WD', swatch: '#79853b' },
-  { id: -5, name: 'Innova Hycross', brand: 'Toyota', cats: ['all', 'indian', 'luxury'], playable: false, power: '184 hp', torque: '206 Nm', zero100: '9.6 s', drive: 'FWD', swatch: '#cfd4d8' },
-  { id: -6, name: 'Porsche 911', brand: 'Porsche', cats: ['all', 'sports', 'luxury'], playable: false, power: '473 hp', torque: '570 Nm', zero100: '3.5 s', drive: 'RWD', swatch: '#b6bfc7' },
-  { id: -7, name: 'Mercedes G63', brand: 'Mercedes-AMG', cats: ['all', 'suv', 'luxury', 'offroad'], playable: false, power: '585 hp', torque: '850 Nm', zero100: '4.5 s', drive: '4WD', swatch: '#14171a' },
-  { id: -8, name: 'BMW M5', brand: 'BMW', cats: ['all', 'sports', 'luxury'], playable: false, power: '617 hp', torque: '750 Nm', zero100: '3.3 s', drive: 'AWD', swatch: '#1f3654' },
-  { id: -9, name: 'Huracán', brand: 'Lamborghini', cats: ['all', 'sports', 'luxury'], playable: false, power: '630 hp', torque: '600 Nm', zero100: '2.9 s', drive: 'AWD', swatch: '#e5a417' },
-  { id: -10, name: 'Range Rover', brand: 'Land Rover', cats: ['all', 'suv', 'luxury', 'offroad'], playable: false, power: '523 hp', torque: '750 Nm', zero100: '4.6 s', drive: '4WD', swatch: '#3d4240' },
+  { id: 2, name: 'Montclair 130', brand: 'AURÉVOLT', cats: ['all', 'suv', 'luxury', 'offroad'], playable: true, power: '300 hp', torque: '650 Nm', zero100: '7.5 s', drive: '4WD', swatch: '#7e786c' },
+  { id: 1, name: 'Altis', brand: 'AURÉVOLT', cats: ['all', 'suv', 'indian', 'offroad'], playable: true, power: '204 hp', torque: '500 Nm', zero100: '9.4 s', drive: '4WD', swatch: '#e8e8e4' },
+  { id: 0, name: 'Véloce V10', brand: 'AURÉVOLT', cats: ['all', 'sports', 'luxury'], playable: true, power: '610 hp', torque: '560 Nm', zero100: '3.2 s', drive: 'AWD', swatch: '#b4beca' },
+
 ]
 
 export function studio(view: number, photo: boolean, p: typeof photoDefault) {
@@ -335,7 +326,7 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
   const cats: [GarageCat, string, Icon][] = [
     ['all', 'All Vehicles', 'CarFront'],
     ['suv', 'SUV', 'Mountain'],
-    ['indian', 'Indian', 'Flag'],
+
     ['sports', 'Sports', 'Gauge'],
     ['luxury', 'Luxury', 'Medal'],
     ['offroad', 'Off-Road', 'Compass'],
@@ -388,10 +379,10 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
     <div class="g-strip">
       ${visibleFleet
         .map(
-          (v) => `<button class="g-card ${v.id === d.car.model ? 'active' : ''} ${v.playable ? '' : 'locked'}" ${v.playable ? `data-act="pickCar-${v.id}"` : 'disabled'}>
-            <span class="g-swatch" style="background:linear-gradient(135deg,${v.swatch},#161a20)">${v.playable ? i('CarFront') : i('Flag')}</span>
+          (v) => `<button class="g-card ${v.id === d.car.model ? 'active' : ''} " data-act="pickCar-${v.id}">
+            <span class="g-swatch" style="background:linear-gradient(135deg,${v.swatch},#161a20)"><img src="./crest.svg" width="28" alt=""></span>
             <b>${v.name}</b>
-            <small>${v.playable ? v.drive : 'COMING SOON'}</small>
+            <small>${v.drive}</small>
           </button>`,
         )
         .join('')}

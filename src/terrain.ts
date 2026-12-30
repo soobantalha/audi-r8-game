@@ -1,5 +1,6 @@
-import { beachAccess, shoreLevel, trailRise, trail, express, freeway } from './network'
-import { gasForecourt, queryMountainSD, tollBulge, villagePlateau } from './mountainNet'
+import {branchSurface,plazaWidth} from './grading'
+import { beachAccess, shoreLevel, trail, ramp, express, freeway } from './network'
+import { gasForecourt, tollBulge } from './mountainNet'
 import {
   driveAt,
   district,
@@ -120,45 +121,39 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   const d = Math.sqrt(best)
   if (distances) distances[index] = d
   const route = wrap(near)
-  // Smooth level pad for the 6-lane Indian Highway Toll Plaza (GLB)
-  if (tollBulge(route) > 0.01 && Math.abs(lateralD) < 22) {
-    if (distances) distances[index] = 0
-    return mix(floor, deck, ease((22 - Math.abs(lateralD)) / 8))
+  // Retain the undisturbed valley as the outer boundary of every road cut.
+  const toll=tollBulge(route), gas=lateralD<0?gasForecourt(route):0
+  const half = width(route)
+  const shoulder=toll?plazaWidth(route,toll):gas?half+38*gas:half
+  const bypass=lateralD<0?ramp(route):0
+  if(bypass && lateralD<0 && lateralD>bypass-19) {
+    if(distances)distances[index]=0
+    const bed=road(route,lateralD).y-.19
+    const shoulderDistance=bypass-lateralD
+    if(shoulderDistance<=6.55)return bed
+    return mix(bed,valley(),ease((shoulderDistance-6.55)/12.45))
   }
-  // Smooth level paved forecourt for flagship AURÉVOLT FUEL gas station beside highway
-  if (gasForecourt(route) > 0.01 && lateralD < 2 && lateralD > -46) {
-    if (distances) distances[index] = 0
-    const padBlend = gasForecourt(route) * ease((46 + lateralD) / 10)
-    return Math.min(deck, mix(elevation - 0.14, deck, padBlend))
+  const mt = d>half+.1 && !(lateralD<0 && (trail(route) || district(route))) ? branchSurface(route,lateralD) : undefined
+  if(mt && mt.weight>0.001){
+    if(distances && (mt.distance<10 || mt.plaza>.1))distances[index]=0
+    const open=mt.distance>1.5?(1-ease((mt.distance-1.5)/5)):1
+    const shoulderY=mt.height-.165+(relief-.5)*(1-open)*(1-mt.plaza)*.68
+    if(d<half+2.45) return Math.min(deck,shoulderY)
+    if(mt.weight>.999)return shoulderY
+    const original=valley()
+    return mix(original,shoulderY,mt.weight)
   }
-  // Branching mountain roads & Mountain-Top Village plateau (carved outside the highway deck!)
-  const mtHit = Math.abs(lateralD) > 8.2 ? queryMountainSD(route, lateralD, 34) : null
-  const plat = lateralD > 36 ? villagePlateau(route, lateralD) : null
-  if (mtHit || plat) {
-    const keepBelowVillage = district(route) && lateralD > -74 && lateralD < -12
-    if (!keepBelowVillage) {
-      if (distances && ((mtHit && mtHit.dist < mtHit.hw + 8) || (plat && plat.blend > 0.2)))
-        distances[index] = 0
-      const baseY = elevation - 0.14
-      const flatLock = plat && plat.blend > 0.65
-      const targetY = flatLock ? baseY + plat.dy : mtHit ? baseY + mtHit.dy : baseY + plat!.dy
-      const w = plat ? Math.max(mtHit?.blend ?? 0, plat.blend) : mtHit!.blend
-      const edgeRelief = flatLock
-        ? 0
-        : 0.14 * (relief - 0.5) * (1 - (mtHit && mtHit.dist < mtHit.hw + 1 ? 0.85 : 0))
-      const finalY = flatLock
-        ? baseY + plat.dy
-        : plat && mtHit
-          ? mix(targetY, baseY + plat.dy, plat.blend * 0.85)
-          : targetY
-      const carved = mix(
-        mix(floor, elevation + (Math.abs(lateralD) - 7.8) * relief * 0.35, 0.55),
-        finalY + edgeRelief,
-        w,
-      )
-      return Math.abs(lateralD) < Math.max(10.5, width(route) + 2.5) ? Math.min(deck, carved) : carved
+  if(toll || gas){
+    if(d<shoulder+8){
+      if(distances)distances[index]=0
+      const flat=road(route,lateralD).y-.145
+      if(d<shoulder+2)return flat
+      return mix(flat,valley(),ease((d-shoulder-2)/6))
     }
   }
+  return valley()
+  function valley():number {
+  if(d<half+1.5 && !(lateralD<0&&trail(route)) && !((route>13340&&route<13440)||Math.abs(route-20960)<104))return deck
   if (beachAccess(route) && lateralD > 5.6) {
     if (distances) distances[index] = -1
     return shoreLevel(route, lateralD, deck + 0.14) - 0.13 + 0.105 * (relief - 0.52)
@@ -166,11 +161,11 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   const path = trail(route)
   if (path && lateralD < 0 && d < -path + 19) {
     if (distances) distances[index] = 0
-    const track = deck - 0.12 + trailRise(route, lateralD) + 0.12 * (relief - 0.5)
+    const track = road(route,lateralD).y-.22 + 0.09*(relief-.5)
     return mix(track, deck + Math.max(0, d - 7.8) * relief * 0.75, ease((d + path - 5) / 14))
   }
   if ((express(route) || freeway(route)) && d < 9 + 7.5 * express(route) + freeway(route) * 4) return deck
-  const cutRiver = 1 - ease((Math.abs(route - 13360) - 38) / 42)
+  const cutRiver = 1 - ease((Math.abs(route - 13390) - 18) / 29)
   const cutSea = 1 - ease((Math.abs(route - 20960) - 54) / 48)
   if ((cutRiver || cutSea) && lateralD > -36 && lateralD < (cutRiver ? 12 : 38)) {
     if (distances) distances[index] = 0
@@ -196,7 +191,7 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
       const edge = riverEdge(route)
       if (distances && d < edge + 28) distances[index] = 0
       const channel = (1 - ease((edge - d) / 4)) * (1 - ease((d - edge - 19) / 7))
-      const cut = 1 - ease((Math.abs(route - 13360) - 40) / 48)
+      const cut = 1 - ease((Math.abs(route - 13390) - 18) / 29)
       const h = elevation - 0.36 - Math.min(d - 7.8, 6) * 0.15 - channel * 3.13 - cut * 4
       if (d < edge + 25) return h + 0.26 * (relief - 0.5)
       return mix(h, elevation + (d - edge - 25) * 0.45 * relief, ease((d - edge - 25) / 21))
@@ -226,6 +221,7 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   return mix(mix(deck, h, ease((d - 7.8) / 5.8)), floor, ease((d - 67) / 57))
 }
 
+}
 export function buildTerrain(i: number, j: number) {
   const n = tileSize / spacing,
     count = (n + 1) ** 2,

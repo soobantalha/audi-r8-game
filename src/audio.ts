@@ -20,11 +20,53 @@ export class Sound {
   rattle!: GainNode
   private running = false
   private throttle = 0
+  private recorded = new Map<string,AudioBuffer>()
+  private engineSample?: {source: AudioBufferSourceNode; volume:GainNode; model:number}
   private lastHorn = -1
+  private async samples(a:AudioContext) {
+    await Promise.all(['veloce','altis','montclair'].flatMap((file,i)=>['engine','horn'].map(async kind=>{
+      try {
+        const response=await fetch('./sounds/'+file+(kind==='horn'?'-horn':'')+'.mp3')
+        if(response.ok)this.recorded.set(kind+i,await a.decodeAudioData(await response.arrayBuffer()))
+      } catch { /* The oscillator bank remains available offline. */ }
+    })))
+  }
+  private layer(model:number, drive:boolean, rpm:number, load:number) {
+    const a=this.ctx!, clip=this.recorded.get('engine'+model)
+    if (this.engineSample && (!drive||this.engineSample.model!==model)){
+      this.engineSample.volume.gain.setTargetAtTime(0,a.currentTime,.024)
+      this.engineSample.source.stop(a.currentTime+.14)
+      this.engineSample=undefined
+    }
+    if(!clip||!drive)return false
+    if(!this.engineSample){
+      const source=a.createBufferSource(),volume=a.createGain()
+      source.buffer=clip
+      source.loop=true
+      volume.gain.value=0
+      source.connect(volume).connect(this.master)
+      source.start()
+      this.engineSample={source,volume,model}
+    }
+    const {source,volume}=this.engineSample
+    const rev=clamp((rpm-[850,760,730][model])/[7100,3760,4400][model])
+    source.playbackRate.setTargetAtTime((model===0?.72:.94)+rev*(model===0?1.34:1.46),a.currentTime,.064)
+    volume.gain.setTargetAtTime(data.engine*(.46+.34*load+.11*rev),a.currentTime,.058)
+    return true
+  }
   horn() {
     const a = this.ctx
     if (!a || data.muted || a.currentTime - this.lastHorn < 0.32) return
     this.lastHorn = a.currentTime
+    const clip=this.recorded.get('horn'+data.car.model)
+    if(clip){
+      const source=a.createBufferSource(),volume=a.createGain()
+      source.buffer=clip
+      volume.gain.value=data.engine*.91
+      source.connect(volume).connect(this.master)
+      source.start()
+      return
+    }
     for (const f of data.car.model === 2 ? [310, 392] : data.car.model === 1 ? [392, 493.88] : [435, 554]) {
       const g = a.createGain(),
         osc = a.createOscillator(),
@@ -49,6 +91,7 @@ export class Sound {
     }
     if (!window.AudioContext) return
     const a = (this.ctx = new AudioContext())
+    void this.samples(a)
     this.master = a.createGain()
     this.master.connect(a.destination)
     this.passGain = a.createGain()
@@ -110,6 +153,22 @@ export class Sound {
     this.init()
     const a = this.ctx
     if (!a || data.muted) return
+    const clip=this.recorded.get('engine'+model)
+    if(clip){
+      const source=a.createBufferSource(),gain=a.createGain()
+      source.buffer=clip
+      source.loop=true
+      source.playbackRate.setValueAtTime(.94,a.currentTime)
+      source.playbackRate.exponentialRampToValueAtTime(model===0?2.33:1.89,a.currentTime+.43)
+      source.playbackRate.exponentialRampToValueAtTime(1,a.currentTime+1.2)
+      gain.gain.setValueAtTime(.001,a.currentTime)
+      gain.gain.linearRampToValueAtTime(.9*data.engine,a.currentTime+.12)
+      gain.gain.setTargetAtTime(.0001,a.currentTime+.88,.14)
+      source.connect(gain).connect(this.master)
+      source.start()
+      source.stop(a.currentTime+1.7)
+      return
+    }
     const baseF = model === 2 ? 42 : model === 1 ? 36 : 78
     const peakF = model === 2 ? 155 : model === 1 ? 124 : 265
     for (const mult of [1, 2, model === 0 ? 2.5 : 3]) {
@@ -192,6 +251,7 @@ export class Sound {
     this.running = drive
     this.throttle += (gas - this.throttle) * 0.25
     const load = this.throttle * (v.shift > 0 ? 0.22 : 1)
+    const sampled=this.layer(data.car.model,drive,v.rpm,load)
     const overrun = drive && !gas && rate > 5 ? 0.057 : 0
     const harmonics = defender
       ? [1, 1.5, 2, 3, 4.01, 6]
@@ -202,13 +262,13 @@ export class Sound {
     set(
       this.engine.gain,
       drive
-        ? data.engine * ((defender ? 0.2 : diesel ? 0.22 : 0.135) + 0.18 * load + overrun + (0.08 * v.rpm) / red)
+        ? (sampled?.30:1) * data.engine * ((defender ? 0.2 : diesel ? 0.22 : 0.135) + 0.18 * load + overrun + (0.08 * v.rpm) / red)
         : 0,
     )
     this.rev.forEach((o, i) => set(o.frequency, (v.rpm / 60) * harmonics[i]))
     set(
       this.rattle.gain,
-      drive && (diesel || defender)
+      drive && !sampled && (diesel || defender)
         ? data.engine *
             ((defender ? 0.026 : 0.038) + load * 0.035) *
             (0.84 + 0.16 * Math.sin(a.currentTime * (defender ? 17 : 21)))
@@ -224,7 +284,7 @@ export class Sound {
     )
     set(this.echo.gain, tunnel(v.s) ? 0.51 : 0)
     const loose = ['sand', 'gravel', 'dirt', 'mud', 'rock', 'grass'].includes(v.surface)
-    const roll = drive ? data.environment * clamp(rate / 15) : 0
+    const roll = drive && v.surface!=='sand' ? data.environment * clamp(rate / 15)*.24 : 0
     set(
       this.gravel.gain,
       loose
@@ -240,12 +300,12 @@ export class Sound {
     set(
       this.wind.gain,
       drive
-        ? data.environment * (rate * 0.0027 + (data.weather >= 2 && data.weather <= 4 ? 0.11 : 0.005))
+        ? (v.surface==='sand'?0:.52)*data.environment * (rate * 0.0027 + (data.weather >= 2 && data.weather <= 4 ? 0.11 : 0.005))
         : 0,
     )
     set(
       this.squeal.gain,
-      drive ? clamp(v.slip * 4 - 0.19 + clamp(-v.ax / 10) * 0.28) * data.engine * 0.49 : 0,
+      drive && !loose ? clamp(v.slip * 4 - 0.19 + clamp(-v.ax / 10) * 0.28) * data.engine * 0.49 : 0,
     )
     if (this.lastGear !== v.gear && drive) this.fx(0, 0.09, 0.29)
     this.lastGear = v.gear

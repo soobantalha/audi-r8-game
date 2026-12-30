@@ -60,8 +60,8 @@ export type VehicleSpec = {
 export const SPECS: VehicleSpec[] = [
   {
     id: 0,
-    name: 'Audi R8 V10',
-    brand: 'Audi',
+    name: 'Véloce V10',
+    brand: 'AURÉVOLT',
     category: 'Sports',
     mass: 1630,
     wheel: 0.313,
@@ -94,8 +94,8 @@ export const SPECS: VehicleSpec[] = [
   },
   {
     id: 1,
-    name: 'Toyota Fortuner',
-    brand: 'Toyota',
+    name: 'Altis',
+    brand: 'AURÉVOLT',
     category: 'SUV',
     mass: 2160,
     wheel: 0.365,
@@ -128,8 +128,8 @@ export const SPECS: VehicleSpec[] = [
   },
   {
     id: 2,
-    name: 'Defender 130',
-    brand: 'Land Rover',
+    name: 'Montclair 130',
+    brand: 'AURÉVOLT',
     category: 'Off-Road',
     mass: 2580,
     wheel: 0.4055,
@@ -292,7 +292,7 @@ export class Vehicle {
     this.steer = mix(this.steer, targetSteer, 1 - Math.exp(-h * smoothRate))
 
     this.stop = this.brakePedal > 0.15 && b < 0.45 ? this.stop + h : 0
-    const reverse = u.reverse || (this.throttle < 0.08 && this.brakePedal > 0.2 && (this.stop > 0.3 || v < -0.1))
+    const reverse = u.reverse || (!this.refueling && this.throttle < 0.08 && this.brakePedal > 0.2 && (this.stop > 0.3 || v < -0.1))
     const gas = reverse ? (u.reverse ? 1 : this.brakePedal) : this.throttle
     const brake = reverse ? (v > 0.2 ? 1 : 0) : this.throttle > 0.1 && v < -0.3 ? 1 : this.brakePedal
 
@@ -385,7 +385,7 @@ export class Vehicle {
     const uS = wrap(this.s)
     this.refueling = false
     for (const st of GAS_STATIONS) {
-      if (Math.abs(uS - st.s) < 20 && Math.abs(this.d - st.d) < 16 && b < 4.5) {
+      if (Math.abs(uS - st.s) < 14 && Math.abs(this.d - st.d) < (st.s === 13290 ? 10 : 8) && b < 1.4 && !u.reverse && this.fuel < 1) {
         this.refueling = true
         this.fuel = clamp(this.fuel + h * 0.28, 0, 1)
       }

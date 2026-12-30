@@ -198,15 +198,16 @@ const samples = [] as { x: number; z: number; y: number; a: number; bank: number
 let x = 0,
   z = 0
 for (let i = 0; i <= length; i++) {
-  const a = (spline(i, 1) * Math.PI) / 180
+  const straight = (s:number) => mix(spline(s,1),spline(13640,1),smooth((70-Math.abs(s-13640))/38))
+  const a = (straight(i) * Math.PI) / 180
   samples.push({
     x,
     z,
-    y: spline(i, 2),
+    y: mix(mix(spline(i,2),spline(13640,2),smooth((68-Math.abs(i-13640))/35)),spline(13290,2),smooth((53-Math.abs(i-13290))/26)),
     a,
-    bank: clamp((spline(i + 3, 1) - spline(i - 3, 1)) * 0.007, -0.074, 0.074),
+    bank: clamp((straight(i + 3) - straight(i - 3)) * 0.007, -0.074, 0.074),
   })
-  const mid = (spline(i + 0.5, 1) * Math.PI) / 180
+  const mid = (straight(i + 0.5) * Math.PI) / 180
   x += Math.sin(mid)
   z -= Math.cos(mid)
 }
@@ -260,7 +261,7 @@ export function road(s: number, d = 0) {
     x: mix(p.x, q.x, t) + k * samples[length].x + Math.cos(a) * d,
     z: mix(p.z, q.z, t) + k * samples[length].z + Math.sin(a) * d,
     y:
-      d > 5.6 && beachAccess(s)
+      (Math.abs(l-13640)<76 || Math.abs(l-13290)<56 && d<0) ? mix(p.y,q.y,t) - (d*bank+0.009*Math.abs(d))*smooth(Math.abs(l-13640)<76?(Math.abs(l-13640)-35)/41:(Math.abs(l-13290)-27)/29) : d > 5.6 && beachAccess(s)
         ? shoreLevel(s, d, mix(p.y, q.y, t) - d * bank - 0.009 * d)
         : estateHeight(
             s,
@@ -277,7 +278,11 @@ export function road(s: number, d = 0) {
 export function project(x: number, z: number, s: number) {
   for (let n = 0; n < 3; n++) {
     const p = road(s)
-    s += clamp((x - p.x) * Math.sin(p.a) - (z - p.z) * Math.cos(p.a), -10, 10)
+    const dx=x-p.x, dz=z-p.z, sn=Math.sin(p.a), cs=Math.cos(p.a)
+    const along=dx*sn-dz*cs
+    if (Math.abs(along)<0.00001) break
+    const j=Math.floor(local(s)), scale=1-(samples[j+1].a-samples[j].a)*(dx*cs+dz*sn)
+    s += clamp(along / Math.max(.32,scale), -10, 10)
   }
   const p = road(s)
   return { s, d: (x - p.x) * Math.cos(p.a) + (z - p.z) * Math.sin(p.a) }
@@ -286,7 +291,7 @@ export const tunnel = (s: number) =>
   (local(s) >= 3744 && local(s) < 3904) || (local(s) >= 28880 && local(s) < 29120)
 export const bridge = (s: number) =>
   (local(s) >= 672 && local(s) <= 848) ||
-  Math.abs(local(s) - 13360) < 80 ||
+  local(s) > 13340 && local(s)<13440 ||
   Math.abs(local(s) - 20960) < 104
 export const width = (s: number) =>
   (local(s) > 5600 ? (district(s) ? 4.2 : local(s) > 26500 ? 3.6 : 4.73) : 5.15) -

@@ -248,9 +248,9 @@ export class Simulation {
   overlay = document.querySelector<HTMLCanvasElement>('#glass')!
   r = new T.WebGLRenderer({
     canvas: this.canvas,
-    antialias: !mobile || preset().rank >= 3,
+    antialias: !mobile || preset().rank >= 4,
     alpha: false,
-    powerPreference: mobile ? 'low-power' : 'high-performance',
+    powerPreference: preset().rank===0?'low-power':'high-performance',
   })
   scene = new T.Scene()
   camera = new T.PerspectiveCamera(58, 1, 0.05, 2000)
@@ -260,7 +260,7 @@ export class Simulation {
   sun = new T.DirectionalLight('#ffe6c0', 2.25)
   ambient = new T.HemisphereLight('#e2efff', '#878e98', 1.15)
   sky = new T.Mesh(
-    new T.CylinderGeometry(810, 810, 2100, 192, 1, true),
+    new T.CylinderGeometry(810, 810, 3300, 192, 1, true),
     new T.MeshBasicMaterial({ fog: false, side: T.BackSide, toneMapped: false }),
   )
   foothills = new Foothills()
@@ -441,6 +441,7 @@ export class Simulation {
     }
     hdr.mapping = T.EquirectangularReflectionMapping
     this.scene.environment = hdr
+    this.clouds.sky.value=hdr
     this.world.stream(data.run.s, data.run.d)
   }
   configure() {
@@ -448,11 +449,11 @@ export class Simulation {
     this.scale = 1
     this.world.clear()
     this.world.setRoadQuality(rank)
-    this.sun.castShadow = this.r.shadowMap.enabled = rank > 1 && data.shadows
+    this.sun.castShadow = this.r.shadowMap.enabled = rank > (mobile?2:1) && data.shadows
     const reach = rank >= 3 ? 48 : 29
     Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
     this.sun.shadow.camera.updateProjectionMatrix()
-    const res = rank > 4 ? 3072 : rank >= 3 ? 2048 : 1024
+    const res = mobile ? 768 : rank > 4 ? 3072 : rank >= 3 ? 2048 : 1024
     if (this.sun.shadow.mapSize.x !== res) {
       this.sun.shadow.mapSize.set(res, res)
       this.sun.shadow.map?.dispose()
@@ -466,7 +467,7 @@ export class Simulation {
     const ratio = Math.min(
       preset().ratio,
       Math.max(1, devicePixelRatio),
-      Math.sqrt((mobile ? 1750000 : 3800000) / w / h),
+      Math.sqrt((mobile ? (preset().rank>=4?1200000:820000) : 3100000) / w / h),
     )
     this.r.setPixelRatio(Math.max(0.36, ratio * this.scale * data.res * (this.lowPower ? 0.8 : 1)))
     this.r.setSize(w, h, false)
@@ -478,10 +479,10 @@ export class Simulation {
   performance(dt: number) {
     this.frames++
     this.elapsed += dt
-    if (this.elapsed > 2.8) {
+    if (this.elapsed > (mobile?1.3:2.1)) {
       const fps = this.frames / this.elapsed,
         min = this.lowPower ? 24 : preset().fps
-      const factor = fps < min * 0.76 ? -0.1 : fps > min * 0.94 ? 0.04 : 0
+      const factor = fps < min * 0.65 ? -.15 : fps < min * .84 ? -.06 : fps > min * .97 ? .025 : 0
       if (data.adaptive && factor !== 0) {
         const old = this.scale
         this.scale = clamp(this.scale + factor, mobile || this.lowPower ? 0.59 : 0.78, 1)
@@ -522,7 +523,7 @@ export class Simulation {
     fx.sunColor.value.copy(this.sun.color)
     fx.sunPower.value = clamp(this.sun.intensity * 0.3, 0, 1.25)
     this.ambient.intensity = garage ? 0.79 : cover ? 0.41 : 1.52 * sun * cloud + 0.15 + flash
-    this.scene.environmentIntensity = garage ? 0.48 : cover ? 0.06 : 0.035 + 0.44 * sun * cloud
+    this.scene.environmentIntensity = garage ? 0.69 : cover ? 0.09 : 0.055 + 0.60 * sun * cloud
     this.scene.environmentRotation.y = 1.3 + this.time * 0.002
     this.r.toneMappingExposure = mix(
       this.r.toneMappingExposure,
@@ -701,7 +702,7 @@ export class Simulation {
     if (this.garage) {
       this.garage.visible = garage
       this.garage.position.set(v.x, v.y, v.z)
-      this.garage.userData.mirror.visible = preset().rank >= 3
+      this.garage.userData.mirror.visible = !mobile && preset().rank >= 3
     }
     this.world.group.visible = !garage
     const p = this.photo,
@@ -737,7 +738,7 @@ export class Simulation {
       const isDef = data.car.model === 2
       pos.add(
         new T.Vector3(
-          c === 2 ? (isDef ? 0.39 : 0.337) : 0,
+          c === 2 ? (isDef ? -0.39 : 0.337) : 0,
           isDef ? (c === 2 ? 1.56 : 1.58) : data.car.model === 1 ? (c === 2 ? 1.415 : 1.44) : c === 2 ? 0.966 : 1.01,
           c === 2 ? (isDef ? -0.18 : data.car.model === 1 ? -0.035 : -0.19) : isDef ? -1.3 : -1.08,
         ).applyAxisAngle(up, -angle),
@@ -790,8 +791,10 @@ export class Simulation {
       dist = (data.car.model === 2 ? 7.8 : 6.8) * Math.max(1, 1.18 / aspect)
       target
         .copy(origin)
-        .add(new T.Vector3(Math.cos(angle) * -1.45, data.car.model === 2 ? 1.15 : 0.78, Math.sin(angle) * -1.45))
+        .add(new T.Vector3(0, data.car.model ? 1.05 : 0.7, 0))
       fov = 40
+      if(aspect>1.04)cam.setViewOffset(innerWidth,innerHeight,-innerWidth*.155,0,innerWidth,innerHeight)
+      else cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.135,innerWidth,innerHeight)
     } else if (garage || photo) {
       const a = garage ? this.orbit : p.angle
       az = angle + Math.PI + a
@@ -803,6 +806,10 @@ export class Simulation {
         if (photo) target.add(new T.Vector3(p.pan, 0, 0).applyAxisAngle(up, -angle))
         fov = garage ? 33 : T.MathUtils.radToDeg(2 * Math.atan(18 / p.lens))
         const narrow = aspect < 0.96
+        if(garage && this.view!==7) {
+          if(narrow) { dist*=1.76; cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.11,innerWidth,innerHeight) }
+          else cam.setViewOffset(innerWidth,innerHeight,innerWidth*(mobile?.13:.054),innerHeight*.043,innerWidth,innerHeight)
+        }
         if (photo && document.querySelector('.studio-tools')) {
           const panel = document.querySelector('.studio-tools')?.getBoundingClientRect()
           if (panel && panel.width) {

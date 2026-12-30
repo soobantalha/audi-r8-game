@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { data, mobile } from './state'
+import { data, mobile, preset } from './state'
 import { Vehicle } from './vehicle'
 import { fx } from './fx'
 export const tex = new T.TextureLoader()
@@ -123,7 +123,7 @@ export class Car {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const [model, fort, def] = await Promise.all([
       loader.loadAsync('./car/r8.glb').then((g) => g.scene),
-      loader.loadAsync(mobile ? './car/fortuner-mobile.glb' : './car/fortuner.glb').then((g) => g.scene),
+      loader.loadAsync(mobile && preset().rank<4?'./car/fortuner-mobile-drive.glb':mobile || preset().rank<=3 ? './car/fortuner-mobile.glb' : './car/fortuner.glb').then((g) => g.scene),
       loader
         .loadAsync(mobile ? './car/defender-mobile.glb' : './car/defender.glb')
         .then((g) => g.scene)
@@ -217,6 +217,7 @@ export class Car {
         m.position.sub(this.steering.position)
         this.steering.add(m)
       } else this.r8.add(m)
+      if(name==='Badge')m.visible=false
       m.material = (mats[name] || mats.Black) as T.MeshStandardMaterial
       m.castShadow = !m.material.transparent
       m.receiveShadow = true
@@ -264,6 +265,29 @@ export class Car {
     this.blob = blob
     if (fort) this.setupFortuner(fort, plateMat)
     if (def) this.setupDefender(def, plateMat)
+    const logo=tex.load('./crest.svg')
+    logo.colorSpace=T.SRGBColorSpace
+    logo.anisotropy=4
+    const emblem=new T.MeshBasicMaterial({map:logo,transparent:true,alphaTest:.3,toneMapped:false})
+    const black=mat('#0e131b',.62,.3)
+    // Fit the faceplate to the visible body at each grille / tailgate station.
+    for(const [index,shell] of [this.r8,this.fortuner,this.defender].entries()){
+      shell.updateWorldMatrix(true,true)
+      const parts:T.Mesh[]=[]
+      shell.traverse(node=>{if(node instanceof T.Mesh&&node.visible&&!node.material.transparent)parts.push(node)})
+      for(const sign of [-1,1]){
+        const y=(sign===1?[.674,1.195,1.115]:[.665,.982,1.086])[index]
+        const ray=new T.Raycaster(new T.Vector3(0,y,sign*4),new T.Vector3(0,0,-sign))
+        const surface=ray.intersectObjects(parts,false).find(h=>h.distance<2.2)
+        if(!surface)continue
+        const z=surface.point.z+sign*.012,w=[.22,.236,.25][index]
+        box(shell,black,w,index===1&&sign<0?.163:.128,.028,0,y,z)
+        const crest=new T.Mesh(new T.PlaneGeometry(.139,.116),emblem)
+        crest.position.set(0,y,z+sign*.016)
+        crest.rotation.y=sign<0?Math.PI:0
+        shell.add(crest)
+      }
+    }
     this.apply()
   }
   private setupDefender(scene: T.Group, plateMat: T.Material) {
@@ -280,6 +304,7 @@ export class Car {
       if (!(o instanceof T.Mesh)) return
       const m = o.material as T.MeshStandardMaterial
       const nm = m.name || ''
+      if (/^(badges?|defender_logo)$/i.test(nm))o.visible=false
       if (nm.includes('bodypaint')) {
         // Keep the Defender's baked AO shading texture while letting custom paint tint it!
         this.dPaint ??= new T.MeshPhysicalMaterial({
@@ -442,6 +467,7 @@ export class Car {
       this.fWheels.push({ pivot, wheel: rotor, baseY: 0.351 })
     }
     // Rear plate.
+    box(this.fortuner, plateMat, .55,.15,.031,0,.493,-2.372)
     box(this.fortuner, plateMat, 0.56, 0.125, 0.024, 0, 1.027, 2.34)
     // Extra lamp halos for the taller body and taller front face.
     for (const side of [-1, 1]) {

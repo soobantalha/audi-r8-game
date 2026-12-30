@@ -24,9 +24,10 @@ export const TOLL_STATION = 13640
 // Flagship AURÉVOLT FUEL station forecourt right before the toll plaza (visible on Start Game!)
 // plus second station near Source Est (11480) and Station Olive (17300)
 export const GAS_STATIONS = [
-  { s: 13290, side: -1 as const, d: -21, name: 'AURÉVOLT Fuel · Rivière', length: 68, depth: 36, yaw: 0 },
-  { s: 11480, side: -1 as const, d: -64, name: 'AURÉVOLT Fuel · Source Est', length: 58, depth: 34, yaw: 0 },
-  { s: 17300, side: -1 as const, d: -64, name: 'AURÉVOLT Fuel · Mont Olive', length: 58, depth: 34, yaw: 0 },
+  { s: 13290, side: -1 as const, d: -24, name: 'AURÉVOLT Fuel · Rivière', length: 68, depth: 36, yaw: 0 },
+  { s: 11480, side: -1 as const, d: -58.2, name: 'AURÉVOLT Fuel · Source Est', length: 58, depth: 34, yaw: 0 },
+  { s: 17300, side: -1 as const, d: -57.36, name: 'AURÉVOLT Fuel · Mont Olive', length: 58, depth: 34, yaw: 0 },
+  {s:28280,side:-1 as const,d:-48.89,name:'Aire du Bois',length:24,depth:12,yaw:0},
 ] as const
 
 export function tollBulge(s: number) {
@@ -145,7 +146,7 @@ export const MOUNTAIN_BRANCHES: MountainRoadDef[] = [
     name: 'Chemin de Boue',
     surface: 'mud',
     halfWidth: 2.65,
-    anchorS: 12960,
+    anchorS: 12840,
     openStart: 'left',
     openEnd: 'left',
     category: 'trail',
@@ -248,18 +249,18 @@ export const MOUNTAIN_BRANCHES: MountainRoadDef[] = [
     surface: 'rock',
     halfWidth: 2.6,
     anchorS: 8660,
-    openStart: 'left',
-    openEnd: 'left',
+    openStart: 'right',
+    openEnd: 'right',
     category: 'mountain',
     points: [
-      [0, -4.8, 0],
-      [60, -24, 5.5],
-      [125, -58, 15.0],
-      [195, -78, 22.8],
-      [265, -62, 19.2],
-      [330, -34, 9.4],
-      [395, -14, 2.6],
-      [455, -4.8, 0],
+      [0, 4.8, 0],
+      [60, 24, 5.5],
+      [125, 58, 15.0],
+      [195, 78, 22.8],
+      [265, 62, 19.2],
+      [330, 34, 9.4],
+      [395, 14, 2.6],
+      [455, 4.8, 0],
     ],
   },
   // 10. Village internal cobblestone loop road inside Hameau des Cimes (s=9500..9650, d=74..94)
@@ -285,10 +286,10 @@ export const MOUNTAIN_POIS: MountainPOI[] = [
   { id: 'eagle-vp', name: 'Eagle Summit Viewpoint', kind: 'Viewpoint', s: 9735, d: 104, dy: 31.0 },
   { id: 'lake-camp', name: 'Serein Lake & Camp', kind: 'Camp', s: 1335, d: 72, dy: 15.8 },
   { id: 'silver-cabin', name: 'Silver Ridge Cabin', kind: 'Cabin', s: 1795, d: 52, dy: 21.0 },
-  { id: 'mud-hollow', name: 'Rivière Mud Track', kind: 'Parking', s: 13124, d: -56, dy: 8.8 },
+  { id: 'mud-hollow', name: 'Rivière Mud Track', kind: 'Parking', s: 13004, d: -56, dy: 8.8 },
   { id: 'bois-vp', name: 'East Valley Overlook', kind: 'Viewpoint', s: 27165, d: 68, dy: 25.0 },
   { id: 'crest-vp', name: 'Pine Crest Lookout', kind: 'Viewpoint', s: 31130, d: 62, dy: 15.6 },
-  { id: 'col-vp', name: 'Belvédère High Pass', kind: 'Viewpoint', s: 8855, d: -78, dy: 22.8 },
+  { id: 'col-vp', name: 'Belvédère High Pass', kind: 'Viewpoint', s: 8855, d: 78, dy: 22.8 },
   { id: 'alpine-camp', name: 'Alpine Stream Camp', kind: 'Camp', s: 5342, d: 54, dy: 9.8 },
 ]
 
@@ -334,7 +335,7 @@ export function hasMountainExit(s: number, side: -1 | 1) {
     if (o.side === side) {
       let dist = Math.abs(u - o.s)
       if (dist > 16000) dist = 32000 - dist
-      if (dist < 18) return true
+      if (dist < 30) return true
     }
   }
   return false
@@ -358,6 +359,23 @@ export function sampleBranchSD(b: MountainRoadDef, t: number): { s: number; d: n
   }
 }
 
+// The map uses the same sampled splines as the tyre contacts.
+export function branchOffset(id:string,s:number):number {
+  const u=((s%32000)+32000)%32000
+  const b=MOUNTAIN_BRANCHES.find(b=>b.id===id)
+  if(!b)return 0
+  if(u<b.anchorS+b.points[0][0]||u>b.anchorS+Math.max(...b.points.map(p=>p[0]))){
+    return b.openStart?0:branchOffset('summit-village-west',s)
+  }
+  let low=0,high=b.id==='eagle-ridge-rock'?5/6:1
+  for(let n=0;n<13;n++){
+    const t=(low+high)*.5
+    if(sampleBranchSD(b,t).s<u)low=t
+    else high=t
+  }
+  return sampleBranchSD(b,(low+high)*.5).d
+}
+
 // Pre-sampled spatial grid in (s, d) space for ultra-fast O(1) queries at 120Hz physics & terrain meshing!
 type SegSD = {
   s0: number; d0: number; dy0: number
@@ -374,7 +392,7 @@ const sdKey = (si: number, di: number) => si * 1000 + di
 
 export const BRANCH_SEGMENTS: SegSD[] = []
 for (const b of MOUNTAIN_BRANCHES) {
-  const steps = Math.max(24, b.points.length * 6)
+  const steps = (b.points.length - 1) * 32
   let prev = sampleBranchSD(b, 0)
   for (let k = 1; k <= steps; k++) {
     const cur = sampleBranchSD(b, k / steps)
@@ -421,7 +439,7 @@ export function queryMountainSD(s: number, d: number, maxReach = 20): MountainHi
   const u = ((s % 32000) + 32000) % 32000
   const list = sdBins.get(sdKey(Math.floor(u / 32), Math.floor(d / 32)))
   if (!list) return null
-  let bestDist = maxReach
+  let bestDist = maxReach * maxReach
   let best: SegSD | null = null
   let bestT = 0
   for (let i = 0; i < list.length; i++) {
@@ -431,7 +449,7 @@ export function queryMountainSD(s: number, d: number, maxReach = 20): MountainHi
     const t = Math.max(0, Math.min(1, ((u - seg.s0) * ds + (d - seg.d0) * dd) / seg.len2))
     const ps = seg.s0 + ds * t
     const pd = seg.d0 + dd * t
-    const dist = Math.hypot(u - ps, d - pd)
+    const dist = (u-ps)**2+(d-pd)**2
     if (dist < bestDist) {
       bestDist = dist
       best = seg
@@ -439,6 +457,7 @@ export function queryMountainSD(s: number, d: number, maxReach = 20): MountainHi
     }
   }
   if (!best) return null
+  bestDist = Math.sqrt(bestDist)
   const dy = best.dy0 + (best.dy1 - best.dy0) * bestT
   const shoulder = best.hw + 24
   if (bestDist >= shoulder) return null
@@ -456,8 +475,8 @@ export function queryMountainSD(s: number, d: number, maxReach = 20): MountainHi
 /** Also check flat plateau around Hameau des Cimes village center so every house driveway is drivable! */
 export function villagePlateau(s: number, d: number): { dy: number; blend: number } | null {
   const u = ((s % 32000) + 32000) % 32000
-  const ds = (u - 9575) / 118
-  const dd = (d - 82) / 42
+  const ds = (u - 9575) / 121
+  const dd = (d - 82) / 45
   const r2 = ds * ds + dd * dd
   if (r2 >= 1) return null
   const w = Math.max(0, Math.min(1, (1 - Math.sqrt(r2)) / 0.28))

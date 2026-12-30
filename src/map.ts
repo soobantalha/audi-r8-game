@@ -1,6 +1,6 @@
 import type { Object3D } from 'three'
 import { beaches, sandRoute, tracks, trail, junction, ramp } from './network'
-import { GAS_STATIONS, MOUNTAIN_BRANCHES, MOUNTAIN_POIS, sampleBranchSD } from './mountainNet'
+import { branchOffset, queryMountainSD, GAS_STATIONS, MOUNTAIN_BRANCHES, MOUNTAIN_POIS, sampleBranchSD } from './mountainNet'
 import { road, length, locations, clamp, spur, width } from './route'
 import {
   activeHome,
@@ -47,10 +47,15 @@ export class Atlas {
   site = -1
   sideRoad = false
   focus: number | null = null
+  mountain=''
+  markers:{x:number;y:number;s:number;track:string}[]=[]
   points: { x: number; y: number; s: number; side: boolean; branch?: 'ramp' | 'trail' | 'sand' }[] = []
   branch?: 'ramp' | 'trail' | 'sand'
   scenic = false
   choose(s: number, site = -1, side = false) {
+    const match=MOUNTAIN_POIS.find(p=>Math.abs(wrap(s)-p.s)<.1)
+    this.mountain=match?queryMountainSD(match.s,match.d)?.id??'':wrap(s)===13290?'fuel':''
+    if(this.mountain)side=false
     this.branch = undefined
     this.scenic = false
     this.site = site
@@ -61,6 +66,7 @@ export class Atlas {
     this.zoom = site < 0 ? 12 : 42
   }
   clear() {
+    this.mountain=''
     this.branch = undefined
     this.scenic = false
     this.waypoint = null
@@ -71,6 +77,8 @@ export class Atlas {
     return this.site >= 0 && this.waypoint !== null ? homeAt(this.waypoint) : undefined
   }
   targetD(s: number) {
+    if(this.mountain==='fuel')return -19.8*clamp((48-Math.abs(wrap(s)-13290))/33)
+    if(this.mountain)return branchOffset(this.mountain,s)
     if (this.branch === 'sand') return sandRoute(s)
     if (this.branch === 'ramp') return ramp(s)
     if (this.branch === 'trail') return trail(s)
@@ -187,9 +195,11 @@ export class Atlas {
       w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
-    canvas.width = w * 2
-    canvas.height = h * 2
-    c.scale(2, 2)
+    const ratio=mini?1.35:2
+    const widthPx=Math.round(w*ratio),heightPx=Math.round(h*ratio)
+    if(canvas.width!==widthPx||canvas.height!==heightPx){canvas.width=widthPx; canvas.height=heightPx}
+    c.setTransform(ratio,0,0,ratio,0,0)
+    c.clearRect(0,0,w,h)
     c.fillStyle = mini ? '#0e161bb8' : '#10191d'
     c.fillRect(0, 0, w, h)
     const base = length * Math.floor(v.s / length),
@@ -233,6 +243,7 @@ export class Atlas {
       }
       this.points = []
       this.houses = []
+      this.markers=[]
     }
     const path = (
       start: number,
@@ -267,12 +278,14 @@ export class Atlas {
         path(base + a, base + b, '#efc88e', mini ? 3.7 : 2.7, sandRoute)
     // Draw all mountain off-road, gravel, mud, rock, and village roads from mountainNet!
     for (const br of MOUNTAIN_BRANCHES) {
+      if(mini && (wrap(v.s)<br.anchorS-235||wrap(v.s)>br.anchorS+940))continue
       const steps = Math.max(24, br.points.length * 5)
       c.save()
       c.beginPath()
       for (let i = 0; i <= steps; i++) {
         const pt = sampleBranchSD(br, i / steps)
         const sp = project(base + pt.s, pt.d)
+        if(!mini&&this.zoom>15 && !(br.id==='eagle-ridge-rock' && i>steps*5/6))this.markers.push({...sp,track:br.id})
         if (i === 0) c.moveTo(sp.x, sp.y)
         else c.lineTo(sp.x, sp.y)
       }
@@ -297,6 +310,8 @@ export class Atlas {
     if (!mini) {
       for (const poi of MOUNTAIN_POIS) {
         const p = project(base + poi.s, poi.d)
+        const track=queryMountainSD(poi.s,poi.d)?.id
+        if(track)this.markers.unshift({...p,track})
         if (p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) continue
         const col =
           poi.kind === 'Village'
@@ -329,6 +344,7 @@ export class Atlas {
       }
       for (const st of GAS_STATIONS) {
         const p = project(base + st.s, st.d)
+        if(st.s===13290)this.markers.unshift({...p,track:'fuel'})
         c.beginPath()
         c.arc(p.x, p.y, 7.5, 0, Math.PI * 2)
         c.fillStyle = '#df5e26'
@@ -567,6 +583,21 @@ export class Atlas {
         return
       }
     }
+    this.mountain=''
+    let track=''
+    for(const p of this.markers){
+      const gap=Math.hypot(x-p.x,y-p.y)
+      if(gap<10&&gap<best){
+        best=gap
+        this.site=-1
+        this.scenic=false
+        this.branch=undefined
+        this.sideRoad=false
+        this.waypoint=p.s
+        track=p.track
+      }
+    }
+    if(track){ this.mountain=track;return }
     for (const p of this.points) {
       const d = Math.hypot(x - p.x, y - p.y)
       if (d < best) {

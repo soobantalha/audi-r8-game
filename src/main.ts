@@ -1,4 +1,5 @@
 import { ramp, trail } from './network'
+import { SPECS as models } from './vehicle'
 import { villagePlateau } from './mountainNet'
 import { closeDirectory, showDirectory } from './destinations'
 import {
@@ -19,8 +20,10 @@ import './salon.css'
 import './premium.css'
 import './touring.css'
 import './aaa.css'
+import './edition.css'
 import {
   data as d,
+  mobile,
   save,
   restore,
   exportData,
@@ -410,7 +413,7 @@ function act(action: string) {
       break
     case 'rev':
       audio.revPreview(d.car.model)
-      setNotice(d.car.model === 2 ? 'Defender 130 · Engine rev' : d.car.model === 1 ? 'Toyota Fortuner · Engine rev' : 'Audi R8 V10 · Engine rev')
+      setNotice(models[d.car.model].name)
       break
     case 'pickCar': {
       const m = Number(arg)
@@ -421,7 +424,7 @@ function act(action: string) {
         save()
         render()
         audio.revPreview(m)
-        setNotice(m === 2 ? 'Land Rover Defender 130' : m === 1 ? 'Toyota Fortuner' : 'Audi R8 V10')
+        setNotice(models[m].name)
       }
       break
     }
@@ -597,7 +600,7 @@ function begin(action: string) {
     const village = atlas.sideRoad
     const house = atlas.site >= 0 ? homeAt(s) : undefined
     const start = house ? s - local(s) + approach(house) : village ? s - 27 : s
-    const branch = atlas.branch,
+    const branch = atlas.branch || atlas.mountain,
       offset = atlas.targetD(s),
       bend = Math.atan(atlas.targetD(s + 1) - offset)
     if (!house) atlas.clear()
@@ -682,7 +685,7 @@ ui.addEventListener('input', (e) => {
     inspect(0)
     save()
     render()
-    setNotice(value === 2 ? 'Land Rover Defender 130' : value === 1 ? 'Toyota Fortuner' : 'Audi R8 V10')
+    setNotice(models[Number(value)].name)
     return
   }
   if (key === 'shadows' || key === 'quality') sim?.configure()
@@ -782,7 +785,10 @@ const prior = new Vehicle(),
     return visual
   }
 function step(h: number) {
+  const springs=prior.spring
   Object.assign(prior, car)
+  prior.spring=springs
+  for(let i=0;i<4;i++)prior.spring[i]=car.spring[i]
   if (countdown > 0) {
     countdown = Math.max(0, countdown - h)
     return
@@ -827,7 +833,7 @@ function step(h: number) {
   }
   if (
     atlas.waypoint !== null &&
-    (!atlas.branch || Math.abs(car.d - atlas.targetD(car.s)) < 5) &&
+    (!(atlas.branch || atlas.mountain) || Math.abs(car.d - atlas.targetD(car.s)) < 5) &&
     (atlas.site < 0 || Math.abs(car.d - (homeAt(atlas.waypoint)?.top ?? bay(atlas.waypoint))) < 6) &&
     Math.abs(car.s - atlas.waypoint) < 10 &&
     (!atlas.sideRoad || onLane(car.s, car.d))
@@ -1128,6 +1134,7 @@ let last = 0,
   acc = 0,
   lastHUD = 0,
   lastAudio = 0
+let lastHero=-1000, lastHeroModel=-1
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (document.hidden) return
@@ -1151,6 +1158,9 @@ function frame(now: number) {
   const heroLive = screen === 'home' && sceneReady
   if ((!activeScene() && !heroLive) || !sceneReady) return
   if (heroLive) {
+    if (now-lastHero < (mobile?100:48) && lastHeroModel===d.car.model)return
+    lastHero=now
+    lastHeroModel=d.car.model
     sim.frame(car, dt, 'hero', 0, undefined, 0)
     return
   }
@@ -1162,7 +1172,7 @@ function frame(now: number) {
     }
     if (!playing()) return
     sim.brake = driveInput.brake > 0.1 || driveInput.hand
-    if (now - lastHUD > 52) {
+    if (now - lastHUD > (mobile?78:52)) {
       updateHUD()
       lastHUD = now
     }
@@ -1229,7 +1239,7 @@ async function start() {
   try {
     await new Promise((r) => requestAnimationFrame(r))
     sim = new Simulation()
-    status(54, 'R8')
+    status(54, 'Garage')
     await sim.load()
     sceneReady = true
     if (boot.isConnected) status(100, 'Ready')

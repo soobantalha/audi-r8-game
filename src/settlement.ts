@@ -308,6 +308,12 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
         site('hedge', -5, 1.46, z * 1.45, 3.4, 3.54, 3.36)
       }
     } else if (kind === 'Petrol') {
+      // The two valley stations use the supplied forecourt model.
+      if(local(s)===11480||local(s)===17300){
+        site('pavers',0,-.33,0,19,.6,21)
+        site('sign'+index,8,3.22,0,.14,1.04,5.8)
+        continue
+      }
       site('pearl', 0, 4.2, 0, 10, 0.66, 19)
       site('sign' + index, 5.04, 4.22, 0, 0.2, 0.87, 6)
       for (const z of [-5, 0, 5]) {

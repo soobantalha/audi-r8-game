@@ -1,3 +1,5 @@
+import { branchGrade } from './grading'
+import { villagePlateau } from './mountainNet'
 import { beachAccess, trailClear, trail, ramp, elevated, express, freeway } from './network'
 import {
   MOUNTAIN_BRANCHES,
@@ -218,6 +220,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         if ((side < 0 && district(s)) || (side > 0 && (coast(s) || river(s)))) continue
         if (bridge(s) || tunnel(s) || isSnow(s) > 0.79 || (side > 0 && spur(s))) continue
         const d = side * (width(s) + 1.79 + scatter() ** 2 * 5.2)
+        if (queryMountainSD(s,d,4)||gasForecourt(s)) continue
         const p = surface(s, d)
         if (noise(p.x * 0.46, p.z * 0.43) < 0.41) continue
         const k = 0.19 + 0.54 * scatter()
@@ -230,7 +233,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
           elevated(s) ||
           trailClear(s, d) ||
           (ramp(s) && Math.abs(d - ramp(s)) < 6.5) ||
-          !!queryMountainSD(s, d, 6) ||
+          !!queryMountainSD(s, d, 10) || !!villagePlateau(s,d) ||
           (tollBulge(s) > 0.05 && Math.abs(d) < 22) ||
           (gasForecourt(s) > 0.05 && d < 2 && d > -46) ||
           Math.abs(d) < width(s) + 3 ||
@@ -260,7 +263,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         elevated(s) ||
         trailClear(s, d) ||
         (ramp(s) && Math.abs(d - ramp(s)) < 6.5) ||
-        !!queryMountainSD(s, d, 6) ||
+        !!queryMountainSD(s,d,10) || !!villagePlateau(s,d) ||
         (tollBulge(s) > 0.05 && Math.abs(d) < 22) ||
         (gasForecourt(s) > 0.05 && d < 2 && d > -46) ||
         Math.abs(d) < width(s) + 3 ||
@@ -283,7 +286,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         prop(
           'rock',
           p.x,
-          p.y - 0.26 * k,
+          p.y - 0.47 * k,
           p.z,
           s,
           k * (1.14 + rand() * 0.55),
@@ -423,14 +426,14 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
     const pt = sampleBranchSD(br, vh.sOff)
     if (pt.s < uFirst || pt.s >= uEnd) continue
     const side = vh.side
-    const pBase = road(lap + pt.s)
+
     const p = road(lap + pt.s, pt.d + side * (vh.driveLen + 5.8))
-    const groundY = pBase.y + pt.dy
-    const yaw = -p.a + (side < 0 ? 0 : Math.PI)
+    const groundY = branchGrade(lap+pt.s,pt.d,pt.dy)
+    const yaw = -p.a
     const cs = Math.cos(yaw),
       sn = Math.sin(yaw)
     const addLocal = (k: string, lx: number, ly: number, lz: number, w: number, h: number, l: number, pitch = 0, roll = 0) =>
-      prop(k, p.x + lx * cs - lz * sn, groundY + ly, p.z + lx * sn + lz * cs, yaw, w, h, l, pitch, roll)
+      prop(k, p.x + lx * cs + lz * sn, groundY + ly, p.z - lx * sn + lz * cs, yaw, w, h, l, pitch, roll)
     const wallMat = vh.style === 'stone' ? 'masonry' : vh.style === 'timber' ? 'timber' : 'plaster'
     const H = vh.stories * 3.1 + 0.35
     const W = 8.4 + (hi % 2) * 1.4
@@ -455,9 +458,14 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
     addLocal('masonry', 1.6, H + 1.75, L * 0.26, 0.85, 3.2, 0.85)
     // Glowing warm alpine windows + wooden shutters + red/pink flower boxes!
     for (let fl = 0; fl < vh.stories; fl++) {
-      for (let z = -L * 0.32; z <= L * 0.33; z += 3.1) {
+      for (const z of [-L*.29,0,L*.29]) {
         const wy = 1.7 + fl * 3.05
         const isDoor = fl === 0 && Math.abs(z) < 0.8
+        for(const k of [-1,1]){
+          addLocal('timber',-side*(W*.5+.18),wy,z+k*.82,.13,1.76,.095)
+          addLocal('timber',-side*(W*.5+.17),wy+k*.81,z,.14,.10,1.75)
+        }
+        if(!isDoor)addLocal('pearl',-side*(W*.5+.16),wy,z,.09,1.6,.05)
         addLocal(isDoor ? 'timber' : 'warmGlass', -side * (W * 0.5 + 0.08), wy - (isDoor ? 0.35 : 0), z, 0.12, isDoor ? 2.3 : 1.55, isDoor ? 1.4 : 1.6)
         if (!isDoor) {
           addLocal('shutter', -side * (W * 0.5 + 0.11), wy, z - 0.95, 0.1, 1.55, 0.34)
@@ -477,22 +485,56 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
       addLocal('timber', -side * (W * 0.5 + 3.8), 0.38, end * (L * 0.5 + 0.2), 0.14, 0.12, 3.0)
       addLocal('hedge', -side * (W * 0.5 + 1.5), 0.08, end * (L * 0.5 + 1.1), 1.35, 0.88, 1.35)
     }
-    if (hi % 2 === 0) {
-      const carP = road(lap + pt.s, pt.d + side * (vh.driveLen * 0.58))
+    if (hi === 0 || hi===5) {
+      const carP = road(lap + pt.s+2.1, pt.d + side * (vh.driveLen * .84))
       prop('tourer', carP.x, groundY + 0.09, carP.z, -carP.a + (side > 0 ? Math.PI : 0), 1, 1, 1, 0, 0)
     }
+    // Window frames and shutters on the two elevations seen on approach.
+    for(const end of [-1,1]){
+      for(let fl=0;fl<vh.stories;fl++){
+        const wy=1.78+3.02*fl
+        for(const lx of [-W*.25,W*.25]){
+          const face=(z:number)=>end*(L*.5+z)
+          addLocal('timber',lx,wy,face(.12),1.89,1.86,.16)
+          addLocal((hi+fl)%3?'pane':'warmGlass',lx,wy,face(.213),1.53,1.51,.07)
+          for(const k of [-1,1])addLocal(hi%2?'shutter':'timber',lx+k*1.15,wy,face(.22),.42,1.82,.16)
+          addLocal('linen',lx,wy,face(.265),.065,1.54,.04)
+          addLocal('linen',lx,wy+.16,face(.265),1.55,.066,.04)
+          addLocal('masonry',lx,wy-.94,face(.21),2.12,.16,.48)
+        }
+      }
+      addLocal('timber',0,H+.08,end*(L*.5+.15),W+.51,.27,.37)
+      for(let j=0;j<6;j++){
+        const vx=(j-2.5)*1.15
+        addLocal('hedge',vx,.31,end*(L*.5+1.3),1.42,.72+.18*Math.cos(j*2),1.04)
+        addLocal(j%2?'red':'linen',vx,.73,end*(L*.5+1.31),.28,.23,.28)
+      }
+    }
     // Pine trees framing the cottage
-    const tp = road(lap + pt.s + 9, pt.d + side * (vh.driveLen + 11))
-    prop('tree', tp.x, groundY - 0.6, tp.z, hi * 1.4, 6.2, 11.5, 1, 0.85)
+    const tp = surface(lap + pt.s + 9, pt.d + side * (vh.driveLen + 11))
+    prop('tree', tp.x, tp.y - 0.6, tp.z, hi * 1.4, 6.2, 11.5, 1, 0.85)
+  }
+  // Windbreaks and alpine grasses between the two streets.
+  for(let s=first;s<end;s+=2){
+    if(local(s)<9480||local(s)>9670)continue
+    for(const d of [51+4*rand(),81+5*rand(),112+rand()*5]){
+      if(queryMountainSD(s,d,6.5))continue
+      const p=surface(s,d)
+      const h=4.5+rand()*10
+      if(rand()<.42)prop('tree',p.x,p.y-1,p.z,rand()*Math.PI,h*.51,h,1,.72+rand()*.24)
+      else prop('verge',p.x,p.y-.04,p.z,rand()*6,1.8,.83,1.52)
+    }
   }
   // 3. Scenic Viewpoints (wooden deck, railing, bench, coin binocular) & Camp Sites (tents + glowing fire pit)!
   for (const poi of MOUNTAIN_POIS) {
     if (poi.s < uFirst || poi.s >= uEnd) continue
-    const base = road(lap + poi.s)
-    const p = road(lap + poi.s, poi.d)
-    const gy = base.y + poi.dy
+
+    const side=poi.d<0?-1:1
+    const p = road(lap + poi.s, poi.d+side*(poi.kind==='Camp'?8:7.5))
+    const gy = surface(lap+poi.s,poi.d+side*(poi.kind==='Camp'?8:7.5)).y
     if (poi.kind === 'Viewpoint') {
       // Wooden viewing terrace + railing + bench + brass binocular post
+      prop('masonry',p.x,gy-3,p.z,-p.a,7.38,6,6.5)
       prop('timber', p.x, gy + 0.04, p.z, -p.a, 7.6, 0.25, 6.8)
       for (let x = -3.4; x <= 3.4; x += 1.7)
         prop('timber', p.x + Math.cos(p.a) * x, gy + 0.65, p.z + Math.sin(p.a) * x, -p.a, 0.14, 1.15, 0.14)

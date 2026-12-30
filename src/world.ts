@@ -164,7 +164,7 @@ export class World {
       center = a + ',' + b
     if (center === this.lastTile) return
     this.lastTile = center
-    const radius = preset().rank >= 3 ? 3 : 2
+    const radius = !mobile && preset().rank >= 3 ? 3 : 2
     this.around.clear()
     for (let r = 0; r <= radius; r++)
       for (let i = a - r; i <= a + r; i++)
@@ -773,37 +773,38 @@ export class World {
     this.loadingInfrastructure = true
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const [tollGltf, gasGltf] = await Promise.all([
-      loader.loadAsync('./models/toll_plaza.glb').catch((e) => {
+      loader.loadAsync(mobile?'./models/toll_plaza-drive.glb':'./models/toll_plaza.glb').catch((e) => {
         console.error('Toll plaza GLB failed', e)
         return null
       }),
-      loader.loadAsync('./models/gas_station.glb').catch((e) => {
+      loader.loadAsync(mobile?'./models/gas_station-drive.glb':'./models/gas_station.glb').catch((e) => {
         console.error('Gas station GLB failed', e)
         return null
       }),
     ])
     if (tollGltf) {
       const scene = tollGltf.scene
-      const fastagBoard = canvasMap(1024, 128)
-      const fc = fastagBoard.ctx
-      fc.fillStyle = '#0d3f26'
-      fc.fillRect(0, 0, 1024, 128)
-      fc.strokeStyle = '#e3c79e'
-      fc.lineWidth = 6
-      fc.strokeRect(4, 4, 1016, 120)
-      fc.fillStyle = '#fff5e0'
-      fc.font = 'bold 54px Arial'
-      fc.textAlign = 'center'
-      fc.textBaseline = 'middle'
-      fc.fillText('MOUNTAIN TOLL PLAZA  ·  FASTag  |  CASH', 512, 66)
-      const fastagMat = new T.MeshStandardMaterial({
-        map: fastagBoard.map,
-        emissiveMap: fastagBoard.map,
-        emissive: '#ffdca8',
-        emissiveIntensity: 0.45,
-        roughness: 0.4,
-      })
-      void fastagMat
+      const plazaLabel = canvasMap(2048,128)
+      const board=plazaLabel.ctx
+      board.fillStyle='#0c403f'
+      board.fillRect(0,0,2048,128)
+      board.font='600 54px Arial'
+      board.fillStyle='#f3e8ce'
+      board.textBaseline='middle'
+      board.textAlign='center'
+      board.fillText('P É A G E    D E    L A    R I V I È R E',1024,64)
+      for (const side of [-1,1]) for(let i=0;i<3;i++){
+        const x=1024+side*(610+i*164)
+        board.fillStyle='#a7f9cd'
+        board.fillText('↓',x,64)
+      }
+      const fascia=new T.MeshStandardMaterial({map:plazaLabel.map,emissiveMap:plazaLabel.map,emissive:'#a6bcb9',emissiveIntensity:.45})
+      for(const side of [-1,1]) {
+        const panel=new T.Mesh(new T.PlaneGeometry(29,1.82),fascia)
+        panel.position.set(0,7.51,side*10.99)
+        panel.rotation.y=side>0?0:Math.PI
+        scene.add(panel)
+      }
       scene.traverse((o) => {
         if (o.name.startsWith('BARRIER_')) {
           this.tollGlbArms.push({ node: o, laneX: o.position.x, open: 0, baseRotZ: o.rotation.z })
@@ -824,6 +825,8 @@ export class World {
           m.emissive.set('#ffe7c0')
           m.emissiveIntensity = 3.8
         } else if (nm === 'M_CanopyTopBoard') {
+          o.visible=false
+          // The replacement board faces approaching drivers.
           // Keep the GLB's original UV-aligned NHAI toll plaza canopy board texture!
           m.emissiveMap = m.map
           m.emissive.set('#ffffff')
@@ -833,20 +836,15 @@ export class World {
           m.metalness = 0.72
           m.roughness = 0.34
         } else if (nm === 'M_Road_Asphalt') {
-          m.roughness = 0.88
-          m.polygonOffset = true
-          m.polygonOffsetFactor = -1
+          // The road network already provides textured, graded pavement.
+          o.visible = false
         }
         if (m.map) m.map.anisotropy = mobile ? 4 : 8
         o.castShadow = !nm.includes('Road') && !nm.includes('Glass')
         o.receiveShadow = true
       })
-      // Add warm canopy floodlights so the plaza glows magnificently at dusk/night
-      for (const lx of [-9, 0, 9]) {
-        const pl = new T.PointLight('#ffe8c4', 42, 26, 1.4)
-        pl.position.set(lx, 6.2, 0)
-        scene.add(pl)
-      }
+      // Use the baked canopy lights. Extra point lights would recompile each
+      // material and relight the entire valley as the plaza enters range.
       // Subtle green/amber FASTag & CASH lane header plates above the canopy
       const mkBadge = (txt: string, bg: string, fg: string) => {
         const cm = canvasMap(256, 72)
@@ -871,8 +869,8 @@ export class World {
       const fastTag = mkBadge('FASTag', '#147a3e', '#ffffff')
       const cashTag = mkBadge('CASH', '#d9a41a', '#111111')
       for (const zDir of [-1, 1]) {
-        box(scene, fastTag, 4.2, 1.05, 0.12, -4.7, 5.45, zDir * 10.65)
-        box(scene, cashTag, 4.2, 1.05, 0.12, 4.7, 5.45, zDir * 10.65)
+        box(scene, fastTag, 3.38, .68, 0.12, 2.35*zDir, 5.83, zDir * 10.65)
+        box(scene, cashTag, 3.38,.68, 0.12, 7.05*zDir, 5.83, zDir * 10.65)
       }
       this.tollGlb = scene
       scene.visible = false
@@ -941,21 +939,19 @@ export class World {
         o.receiveShadow = true
       })
       // Flush AURÉVOLT FUEL canopy fascia bands + solid paved forecourt slab (no terrain z-fighting!)
-      const apron = box(base, concrete, 52, 0.24, 54, 0, -0.02, 0)
+      const apron = box(base, concrete, 49, 0.32, 50, -3, -0.03, 3)
       apron.receiveShadow = true
       apron.castShadow = false
       // Mount glowing AURÉVOLT FUEL sign flush outside the black outer canopy fascia rim (GAS STATION text sits at z=+19.15)
-      box(base, signMat, 19.0, 1.85, 0.35, 1.5, 13.05, 19.35)
-      box(base, signMat, 19.0, 1.85, 0.35, 1.5, 13.05, -19.35)
+      box(base, signMat, 19.0, 1.85, 0.35, 1.5, 13.05, 19.85)
+      box(base, signMat, 19.0, 1.85, 0.35, 1.5, 13.05, -19.85)
       for (const lz of [-9, 0, 9]) {
         box(base, canopyGlow, 17, 0.14, 0.42, 0, 9.6, lz)
       }
       this.gasGlbTemplate = base
-      for (let i = 0; i < GAS_STATIONS.length; i++) {
+      for (let i = 0; i < 3; i++) {
         const inst = base.clone(true)
-        const pl = new T.PointLight('#fff0d2', 78, 38, 1.3)
-        pl.position.set(0, 7.5, 0)
-        inst.add(pl)
+        inst.scale.setScalar(i===0?.62:.38)
         inst.visible = false
         this.group.add(inst)
         this.gasInstances.push(inst)
@@ -968,7 +964,7 @@ export class World {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const [{ scene }, fort] = await Promise.all([
       loader.loadAsync('./car/tourer.glb'),
-      loader.loadAsync('./car/fortuner-traffic.glb').catch(() => null),
+      mobile ? Promise.resolve(null) : loader.loadAsync('./car/fortuner-traffic.glb').catch(() => null),
     ])
     const shadow = canvasMap(64, 128)
     shadow.ctx.filter = 'blur(5px)'
@@ -995,6 +991,7 @@ export class World {
     })
     // Traffic uses its own copies so parked cars keep their colours and shadows.
     this.traffic = buildTraffic(scene, fort?.scene)
+    if(mobile) for(const car of [...this.traffic,...this.fleet])car.traverse(obj=>{obj.castShadow=false})
     for (const g of this.traffic) this.group.add(g)
   }
   private roadRequest = 0
@@ -1066,6 +1063,7 @@ export class World {
     const tmp = new T.Object3D()
     for (const [key, rows] of Object.entries(props)) {
       if (key === 'tourer') {
+        if(!detail)continue
         if (this.fleet.length)
           for (const [x, y, z, a, , , , pitch, roll] of rows) {
             const vehicle = this.fleet[Math.floor(Math.abs(z)) % this.fleet.length].clone()
@@ -1075,7 +1073,7 @@ export class World {
           }
         continue
       }
-      const scanned = detail && key === 'rock' && !!this.mats.crag
+      const scanned = detail && key === 'rock' && !!this.mats.crag && !mobile && id===this.center && preset().rank>=3
       const mesh = new T.InstancedMesh(
         this.buildings.shapes[key] ??
           this.vegetation.geometry[key] ??
@@ -1093,7 +1091,7 @@ export class World {
           mesh.setColorAt(i, new T.Color(k, k, k).lerp(new T.Color(1, 0.99, 1), isSnow(id * size) * 0.9))
       })
       mesh.castShadow =
-        detail &&
+        detail && (!mobile||key==='masonry'||key==='timber'||key==='tree') &&
         [
           'tree',
           'spruce',
@@ -1162,7 +1160,7 @@ export class World {
     this.water.normalMap!.offset.y = t * 0.005
     const lakeSpot = road(v.s - local(v.s) + (local(v.s) > 31890 ? 32000 : 0) + 650, 450)
     const lakeVisible = local(v.s) < 1300 || local(v.s) > 31890
-    const planar = !!this.lakeReflector && preset().rank >= 3 && lakeVisible
+    const planar = !!this.lakeReflector && !mobile && preset().rank >= 3 && lakeVisible
     const lake = this.group.getObjectByName('lake')!
     lake.position.set(lakeSpot.x, -5, lakeSpot.z)
     lake.visible = lakeVisible && !planar
@@ -1176,27 +1174,30 @@ export class World {
     const allowed = data.traffic && preset().rank >= 1 && (mode === 0 || mode === 6 || mode === 1)
     const active = Math.min(
       this.traffic.length,
-      Math.round(4 + clamp(data.density) * (preset().rank >= 3 ? 18 : 10)),
+      Math.round(4 + clamp(data.density) * (mobile?7:preset().rank >= 3 ? 18 : 10)),
     )
     const lap = Math.floor(v.s / span) * span
     const lit = data.hour < 6.5 || data.hour >= 18.5 || (data.weather >= 2 && data.weather <= 4)
     const drivers = this.traffic.slice(0, active).map((g) => g.userData as TrafficData)
     // Place real Indian Highway Toll Plaza GLB & animate its 6 boom barrier arms!
+    this.obstacles.moving.length = 0
     const nearToll = (s: number) => Math.abs(mod(s - (lap + TOLL) + span * 0.5, span) - span * 0.5)
     if (this.tollGlb) {
-      const visible = nearToll(v.s) < 620
+      const visible = nearToll(v.s) < (mobile?235:380)
       this.tollGlb.visible = visible
       this.toll.visible = false
       if (visible) {
         const tollP = road(lap + TOLL)
-        this.tollGlb.position.set(tollP.x, tollP.y - 0.02, tollP.z)
+        this.tollGlb.position.set(tollP.x, tollP.y + .011, tollP.z)
         this.tollGlb.rotation.y = -tollP.a
         for (const arm of this.tollGlbArms) {
+          const laneX=Math.sign(arm.laneX)*(2.35+4.7*Math.floor(Math.abs(arm.laneX)/4.7))
           const open =
-            nearToll(v.s) < 18 + Math.abs(v.speed) * 1.6 ||
-            drivers.some((u) => allowed && nearToll(u.s) < 18)
+            (nearToll(v.s)<18+Math.abs(v.speed)*1.6&&Math.abs(v.d-laneX)<3.3) ||
+            drivers.some(u=>allowed && nearToll(u.s)<18&&Math.abs((u.d??0)-laneX)<2.9)
+          if(arm.open<.48&&!open) this.obstacles.moving.push({s:lap+TOLL-Math.sign(laneX)*3.75,d:laneX,half:2.15})
           arm.open += ((open ? 1 : 0) - arm.open) * (1 - Math.exp(-dt * 9))
-          const dir = arm.laneX >= 0 ? -1 : 1
+          const dir = arm.laneX >= 0 ? 1 : -1
           arm.node.rotation.z = arm.baseRotZ + dir * arm.open * 1.42
         }
       }
@@ -1205,11 +1206,12 @@ export class World {
     for (let i = 0; i < this.gasInstances.length; i++) {
       const st = GAS_STATIONS[i]
       const inst = this.gasInstances[i]
-      const nearGas = Math.abs(mod(v.s - (lap + st.s) + span * 0.5, span) - span * 0.5) < 520
+      const nearGas = Math.abs(mod(v.s - (lap + st.s) + span * 0.5, span) - span * 0.5) < (mobile?176:298)
       inst.visible = nearGas
       if (nearGas) {
         const gp = road(lap + st.s, st.d)
-        inst.position.set(gp.x, road(lap + st.s).y + 0.04, gp.z)
+        inst.position.set(gp.x, gp.y - (i===0?.047:.036), gp.z)
+        inst.rotation.z = i===0 ? 0 : Math.atan((road(lap+st.s,st.d+2).y-road(lap+st.s,st.d-2).y)/4)
         inst.rotation.y = -gp.a + st.yaw
       }
     }
@@ -1225,9 +1227,8 @@ export class World {
       const mid = road((id + 0.5) * size)
       g.visible =
         (!inTunnel || Math.abs(id - this.center) <= 1) &&
-        Math.hypot(v.x - mid.x, v.z - mid.z) < (preset().rank >= 3 ? 270 : 194)
+        Math.hypot(v.x - mid.x, v.z - mid.z) < (mobile ? 245 : preset().rank >= 3 ? 355 : 285)
     }
-    this.obstacles.moving.length = 0
     let collision = false
     this.traffic.forEach((g, i) => {
       g.visible = allowed && i < active
@@ -1250,7 +1251,7 @@ export class World {
       const braking = trafficStep(u, i, drivers, v, dt, t)
       const laneD = u.d!
       const p = road(u.s, laneD)
-      g.visible = Math.abs(u.s - v.s) < 345
+      g.visible = Math.abs(u.s - v.s) < (mobile?160:275)
       if (!g.visible) return
       g.position.set(p.x, p.y + (laneD < -8 ? 0.054 : 0.012), p.z)
       g.rotation.set(

@@ -1,12 +1,9 @@
+import {branchGrade,plazaWidth} from './grading'
 import { sandRoute, trail, ramp, freeway, express } from './network'
 import {
   BRANCH_SEGMENTS,
-  GAS_STATIONS,
-  MOUNTAIN_BRANCHES,
-  MOUNTAIN_POIS,
-  VILLAGE_HOUSES,
   gasForecourt,
-  sampleBranchSD,
+
   tollBulge,
 } from './mountainNet'
 import { local, road, width } from './route'
@@ -51,96 +48,62 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
   const uStart = local(start),
     uEnd = uStart + (end - start)
 
-  // Render smooth branching mountain dirt/gravel/mud/rock roads directly from mountainNet!
-  const addQuadStrip = (name: string, s0: number, d0: number, dy0: number, s1: number, d1: number, dy1: number, hw: number, uOff: number) => {
-    const ds = s1 - s0,
-      dd = d1 - d0,
-      len = Math.hypot(ds, dd) || 1
-    const nx = -dd / len,
-      nz = ds / len
-    const g = (geo[name] ??= { p: [], uv: [], idx: [], colors: [] })
-    const k = g.p.length / 3
-    const rows: [number, number, number][] = [
-      [s0, d0, dy0],
-      [s1, d1, dy1],
-    ]
-    const mults = [-1.18, -0.78, 0, 0.78, 1.18]
-    const n = mults.length
-    for (let r = 0; r < 2; r++) {
-      const [ss, ddC, dy] = rows[r]
-      const base = road(lap + ss)
-      for (let j = 0; j < n; j++) {
-        const off = mults[j] * hw
-        const p = road(lap + ss + nx * off, ddC + nz * off)
-        // Crown slightly in middle, dip outer edges smoothly into hillside to eliminate hard strips!
-        const crown = j === 2 ? 0.09 : j === 1 || j === 3 ? 0.05 : -0.14
-        g.p.push(p.x, base.y + dy + crown, p.z)
-        g.uv.push(mults[j] * 0.75 + 0.5, (uOff + r * len) * 0.24)
-        if (j && r) g.idx.push(k - n + j - 1 + n, k - n + j + n, k + j + n, k - n + j - 1 + n, k + j + n, k + j - 1 + n)
-      }
-    }
-    // Clean index fix: emit triangles directly using base index k
-    g.idx.length -= (n - 1) * 6
-    for (let j = 1; j < n; j++) {
-      const a = k + j - 1,
-        b = k + j,
-        c = k + n + j - 1,
-        e = k + n + j
-      g.idx.push(a, b, e, a, e, c)
-    }
-  }
-  for (let i = 0; i < BRANCH_SEGMENTS.length; i++) {
-    const seg = BRANCH_SEGMENTS[i]
-    const midS = (seg.s0 + seg.s1) * 0.5
-    if (midS < uStart - 16 || midS > uEnd + 16) continue
-    const matName =
-      seg.surface === 'mud'
-        ? 'mudTrack'
-        : seg.surface === 'rock'
-          ? 'rockTrack'
-          : seg.surface === 'stone'
-            ? 'setts'
-            : seg.surface === 'dirt'
-              ? 'forestBed'
-              : 'trail'
-    addQuadStrip(matName, seg.s0, seg.d0, seg.dy0, seg.s1, seg.d1, seg.dy1, seg.hw, i * 2)
-  }
-
-  // Flagship AURÉVOLT FUEL station forecourt apron connected seamlessly to highway (step 1m, no stripes!)
-  const st = GAS_STATIONS[0]
-  if (st.s >= uStart - 60 && st.s <= uEnd + 60) {
-    for (let s = Math.max(start, lap + st.s - 52); s < Math.min(end, lap + st.s + 52); s++) {
-      const f = gasForecourt(s + 0.5)
-      if (f <= 0.02) continue
-      const leftEdge = -width(s) - 38 * Math.max(0.35, f)
-      ribbon('parkingLot', s, (u) => [leftEdge, -width(u) + 0.5], 0.028)
-    }
-  }
-  // Smooth extra-wide asphalt plaza deck at Indian Highway Toll Plaza (TOLL = 13640)
-  for (let s = start; s < end; s++) {
-    if (tollBulge(s + 0.5) > 0.05) {
-      const half = 15.2 * Math.max(0.35, tollBulge(s + 0.5))
-      ribbon('parkingLot', s, () => [-half, -half * 0.5, 0, half * 0.5, half], 0.018)
-      if (Math.abs(local(s) - 13640) > 12 && s % 6 < 3) {
-        for (const lx of [-9.4, -4.7, 0, 4.7, 9.4])
-          if (Math.abs(lx) < half - 1.2) ribbon('stripe', s, () => [lx - 0.08, lx + 0.08], 0.036)
+  // Both ribbon edges share the tangent at a spline knot. Each strip belongs
+  // to one section only. UV distance stays continuous over section seams.
+  let length=0
+  for(let i=0;i<BRANCH_SEGMENTS.length;i++){
+    const a=BRANCH_SEGMENTS[i],prev=BRANCH_SEGMENTS[i-1],next=BRANCH_SEGMENTS[i+1]
+    if(prev?.id!==a.id)length=0
+    const startUV=length
+    length+=Math.sqrt(a.len2)
+    const mid=(a.s0+a.s1)*.5
+    if(mid<uStart||mid>=uEnd)continue
+    const name=a.surface==='mud'?'mudTrack':a.surface==='rock'?'rockTrack':a.surface==='stone'?'setts':a.surface==='dirt'?'forestBed':'trail'
+    const g=geo[name]??={p:[],uv:[],idx:[],colors:[]}
+    const widths=[-1.24,-.94,-.6,0,.6,.94,1.24]
+    const n=widths.length
+    for(let row=0;row<2;row++){
+      const s=lap+(row?a.s1:a.s0), d=row?a.d1:a.d0
+      const left=!row&&prev?.id===a.id?prev:a,right=row&&next?.id===a.id?next:a
+      const ds=right.s1-left.s0,dd=right.d1-left.d0, inv=1/(Math.hypot(ds,dd)||1)
+      for(let j=0;j<n;j++){
+        const u=widths[j], off=u*a.hw
+        const station=s-dd*inv*off,lateral=d+ds*inv*off
+        const p=road(station,lateral)
+        const grade=branchGrade(station,lateral,row?a.dy1:a.dy0)
+        const crown=Math.abs(u)>1?-.31:.041-.033*u*u
+        const y=Math.abs(lateral)<width(station)+.06?Math.min(grade+crown,p.y-.04):grade+crown
+        const k=g.p.length/3
+        g.p.push(p.x,y,p.z)
+        g.uv.push(u*.72+.5,(row?length:startUV)*.205)
+        if(row&&j)g.idx.push(k-n-1,k-n,k,k-n-1,k,k-1)
       }
     }
   }
-  void MOUNTAIN_BRANCHES; void MOUNTAIN_POIS; void VILLAGE_HOUSES; void sampleBranchSD
+  for(let s=start;s<end;s++){
+    if(gasForecourt(s+.5)>0.001) ribbon('parkingLot',s,u=>[-width(u)-38*gasForecourt(u),-width(u)+.06],.019)
+    if(tollBulge(s+.5)>.0001){
+      const half=(u:number)=>plazaWidth(u,tollBulge(u))
+      ribbon('road',s,u=>[-1,-.5,0,.5,1].map(l=>l*half(u)),.013)
+      if(Math.abs(local(s)-13640)>15&&s%6<3){
+        for(const lx of [-9.4,-4.7,4.7,9.4])
+          if(Math.abs(lx)<half(s)-1.4)ribbon('stripe',s,()=>[lx-.075,lx+.075],.043)
+      }
+    }
+  }
 
   if (local(start) < 4480) return
   for (let s = start; s < end; s++) {
     const t = trail(s + 0.5),
       r = ramp(s + 0.5)
-    if (sandRoute(s + 0.5) > 2.55) {
+    if (sandRoute(s + 0.5) > width(s) + .12) {
       ribbon(
         'beachRoad',
         s,
-        (u) => [-2.5, -1, 0, 1, 2.5].map((v) => sandRoute(u) + v + 0.095 * Math.sin(0.87 * u + v)),
+        (u) => [-2.5, -1, 0, 1, 2.5].map((v) => Math.max(width(u)+.03, sandRoute(u) + v + 0.095 * Math.sin(0.87 * u + v))),
         0.013,
       )
-      for (const side of [-1, 1])
+      if(sandRoute(s)>width(s)+1.3) for (const side of [-1, 1])
         ribbon(
           'ruts',
           s,
@@ -148,19 +111,19 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
           0.04,
         )
     }
-    if (t < -2.1) {
+    if (t < -width(s)-.12) {
       for (const side of [-1, 1]) {
         ribbon(
           'forestBed',
           s,
-          (u) => [trail(u) + side * 2.2 - 0.63, trail(u) + side * 2.2 + 0.63],
+          (u) => [trail(u) + side * 2.2 - 0.63, trail(u) + side * 2.2 + 0.63].map(x=>Math.min(x,-width(u)-.02)),
           -0.011,
         )
       }
       ribbon(
         local(s) > 30000 ? 'forestBed' : 'trail',
         s,
-        (u) => [-2.18, -1.13, 0, 1.13, 2.18].map((k) => trail(u) + k + 0.11 * Math.sin(0.7 * u + k)),
+        (u) => [-2.18, -1.13, 0, 1.13, 2.18].map((k) => Math.min(-width(u)-.02,trail(u) + k + 0.11 * Math.sin(0.7 * u + k))),
         0.016,
       )
     }
@@ -169,7 +132,7 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
       if (r < -5) ribbon('stripe', s, (u) => [ramp(u) - 3.26, ramp(u) - 3.12], 0.047)
       if (r < -12) ribbon('stripe', s, (u) => [ramp(u) + 3.12, ramp(u) + 3.26], 0.047)
     }
-    if ((freeway(s) > 0.51 || express(s) > 0.42) && s % 10 < 5)
+    if (tollBulge(s)<.35 && (freeway(s) > 0.51 || express(s) > 0.42) && s % 10 < 5)
       for (const side of [-1, 1])
         for (let i = 1; i <= (express(s) > 0.86 ? 2 : 1); i++)
           ribbon('stripe', s, () => [side * i * 3.5 - 0.07, side * i * 3.5 + 0.07], 0.029)
@@ -266,7 +229,7 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
         'current',
         s,
         (u) => {
-          const cut = Math.max(0, 1 - Math.max(0, Math.abs(local(u) - 13360) - 35) / 46)
+          const cut = Math.max(0, 1 - Math.max(0, Math.abs(local(u) - 13390) - 18) / 29)
           const left = riverEdge(u) - 4 - 16 * cut,
             right = riverEdge(u) + 25
           return Array.from({ length: 10 }, (_, i) => left + ((right - left) * i) / 9)
