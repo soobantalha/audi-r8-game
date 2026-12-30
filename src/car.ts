@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { data } from './state'
+import { data,mobile } from './state'
 import { Vehicle } from './vehicle'
+import { fx } from './fx'
 export const tex = new T.TextureLoader()
 export function canvasMap(w: number, h: number) {
   const canvas = document.createElement('canvas')
@@ -31,6 +32,40 @@ export function box(
   return mesh
 }
 const lamp = (c: string) => new T.MeshBasicMaterial({ color: c, toneMapped: false })
+
+// Soft additive lamp halo that grows in mist, fog, rain and snow.
+let glowMap: T.CanvasTexture | null = null
+function glowSprite(): { sprite: T.Sprite; material: T.SpriteMaterial } {
+  if (!glowMap) {
+    const c = document.createElement('canvas')
+    c.width = c.height = 64
+    const g = c.getContext('2d')!
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+    grd.addColorStop(0, 'rgba(255,246,220,1)')
+    grd.addColorStop(0.32, 'rgba(255,236,190,.55)')
+    grd.addColorStop(1, 'rgba(255,230,180,0)')
+    g.fillStyle = grd
+    g.fillRect(0, 0, 64, 64)
+    glowMap = new T.CanvasTexture(c)
+    glowMap.colorSpace = T.SRGBColorSpace
+  }
+  const material = new T.SpriteMaterial({
+    map: glowMap,
+    color: '#fff0cf',
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    fog: false,
+  })
+  const sprite = new T.Sprite(material)
+  sprite.scale.set(1.5, 1.5, 1)
+  sprite.renderOrder = 5
+  return { sprite, material }
+}
+
+type FortWheel = { pivot: T.Group; wheel: T.Object3D; baseY: number }
+
 export class Car {
   root = new T.Group()
   body = new T.Group()
@@ -62,10 +97,30 @@ export class Car {
   lights: T.SpotLight[] = []
   extras: T.Group[] = []
   oem: T.Object3D[] = []
+  r8 = new T.Group()
+  fortuner = new T.Group()
+  fWheels: FortWheel[] = []
+  glows: T.Sprite[] = []
+  glowMats: T.SpriteMaterial[] = []
+  blob?: T.Mesh
+  indicatorMat = new T.MeshStandardMaterial({
+    color: '#ff9d1d',
+    emissive: '#ff7a00',
+    emissiveIntensity: 0.4,
+    roughness: 0.35,
+    metalness: 0.2,
+  })
+  private fortScene?: T.Group
+
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const model = (await loader.loadAsync('./car/r8.glb')).scene
+    const [model, fort] = await Promise.all([
+      loader.loadAsync('./car/r8.glb').then((g) => g.scene),
+      loader.loadAsync(mobile ? './car/fortuner-mobile.glb' : './car/fortuner.glb').then((g) => g.scene),
+    ])
     this.root.add(this.body)
+    this.body.add(this.r8, this.fortuner)
+    this.fortuner.visible = false
     const blade = mat('#3b4146', 0.67, 0.33),
       grille = mat('#303030', 0.34, 0.48),
       steel = mat('#afbac2', 0.88, 0.31)
@@ -118,7 +173,7 @@ export class Car {
       const g = new T.Group(),
         rotor = new T.Group()
       g.position.set(i % 2 ? 0.819 : -0.819, 0.313, i < 2 ? -1.217 : 1.426)
-      this.root.add(g)
+      this.r8.add(g)
       g.add(rotor)
       this.axle.push(g)
       this.wheel.push(rotor)
@@ -133,7 +188,7 @@ export class Car {
         box(extra, this.rim, 0.031, 0.48, 0.033, ring.position.x, 0, 0).rotation.x = (j * Math.PI) / 5
     }
     this.steering.position.set(0.351, 0.71, -0.55)
-    this.body.add(this.steering)
+    this.r8.add(this.steering)
     for (const child of [...model.children]) {
       const m = child as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
       if (!m.isMesh) continue
@@ -146,37 +201,34 @@ export class Car {
       } else if (name === 'Steering') {
         m.position.sub(this.steering.position)
         this.steering.add(m)
-      } else this.body.add(m)
+      } else this.r8.add(m)
       m.material = (mats[name] || mats.Black) as T.MeshStandardMaterial
       m.castShadow = !m.material.transparent
       m.receiveShadow = true
     }
     for (let k = 0; k < 2; k++) {
       const side = k * 2 - 1
-      box(this.body, this.ind[k], 0.123, 0.026, 0.024, side * 0.669, 0.708, 2.014)
-      box(this.body, this.reverse, 0.14, 0.024, 0.02, side * 0.55, 0.638, 2.077)
+      box(this.r8, this.ind[k], 0.123, 0.026, 0.024, side * 0.669, 0.708, 2.014)
+      box(this.r8, this.reverse, 0.14, 0.024, 0.02, side * 0.55, 0.638, 2.077)
       const light = new T.SpotLight('#e3f6ff', 160, 66, 0.4, 0.62, 1.35)
       light.position.set(0.67 * side, 0.58, -2.09)
       light.target.position.set(1.8 * side, 0, -19)
       this.body.add(light, light.target)
       this.lights.push(light)
+      const glow = glowSprite()
+      glow.sprite.position.set(0.67 * side, 0.58, -2.12)
+      this.r8.add(glow.sprite)
+      this.glows.push(glow.sprite)
+      this.glowMats.push(glow.material)
     }
-    box(
-      this.body,
-      new T.MeshStandardMaterial({ map: this.plate.map, roughness: 0.32 }),
-      0.51,
-      0.111,
-      0.026,
-      0,
-      0.467,
-      2.22,
-    )
+    const plateMat = new T.MeshStandardMaterial({ map: this.plate.map, roughness: 0.32 })
+    box(this.r8, plateMat, 0.51, 0.111, 0.026, 0, 0.467, 2.22)
     const shadow = canvasMap(128, 256),
       c = shadow.ctx
     c.filter = 'blur(8px)'
     c.fillStyle = 'black'
     c.fillRect(19, 19, 90, 218)
-    const mesh = new T.Mesh(
+    const blob = new T.Mesh(
       new T.PlaneGeometry(2.94, 5.65),
       new T.MeshBasicMaterial({
         map: shadow.map,
@@ -187,13 +239,69 @@ export class Car {
         polygonOffsetFactor: -2,
       }),
     )
-    mesh.rotation.x = -Math.PI / 2
-    mesh.position.y = 0.051
-    this.root.add(mesh)
+    blob.rotation.x = -Math.PI / 2
+    blob.position.y = 0.051
+    this.root.add(blob)
+    this.blob = blob
+    if (fort) this.setupFortuner(fort, plateMat)
     this.apply()
   }
+  private setupFortuner(scene: T.Group, plateMat: T.Material) {
+    // The source model faces +Z. Turn it to the game's -Z forward direction.
+    this.fortScene = scene
+    const holder = new T.Group()
+    holder.rotation.y = Math.PI
+    holder.position.set(0,-.012,-.25)
+    holder.add(scene)
+    this.fortuner.add(holder)
+    scene.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const m = o.material as T.MeshStandardMaterial
+      if (m.name === 'body' || m.name === 'carpaint') o.material = this.paint
+      else if(m.name==='windows_glass')o.material=this.glass
+      else if(m.name==='r_glass'){ m.depthWrite=false;m.roughness=.16;m.metalness=.14 }
+      else if(m.name==='Material_18'||m.name==='tire'){m.roughness=.86;m.metalness=0}
+      else if(m.name==='chrome'){m.roughness=.2;m.metalness=.94}
+      else if(m.name.includes('leather')){m.roughness=.66;m.metalness=0}
+      else if (m.name === 'r_tailight') o.material = this.rear
+      else if (m.name === 'indicator_signal' || m.name === 'indicator_arrow' || m.name === 'ind_tailighjt')
+        o.material = this.indicatorMat
+      else if(m.transparent)m.depthWrite=false
+      if(m.map)m.map.anisotropy=mobile?4:8
+      o.castShadow = !(o.material as T.MeshStandardMaterial).transparent
+      o.receiveShadow = true
+    })
+    this.fortuner.updateMatrixWorld(true)
+    const names = ['WHEEL_LF', 'WHEEL_RF', 'WHEEL_LR', 'WHEEL_RR']
+    for (const name of names) {
+      const wheel = scene.getObjectByName(name)
+      if (!wheel) continue
+      const p = wheel.getWorldPosition(new T.Vector3())
+      const pivot = new T.Group()
+      pivot.position.copy(p)
+      this.fortuner.add(pivot)
+      const rotor=new T.Group()
+      pivot.add(rotor)
+      rotor.attach(wheel)
+      this.fWheels.push({pivot,wheel:rotor,baseY:.351})
+    }
+    // Rear plate.
+    box(this.fortuner, plateMat, 0.56, 0.125, 0.024, 0, 1.027, 2.34)
+    // Extra lamp halos for the taller body and taller front face.
+    for (const side of [-1, 1]) {
+      const glow = glowSprite()
+      glow.sprite.position.set(side * 0.75, 0.9, -2.34)
+      glow.sprite.scale.set(1.75, 1.75, 1)
+      this.fortuner.add(glow.sprite)
+      this.glows.push(glow.sprite)
+      this.glowMats.push(glow.material)
+    }
+  }
   apply() {
-    const c = data.car
+    const c = data.car,
+      fort = c.model === 1 && !!this.fortScene
+    this.r8.visible = !fort
+    this.fortuner.visible = fort
     this.paint.color.set(c.paint)
     this.rim.color.set(c.rims)
     this.leather.color.set(c.leather)
@@ -206,6 +314,19 @@ export class Car {
     this.head.emissive.set(c.led)
     this.oem.forEach((m) => (m.visible = !c.wheels))
     this.extras.forEach((g) => (g.visible = !!c.wheels))
+    if (this.blob) this.blob.scale.set(fort ? 1.11 : 1, fort ? 1.12 : 1, 1)
+    this.lights.forEach((l, i) => {
+      const side = i ? 1 : -1
+      if (fort) {
+        l.position.set(side * 0.75, 0.9, -2.3)
+        l.target.position.set(side * 2.0, 0.05, -22)
+        l.intensity = 190
+      } else {
+        l.position.set(side * 0.67, 0.58, -2.09)
+        l.target.position.set(side * 1.8, 0, -19)
+        l.intensity = 160
+      }
+    })
     const ctx = this.plate.ctx
     ctx.fillStyle = '#090d13'
     ctx.fillRect(0, 0, 512, 112)
@@ -227,9 +348,10 @@ export class Car {
     this.root.position.set(v.x, v.y + 0.017, v.z)
     this.root.rotation.set(garage ? 0 : v.pitch, garage ? turn : -v.heading, garage ? 0 : v.roll, 'YXZ')
     this.body.position.y = garage ? 0 : Math.sin((t * v.rpm) / 16) * 0.0008
+    const fort = this.fortuner.visible
     this.steering.rotation.z = garage ? 0 : -v.steer * 5.5
     this.wheel.forEach((w, i) => {
-      w.rotation.x = -v.spin
+      w.rotation.x = garage ? 0 : v.spin
       this.axle[i].rotation.y =
         i < 2 && !garage
           ? -Math.atan2(
@@ -239,11 +361,26 @@ export class Car {
           : 0
       this.axle[i].position.y = 0.313 - (garage ? 0 : v.spring[i])
     })
+    this.fWheels.forEach((w,i)=>{
+      w.pivot.position.y=w.baseY-(garage?0:v.spring[i])
+      w.pivot.rotation.y=i<2&&!garage ? -Math.atan2(2.694*Math.sin(v.steer),2.694*Math.cos(v.steer)-w.pivot.position.x*Math.sin(v.steer)) : 0
+      w.wheel.rotation.x=garage?0:v.spin
+    })
     this.head.emissiveIntensity = light || garage ? 4 : 0.38
     this.rear.emissive.set('#fe0710')
     this.rear.emissiveIntensity = braking ? 5 : light ? 1.8 : 0.65
+    this.indicatorMat.emissiveIntensity =
+      indicator && t % 1 < 0.5 ? 3.2 : indicator ? 0.25 : 0.35
     this.reverse.visible = v.speed < -0.1 && !garage
     this.ind.forEach((m, i) => (m.visible = indicator === i + 1 && t % 1 < 0.5 && !garage))
     this.lights.forEach((l) => (l.visible = light && !garage))
+    const mists = fx.mist.value
+    const glowOpacity = garage ? 0 : light ? 0.5 + mists * 0.45 : 0.16 + mists * 0.5
+    for (const gm of this.glowMats) gm.opacity = glowOpacity
+    const showGlow = !garage && (light || mists > 0.2)
+    this.glows.forEach((g, i) => {
+      const own = fort ? i >= 2 : i < 2
+      g.visible = showGlow && own
+    })
   }
 }

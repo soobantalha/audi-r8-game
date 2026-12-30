@@ -26,6 +26,7 @@ p.on('console', (m) => {
   }
 })
 p.on('requestfailed', (r) => console.log('failed', r.url()))
+p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
 p.setDefaultTimeout(60000)
 const wait = (ms) => p.waitForTimeout(ms)
 const shot = async (name, delay = 350) => {
@@ -59,6 +60,7 @@ try {
   await click('guest')
   await p.waitForSelector('.hud')
   await shot('drive', 2000)
+  await click('horn')
   if (mobile) {
     const session = await context.newCDPSession(p)
     const finger = async (q, id) => {
@@ -83,6 +85,11 @@ try {
   await shot('pause')
   await click('garage')
   await shot('garage', 1200)
+  await p.selectOption('[data-field="car.model"]','1')
+  await shot('suv',1000)
+  await p.selectOption('[data-field="view"]','6')
+  await shot('suv-cabin')
+  await p.selectOption('[data-field="car.model"]','0')
   await click('paint-#c71018')
   await shot('paint')
   await click('back')

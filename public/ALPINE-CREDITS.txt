@@ -27,3 +27,8 @@ https://polyhaven.com/a/coast_sand_01
 https://polyhaven.com/a/cobblestone_floor_01
 https://polyhaven.com/a/red_brick
 https://polyhaven.com/a/alkantstrand_sunset
+
+Gravel Road https://polyhaven.com/a/gravel_road
+Forest Floor https://polyhaven.com/a/forest_floor
+CC0 https://polyhaven.com/license
+8K diffuse and 4K OpenGL normal and ARM sources. Resized and encoded to WebP for trail and forest verge materials.

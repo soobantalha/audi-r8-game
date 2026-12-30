@@ -1,5 +1,6 @@
-import { activeHome, driveSlope, homeAt, onLane, nearby, bay, wrap, entries, turnout } from './places'
-import { clamp, road, project, width, isSnow, mix, corridor, spur } from './route'
+import {heightAt,surfaceAt,Obstacles,fixedBarrier} from './ground'
+import { activeHome, driveSlope, homeAt, onLane, nearby, bay, wrap, entries } from './places'
+import { clamp, road, project, isSnow, mix, corridor } from './route'
 export type Inputs = {
   gas: number
   brake: number
@@ -9,6 +10,8 @@ export type Inputs = {
   boost: boolean
 }
 export type Assists = {
+  car?: {model:number}
+  run?: {mode:number}
   abs: boolean
   tc: boolean
   esc: boolean
@@ -16,11 +19,10 @@ export type Assists = {
   smoothing: number
   manual: boolean
 }
-const ratios = [3.13, 2.1, 1.52, 1.17, 0.94, 0.79, 0.67],
-  mass = 1630,
-  wheel = 0.313,
-  base = 2.643
+const coupe=[3.13,2.1,1.52,1.17,.94,.79,.67],diesel=[3.6,2.09,1.49,1,.69,.58]
 export class Vehicle {
+  suv=false
+  surface:ReturnType<typeof surfaceAt>='asphalt'
   s = 0
   d = 0
   x = 0
@@ -55,7 +57,7 @@ export class Vehicle {
       s,
       d,
       x: p.x,
-      y: p.y + (onLane(s, d) ? 0.046 : 0),
+      y: heightAt(s,d),surface:surfaceAt(s,d),
       z: p.z,
       heading: p.a + angle,
       roll: Math.atan((road(s, d + 0.8).y - road(s, d - 0.8).y) / 1.6),
@@ -64,7 +66,7 @@ export class Vehicle {
   }
   change(step: number) {
     if (this.shift <= 0) {
-      this.gear = clamp(this.gear + step, 1, 7)
+      this.gear = clamp(this.gear + step, 1, this.suv?6:7)
       this.shift = 0.16
     }
   }
@@ -79,38 +81,38 @@ export class Vehicle {
     return false
   }
   // Fixed 120 Hz body integration with a front and rear tire pair and four suspension contacts.
-  step(h: number, u: Inputs, o: Assists, wet: number, snow: number) {
-    const v = this.speed,
-      b = Math.abs(v),
-      r = road(this.s),
-      off =
-        !onLane(this.s, this.d) &&
-        Math.abs(this.d) > width(this.s) + turnout(this.s) &&
-        Math.abs(this.d - spur(this.s)) > 3.68,
-      ice = isSnow(this.s)
-    this.grip = clamp(1.23 - 0.44 * wet - 0.54 * snow - 0.26 * ice - (off ? 0.43 : 0), 0.28, 1.23)
+  step(h: number, u: Inputs, o: Assists, wet: number, snow: number,obstacles?:Obstacles) {
+    const suv=this.suv=o.car?.model===1, explore=o.run?.mode===0
+    const mass=suv?2160:1630,wheel=suv?.365:.313,base=suv?2.694:2.643,
+      ratios=suv?diesel:coupe,half=suv?.76:.819,
+      v=this.speed,b=Math.abs(v),r=road(this.s)
+    this.surface=surfaceAt(this.s,this.d)
+    const off=this.surface==='dirt'||this.surface==='gravel'
+    const loss=this.surface==='dirt'?(suv?.4:.58):this.surface==='gravel'?.36:this.surface==='stone'?.14:0
+    this.grip=clamp((suv?1.025:1.23)-.44*wet-.54*snow-.26*isSnow(this.s)-loss,.26,1.23)
     this.hit = Math.max(0, this.hit - h)
     this.shift = Math.max(0, this.shift - h)
-    const target = u.steer * (0.54 / (1 + 0.0038 * b * b)) * o.steering
+    const target = u.steer * ((suv?.585:.54) / (1 + 0.0038 * b * b)) * o.steering
     this.steer = mix(this.steer, target, 1 - Math.exp(-h * o.smoothing))
     this.stop = u.brake && b < 0.4 ? this.stop + h : 0
     const reverse = u.reverse || (!u.gas && u.brake > 0 && (this.stop > 0.35 || v < -0.1))
     const gas = reverse ? 1 : u.gas,
       brake = reverse ? (v > 0.2 ? 1 : 0) : u.gas && v < -0.3 ? 1 : u.brake
-    const ratio = (reverse ? 2.85 : ratios[this.gear - 1]) * 4.3
-    const rpm = Math.max(900 + gas * 950, ((b * ratio) / wheel) * 9.549)
-    this.rpm = mix(this.rpm, clamp(rpm, 840, 8650), h * 16)
-    if (!o.manual && !reverse) {
-      if (rpm > 8050 && this.gear < 7) this.change(1)
-      if (rpm < 3100 && this.gear > 1) this.change(-1)
+    this.gear=Math.min(this.gear,ratios.length)
+    const ratio=(reverse?(suv?3.73:2.85):ratios[this.gear-1])*(suv?3.91:4.3)
+    const rpm=Math.max((suv?760:900)+gas*(suv?640:950),b*ratio/wheel*9.549)
+    this.rpm=mix(this.rpm,clamp(rpm,suv?730:840,suv?4600:8650),h*(suv?10:16))
+    if(!o.manual&&!reverse){
+      if(rpm>(suv?3050+gas*1020:8050)&&this.gear<ratios.length)this.change(1)
+      if(rpm<(suv?1350:3100)&&this.gear>1)this.change(-1)
     }
-    const torque = 551 - 235 * Math.pow((this.rpm - 5900) / 5900, 2)
+    const torque=suv?500-207*clamp((this.rpm-2650)/1960)**1.4-140*clamp((1550-this.rpm)/790):551-235*((this.rpm-5900)/5900)**2
     const drive =
-      (this.shift > 0 || rpm > 8600 || (reverse && b > 12)
+      (this.shift > 0 || rpm > (suv?4550:8600) || (reverse && b > 12)
         ? 0
         : ((gas * torque * ratio * 0.9) / wheel) * (reverse ? -1 : 1)) * (u.boost ? 1.13 : 1)
     const normal = mass * 9.81 + 1.55 * b * b,
-      front = clamp(0.46 - (this.ax * 0.45) / 9.81 / base, 0.23, 0.72)
+      front = clamp((suv?.54:.46) - (this.ax * (suv?.71:.45)) / 9.81 / base, 0.23, 0.72)
     const max = normal * this.grip,
       braking = brake * (o.abs ? 0.94 * max : 18000) + (u.hand ? max * 0.47 : 0)
     this.slipRatio = Math.max(0, (Math.abs(drive) + braking) / max - 1)
@@ -124,13 +126,13 @@ export class Vehicle {
     const f = tire(af, front),
       back = tire(ar, 1 - front) * (u.hand ? 0.18 : 1)
     this.slip = Math.max(Math.abs(ar), Math.abs(af) * 0.6) * (b > 3 ? 1 : 0)
-    this.ax = (fx - 0.407 * v * b - (off ? 70 : 6) * v) / mass - 9.81 * Math.sin(this.pitch)
+    this.ax = (fx - (suv?.93:.407) * v * b - (off ? (suv?46:70) : 6) * v) / mass - 9.81 * Math.sin(this.pitch)
     this.ay = (f + back) / mass
     let nv = v + h * (this.ax + this.yaw * this.side)
     nv = Math.sign(nv) * Math.max(0, Math.abs(nv) - h * (0.14 + braking / mass + (gas ? 0 : 0.24)))
-    this.speed = clamp(nv, -13, 91)
+    this.speed = clamp(nv, -13, suv?52:91)
     this.side += h * (this.ay - this.yaw * v + 9.81 * r.bank)
-    this.yaw += h * ((1.43 * f - 1.213 * back) / 2750 - this.yaw * (o.esc ? 1.9 : 0.7))
+    this.yaw += h * (((suv?1.26:1.43) * f - (suv?1.434:1.213) * back) / (suv?4070:2750) - this.yaw * (o.esc ? 1.9 : 0.7))
     if (o.esc && !u.hand) {
       this.side *= Math.exp(-h * 2.5)
       this.yaw = clamp(this.yaw, -17 / (b + 2), 17 / (b + 2))
@@ -156,6 +158,17 @@ export class Vehicle {
     this.s = pos.s
     this.d = pos.d
     let crash = false
+    if(explore){
+      const d=this.d,s=this.s
+      const solid=obstacles?.penetration(this.x,this.y,this.z,this.heading,suv)??0
+      const obstructed=solid>0 && solid>(obstacles?.penetration(previous.x,this.y,previous.z,this.heading,suv)??0)
+      const unsuitable=this.surface==='dirt'&&Math.abs(heightAt(s,d)-this.y)>(suv?.78:.55)
+      if(obstructed||unsuitable||fixedBarrier(s,d,previous.d)){
+        Object.assign(this,previous)
+        if(b>1.5)crash=this.collide()
+        this.speed=this.side=this.yaw=0
+      }
+    }else{
     const [low, high] = corridor(this.s, this.d)
     const place = nearby(this.s, 12)
     if (place && !homeAt(place[0]) && onLane(this.s, this.d) && Math.abs(this.d - bay(this.s)) < 2.05) {
@@ -183,28 +196,29 @@ export class Vehicle {
         Math.round((this.heading - tangent) / Math.PI) * Math.PI -
         Math.sign(rebound * this.speed || 1) * 0.095
     }
-    this.travel += b * h
+    }
+    this.travel += Math.hypot(this.x-previous.x,this.z-previous.z)
     this.spin -= (h * v) / wheel
     const a = this.heading - road(this.s).a
     for (let i = 0; i < 4; i++) {
-      const dx = i % 2 ? 0.819 : -0.819,
-        dz = i < 2 ? 1.217 : -1.426
-      const ground =
-        (onLane(this.s, this.d) ? 0.046 : 0) +
-        road(this.s + dz * Math.cos(a) - dx * Math.sin(a), this.d + dx * Math.cos(a) + dz * Math.sin(a)).y
-      this.contacts[i] = ground + (off ? 0.031 : 0.0025) * Math.sin(this.s * 3 + i)
+      const dx=i%2?half:-half,dz=suv?(i<2?1.368:-1.326):(i<2?1.217:-1.426)
+      const ss=this.s+dz*Math.cos(a)-dx*Math.sin(a),dd=this.d+dx*Math.cos(a)+dz*Math.sin(a)
+      const ground=explore?heightAt(ss,dd):road(ss,dd).y+(onLane(ss,dd)?.046:0)
+      this.contacts[i]=ground+(off?.009:.001)*Math.sin(this.s*2.6+i)
       const deflection = clamp(
-        (this.ax - braking / mass) * dz * 0.0025 + this.ay * dx * 0.003,
+        (this.ax - braking / mass) * dz * (suv?.0034:.0025) + this.ay * dx * (suv?.004:.003),
         -0.065,
         0.065,
       )
-      this.vel[i] += h * (deflection - this.spring[i]) * 190 - h * this.vel[i] * 21
+      const bar=(this.spring[i^1]-this.spring[i])*(suv?22:35)
+      this.vel[i]+=h*((deflection-this.spring[i])*(suv?126:190)-this.vel[i]*(suv?17:21)+bar)
       this.spring[i] += h * this.vel[i]
     }
     const y = this.contacts.map((c, i) => c + this.spring[i])
-    this.y = (y[0] + y[1] + y[2] + y[3]) / 4
-    this.pitch = Math.atan((y[0] + y[1] - y[2] - y[3]) / (2 * base))
-    this.roll = Math.atan((y[1] + y[3] - y[0] - y[2]) / 3.276)
+    const ease=explore?1-Math.exp(-h*(suv?26:39)):1
+    this.y=mix(this.y,(y[0]+y[1]+y[2]+y[3])/4,ease)
+    this.pitch=mix(this.pitch,Math.atan((y[0]+y[1]-y[2]-y[3])/(2*base)),ease)
+    this.roll=mix(this.roll,Math.atan((y[1]+y[3]-y[0]-y[2])/(4*half)),ease)
     return crash
   }
 }

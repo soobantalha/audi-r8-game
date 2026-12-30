@@ -1,3 +1,4 @@
+import { ramp,trail } from '../src/network.ts'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -21,6 +22,7 @@ try {
       console.log(m.text().slice(0, 1300))
     }
   })
+  p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
   p.setDefaultTimeout(60000)
   const click = (act) =>
     p
@@ -50,7 +52,7 @@ try {
         '6285',
         '30230',
       ]) {
-    const [s, camera = 0, hour = 16.5, quality = 7, main = 0] = arg.split('-').map(Number)
+    const [s, camera = 0, hour = 16.5, quality = 7, main = 0, model = 0, traffic = 0] = arg.split('-').map(Number)
     const data = {
       version: 2,
       setup: true,
@@ -61,14 +63,14 @@ try {
       camera,
       cycle: false,
       hour,
-      traffic: false,
-      car: { paint: '#9baab7' },
+      traffic: !!traffic,
+      car: { model, paint: '#9baab7' },
       run: {
         mode: 0,
         valid: true,
         s,
-        d: main===2?driveway(s):(!main && lane(s)) || 1.85,
-        angle: main===2?driveAngle(s,driveAt(s)):(!main && bearing(s)) || 0,
+        d: main===3?ramp(s):main===4?trail(s):main===2?driveway(s):(!main && lane(s)) || 1.85,
+        angle: main===3?Math.atan(ramp(s+1)-ramp(s)):main===4?Math.atan(trail(s+1)-trail(s)):main===2?driveAngle(s,driveAt(s)):(!main && bearing(s)) || 0,
         gate: 0,
         time: 1,
       },

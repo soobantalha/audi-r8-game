@@ -28,12 +28,13 @@ export class Foothills extends T.Mesh<T.CylinderGeometry, T.MeshBasicMaterial> {
       float height=(vMapUv.y-.5)*.9833;
       float shore=.109+.175*(1.-smoothstep(.0,.3,u));
       float y=shore+height*3.34;
-      vec3 shoreColor=texture2D(map,vec2(vMapUv.x,clamp(y,shore,.999))).rgb;
+      vec3 shoreColor=texture2D(map,vec2(vMapUv.x,clamp(y,.002,.999))).rgb;
       float crest=mix(.67,.387,smoothstep(.08,.54,u))+.128*smoothstep(.87,.99,u);
       float mask=1.-smoothstep(crest-.114,crest+.044,y);
       mask*=1.-smoothstep(.29,.48,shoreColor.r);
       diffuseColor.rgb*=mix(shoreColor*vec3(.78,.90,.91),vec3(.17,.273,.34),.12);
-      diffuseColor.a*=mask*smoothstep(-.002,.008,height);
+      diffuseColor.a*=mask*smoothstep(-.235,-.088,height);
+      diffuseColor.rgb=mix(vec3(.104,.178,.224),diffuseColor.rgb,smoothstep(-.024,.048,height));
      `,
       )
     }

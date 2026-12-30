@@ -1,3 +1,4 @@
+import {trail, ramp, freeway, express} from './network'
 import { local, road, width } from './route'
 import {
   driveAt, driveway, driveHalf, yard, homeAt,
@@ -17,7 +18,7 @@ import {
 type Shape = { p: number[]; uv: number[]; idx: number[]; colors: number[] }
 // Continuous metre-sampled road edges used at every LOD, including the joins.
 export function extendRoads(geo: Record<string, Shape>, start: number, end: number) {
-  if (local(start) < 5440) return
+  if (local(start) < 4480) return
   function ribbon(name: string, s: number, edges: (u: number) => number[], rise: number, water = false) {
     const g = (geo[name] ??= { p: [], uv: [], idx: [], colors: [] })
     for (let u = s; u <= s + 1; u++) {
@@ -34,6 +35,21 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
     }
   }
   for (let s = start; s < end; s++) {
+    const t=trail(s+.5),r=ramp(s+.5)
+    if(t<-2.1){
+      for(const side of [-1,1]){
+        ribbon('forestBed',s,u=>[trail(u)+side*2.2-.63,trail(u)+side*2.2+.63],-.011)
+      }
+      ribbon(local(s)>30000?'forestBed':'trail',s,u=>[-2.18,-1.13,0,1.13,2.18].map(k=>trail(u)+k+.11*Math.sin(.7*u+k)),.016)
+    }
+    if(r){
+      ribbon('bypass',s,u=>[-3.6,-1.84,0,1.84,3.6].map(k=>ramp(u)+k),.021)
+      if(r<-5)ribbon('stripe',s,u=>[ramp(u)-3.26,ramp(u)-3.12],.047)
+      if(r<-12)ribbon('stripe',s,u=>[ramp(u)+3.12,ramp(u)+3.26],.047)
+    }
+    if((freeway(s)>.51||express(s)>.42)&&s%10<5)
+      for(const side of [-1,1])for(let i=1;i<=(express(s)>.86?2:1);i++)
+        ribbon('stripe',s,()=>[side*i*3.5-.07,side*i*3.5+.07],.029)
     if (district(s + 0.5)) {
       const edge = (u: number) => villageWidth(u) + 0.18
       ribbon(

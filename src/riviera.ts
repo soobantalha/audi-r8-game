@@ -3,6 +3,7 @@ import { mat, tex, canvasMap } from './car'
 import { entries, coast, river, riverEdge, strand } from './places'
 import { local, road, random } from './route'
 import { preset } from './state'
+import { leafGlow, weatherSkin } from './fx'
 
 function palmFan() {
   const vertices: number[] = [],
@@ -46,9 +47,9 @@ export function architecture() {
     m.map = surface('Diffuse')
     m.normalMap = surface('nor_gl')
     m.normalScale.setScalar(0.67)
-    if (repeat > 0) {
-      m.customProgramCacheKey = () => id
-      m.onBeforeCompile = (s) => {
+    m.customProgramCacheKey = () => id + '-skin'
+    m.onBeforeCompile = (s) => {
+      if (repeat > 0) {
         s.uniforms.metre = { value: repeat }
         s.vertexShader =
           'uniform float metre;\n' +
@@ -65,6 +66,7 @@ export function architecture() {
       `,
           )
       }
+      weatherSkin(s, id)
     }
     pool[id] = m
   }
@@ -95,6 +97,15 @@ export function architecture() {
     hedge: '#486639',
   }))
     pool[key] = mat(color)
+  // World-space procedural noise and weathering on flat building materials.
+  for (const key of [
+    'trim', 'iron', 'brass', 'curb', 'pearl', 'red', 'linen', 'shutter', 'awning',
+    'palmBark', 'lacquer', 'rubber', 'tyre', 'hedge',
+  ]) {
+    const m = pool[key]
+    m.customProgramCacheKey = () => 'plain-' + key
+    m.onBeforeCompile = (s) => weatherSkin(s, key)
+  }
   pool.hedge.map = tex.load('./leafy_grass_Diffuse_s.webp')
   pool.hedge.color.set('#b4c593')
   pool.hedge.map.colorSpace = T.SRGBColorSpace
@@ -117,6 +128,7 @@ export function architecture() {
         '#include <begin_vertex>',
         '#include <begin_vertex>\n transformed.y+=.044*position.x*sin(wind*1.37+instanceMatrix[3].x);',
       )
+    leafGlow(s)
   }
   pool.pane = mat('#416277', 0.74, 0.104)
   pool.pane.envMapIntensity = 1.87
@@ -159,6 +171,11 @@ export function architecture() {
       emissive: '#78664e',
     })
   }
+  for(const [id,label] of Object.entries({
+    aigles:'↖  BRETELLE     /     RIVIÈRE  ↑',tollAhead:'↑     PÉAGE     ·     475 m',
+    pont:'↖  PONT NEUF     /     MER  ↑',port:'↖  PORT LUMIÈRE     /     SUD  ↑',
+    plage:'↖  ANSE DORÉE     /     PLAGE  ↑',trailTurn:'↖    PISTE FORESTIÈRE'
+  }))pool[id]=plaque(label)
   pool.parking = plaque('P', true)
   entries.forEach(([, label], i) => {
     pool['sign' + i] = plaque(label)
@@ -192,7 +209,12 @@ function water(ocean: boolean, photo: T.Texture, noise: T.Texture) {
      ws=(modelMatrix*vec4(position,1.)).xyz;
      flow=uv;
      #if SEA == 1
-       ws.y+=.122*sin(ws.x*.54+time*1.44+sin(ws.z*.11))+.072*cos(.31*ws.z+time);
+       vec2 swell=normalize(vec2(.85,.34));
+       vec2 wind=normalize(vec2(.61,-.7));
+       float a=dot(ws.xz,swell)*.197+time*1.39;
+       float b=dot(ws.xz,wind)*.344+time*1.837;
+       ws.xz+=swell*.098*cos(a)+wind*.052*cos(b);
+       ws.y+=.141*sin(a)+.069*sin(b);
      #else
        ws.y+=.05*sin(uv.y*2.4-time*3.);
      #endif
@@ -222,16 +244,20 @@ function water(ocean: boolean, photo: T.Texture, noise: T.Texture) {
       float c=noise2(st*5.3+vec2(.58,-.31)*time+b);
       vec2 micro=texture2D(ripple,st*.33+vec2(.033,-.13)*time).rg-.5;
       vec2 n=vec2(a+b-1.,b+c-1.)+micro*.8;
+      #if SEA == 1
+        vec2 swell=normalize(vec2(.85,.34)),wind=normalize(vec2(.61,-.7));
+        n-=swell*.132*cos(dot(ws.xz,swell)*.197+time*1.39)+wind*.11*cos(dot(ws.xz,wind)*.344+time*1.837);
+      #endif
       vec3 normal=normalize(vec3(n.x*.28,1.,n.y*.21));
       vec3 ray=reflect(-eye,normal);
       vec2 p=vec2(.25+atan(ray.z,ray.x)*.159,.52+abs(ray.y)*.39);
       vec3 env=texture2D(sky,p).rgb;
-      float fresnel=pow(1.-max(dot(eye,normal),0.),4.);
+      float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),5.);
       float glitter=pow(max(dot(ray,normalize(vec3(.51,.14,-.85))),0.),330.);
       float crest=a*.42+b*.38+c*.2;
       vec3 base=mix(vec3(.005,.042,.075),vec3(.033,.23,.27),crest);
       float foam=smoothstep(.78,.9,crest);
-      float reflectance=.036+.24*fresnel;
+      float reflectance=.036+.37*fresnel;
       #if SEA == 1
         // Local shoreline tangent and wind-driven wash. Distortion approximates the
         // sand colour in the shallows without a full-screen refraction pass.
@@ -281,14 +307,15 @@ export class Riviera extends T.Group {
     this.photo.wrapS = T.RepeatWrapping
     this.current = water(false, this.photo, normal)
     this.ocean = new T.Mesh(
-      new T.PlaneGeometry(1500, 1500, preset().rank > 2 ? 172 : 85, 105),
+      new T.PlaneGeometry(1500, 1500, preset().rank > 2 ? 258 : 135, preset().rank>2?225:118),
       water(true, this.photo, normal),
     )
     this.ocean.rotation.x = -Math.PI / 2
     this.backdrop = new T.Mesh(
       new T.SphereGeometry(788, 60, 40),
-      new T.MeshBasicMaterial({ map: this.photo, side: T.BackSide, fog: false, toneMapped: false }),
+      new T.MeshBasicMaterial({ map: this.photo, side: T.BackSide, fog: false, toneMapped: false,depthWrite:false }),
     )
+    this.backdrop.renderOrder=-2
     this.backdrop.rotation.y = 0.68
     this.backdrop.scale.y = 0.54
     const evening = { value: 0 }

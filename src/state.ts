@@ -47,8 +47,10 @@ export const bindings = {
   photo: 'KeyT',
   up: 'KeyX',
   down: 'KeyZ',
+  horn:'KeyH',
 }
 export const stock = {
+  model: 0,
   paint: '#b4beca',
   finish: 0,
   wheels: 0,
@@ -61,6 +63,7 @@ export const stock = {
 }
 const defaults = {
   version: 2,
+  geography: 3,
   setup: false,
   name: 'Driver 01',
   lang: 0,
@@ -173,6 +176,13 @@ export function parse(raw: string) {
   v.car.tint = clamp(v.car.tint, 0.12, 0.94)
   v.car.wheels = Math.round(clamp(v.car.wheels))
   v.car.finish = Math.round(clamp(v.car.finish, 0, 3))
+  v.car.model = Math.round(clamp(v.car.model, 0, 1))
+  if(!obj.geography){
+    const added=new Set([4674,9060,15200,15680,26890,31114])
+    const previous=locations.map(([s],i)=>({s,i})).filter(p=>!added.has(p.s))
+    v.discovered=v.discovered.map(i=>previous[i]?.i??-1)
+  }
+  v.geography=3
   v.discovered = v.discovered.filter((i) => Number.isInteger(i) && locations[i])
   v.best = modes.map((_, i) => v.best[i] || 0)
   return v

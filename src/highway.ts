@@ -1,3 +1,4 @@
+import { freeway,express } from './network'
 import { coast, district, span, wrap } from './places'
 import { isSnow, mod, road, width } from './route'
 
@@ -9,6 +10,7 @@ export const SIGNALS = [5930, 7850, 11370, 14090, 16970, 19210, 21770, 24650, 27
 // Posted speed limit in km/h for every part of the route.
 export function limitAt(s: number) {
   const u = wrap(s)
+  if(freeway(u)>.8 || express(u)>.8)return 110
   if (district(u)) return 50
   if (isSnow(u) > 0.25) return 60
   if (coast(u)) return 90
@@ -79,6 +81,15 @@ export function highwayProps(prop: Prop, start: number, end: number) {
         pitch,
         roll,
       )
+  }
+  for(const [station,sign] of [[9014,'aigles'],[13165,'tollAhead'],[13950,'pont'],[15072,'port'],[19095,'plage'],[4660,'trailTurn'],[26876,'trailTurn'],[31100,'trailTurn']] as const){
+    const s=place(station)
+    if(s===null)continue
+    const edge=width(s)+1.95
+    const add=frame(s,0)
+    for(const dir of [-1,1])add('iron',edge*dir,3.54,0,.25,7.4,.24)
+    add('iron',0,7.02,0,edge*2,.34,.31)
+    add(sign,0,6.29,.21,Math.min(10.5,edge*2-.42),1.52,.12)
   }
   for (const sign of speedSigns) {
     const s = place(sign.s)

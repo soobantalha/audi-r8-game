@@ -1,4 +1,4 @@
-import { coast, localRoad, onLane, turnout, surfaceKind } from './places'
+import { coast, localRoad, onLane } from './places'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -8,6 +8,7 @@ import { Clouds } from './clouds'
 import { Vehicle } from './vehicle'
 import { surface } from './land'
 import { RoadReflections } from './reflections'
+import { fx } from './fx'
 import { Foothills } from './foothills'
 import { World } from './world'
 import { clamp, mix, tunnel, road, random, onSpur, project } from './route'
@@ -63,6 +64,7 @@ function studio() {
   g.userData.mirror = mirror
   return g
 }
+type LensFx = { motion?: number; ssao?: number; rays?: number; sunPos?: T.Vector2 }
 class Lens {
   target = new T.WebGLRenderTarget(8, 8, {
     type: T.HalfFloatType,
@@ -75,41 +77,93 @@ class Lens {
     frame: { value: this.target.texture },
     depth: { value: this.target.depthTexture },
     resolution: { value: new T.Vector2() },
+    sunPos: { value: new T.Vector2(0.5, 0.5) },
     focus: { value: 7 },
     aperture: { value: 0 },
     grade: { value: 0 },
     contrast: { value: 1 },
     exposure: { value: 1 },
     time: { value: 0 },
+    motion: { value: 0 },
+    ssao: { value: 0 },
+    rays: { value: 0 },
   }
   constructor() {
     const material = new T.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: 'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `
-  varying vec2 coord;uniform sampler2D frame,depth;uniform vec2 resolution;uniform float focus,aperture,grade,contrast,exposure,time;
-  float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  varying vec2 coord;uniform sampler2D frame,depth;uniform vec2 resolution,sunPos;uniform float focus,aperture,grade,contrast,exposure,time,motion,ssao,rays;
+  float grain(vec2 p){
+   vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+   q+=dot(q,q.yzx+33.33);
+   return fract((q.x+q.y)*q.z);
+  }
+  float lin(float z){return .05*2000./(2000.-z*1999.95);}
+  float occ(vec2 uv,float d){
+    if(d>100.)return 0.;
+    float ao=0.;
+    float radius=clamp(1.1/max(d,1.5),.0022,.015);
+    for(int i=0;i<10;i++){
+      float fi=float(i);
+      float a=fi*2.39996+1.3;
+      float rr=radius*(.3+.7*fract(fi*.618+sin(fi)*.21));
+      float sd=lin(textureLod(depth,clamp(uv+vec2(cos(a),sin(a))*rr,vec2(.001),vec2(.999)),0.).x);
+      float diff=d-sd;
+      ao+=smoothstep(.03,.34,diff)*(1.-smoothstep(1.4,4.2,diff));
+    }
+    return clamp(ao*.15,0.,.62)*(1.-smoothstep(51.,100.,d));
+  }
   void main(){
    float z=texture2D(depth,coord).x;
-   float dist=.05*2000./(2000.-z*1999.95);
+   float dist=lin(z);
    float blur=min(1.,max(0.,abs(dist-focus)-1.85)/max(.1,dist))*aperture*12.;
    vec2 radial=coord-.5;
    float edge=dot(radial,radial);
    vec3 c;
    if(blur>.3){c=texture2D(frame,coord).rgb;for(int i=1;i<=20;i++){
    float n=float(i),a=n*2.39996;
-   c+=texture2D(frame,coord+vec2(cos(a),sin(a))*sqrt(n*.05)*blur/resolution).rgb;
-   }c/=21.;}else{
-   c.r=texture2D(frame,coord+radial*edge*.014).r;
+   c+=textureLod(frame,coord+vec2(cos(a),sin(a))*sqrt(n*.05)*blur/resolution,0.).rgb;
+   }c/=21.;}
+   else if(motion>.0004){
+   c=vec3(0.);
+   for(int i=0;i<10;i++){
+    float t=float(i)/9.;
+    vec2 q=coord-radial*motion*t*(.5+2.4*edge);
+    c+=textureLod(frame,q,0.).rgb;
+   }
+   c/=10.;
+   }else{
+   c.r=texture2D(frame,coord+radial*edge*.002).r;
    c.g=texture2D(frame,coord).g;
-   c.b=texture2D(frame,coord-radial*edge*.014).b;
+   c.b=texture2D(frame,coord-radial*edge*.002).b;
    }
    c*=exposure;
    if(grade==1.)c*=vec3(1.28,1.,.74);
    if(grade==2.)c*=vec3(.79,1.02,1.25);
    if(grade==3.)c=vec3(dot(c,vec3(.21,.72,.07)));
+   else{
+    float l=dot(c,vec3(.2126,.7152,.0722));
+    c=mix(vec3(l),c,1.08);
+    c+=vec3(-.012,.004,.02)*(1.-smoothstep(0.,.4,l));
+    c*=vec3(1.035,1.01,.975);
+   }
+   if(ssao>.001)c*=1.-occ(coord,dist)*ssao;
+   if(rays>.001){
+    vec2 stepv=(sunPos-coord)/22.;
+    vec2 p=coord;
+    float w=1.;vec3 acc=vec3(0.);
+    for(int i=0;i<22;i++){
+     p+=stepv;
+     vec3 s=textureLod(frame,clamp(p,vec2(.001),vec2(.999)),0.).rgb;
+     float lum=max(0.,dot(s,vec3(.30,.60,.10))-.72);
+     acc+=s*lum*w;
+     w*=.93;
+    }
+    c+=acc*rays*.055;
+   }
    c*=1.-.46*dot(coord-.5,coord-.5);
-   c+=(grain(coord*resolution+fract(time)*91.7)-.5)*.022;
+   c+=(grain(coord*resolution+fract(time)*91.7)-.5)*.006;
    gl_FragColor=vec4(max(vec3(0.),(c-.18)*contrast+.18),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
@@ -117,13 +171,17 @@ class Lens {
     })
     this.scene.add(new T.Mesh(new T.PlaneGeometry(2, 2), material))
   }
-  draw(r: T.WebGLRenderer, scene: T.Scene, camera: T.Camera, p: typeof photoDefault) {
+  draw(r: T.WebGLRenderer, scene: T.Scene, camera: T.Camera, p: typeof photoDefault, extra: LensFx = {}) {
     const u = this.uniforms
     r.getDrawingBufferSize(u.resolution.value)
     this.target.setSize(u.resolution.value.x, u.resolution.value.y)
     u.time.value = performance.now() * 0.001
     for (const key of ['aperture', 'grade', 'exposure', 'focus', 'contrast'] as const)
       u[key].value = p[key]
+    u.motion.value = extra.motion ?? 0
+    u.ssao.value = extra.ssao ?? 0
+    u.rays.value = extra.rays ?? 0
+    if (extra.sunPos) u.sunPos.value.copy(extra.sunPos)
     r.setRenderTarget(this.target)
     r.render(scene, camera)
     r.setRenderTarget(null)
@@ -274,6 +332,7 @@ export class Simulation {
       this.car.load(),
       this.world.loadFleet(),
       this.world.loadRocks().catch(() => {}),
+
     ])
     panorama.wrapS = T.MirroredRepeatWrapping
     panorama.repeat.x = 2
@@ -326,7 +385,7 @@ export class Simulation {
     }
     hdr.mapping = T.EquirectangularReflectionMapping
     this.scene.environment = hdr
-    this.world.stream(data.run.s)
+    this.world.stream(data.run.s,data.run.d)
   }
   configure() {
     const { rank } = preset()
@@ -403,6 +462,9 @@ export class Simulation {
     this.sun.target.position.set(v.x, v.y, v.z)
     this.sun.color.set(day < 0 ? '#b4daff' : evening > 0.35 ? '#ffbd85' : '#ffe0b8')
     this.sun.intensity = garage ? 0.3 : cover ? 0.01 : sun * (storm ? 0.49 : 3.34) + flash
+    fx.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize()
+    fx.sunColor.value.copy(this.sun.color)
+    fx.sunPower.value = clamp(this.sun.intensity * 0.3, 0, 1.25)
     this.ambient.intensity = garage ? 0.79 : cover ? 0.22 : 1.52 * sun * cloud + 0.15 + flash
     this.scene.environmentIntensity = garage ? 0.48 : cover ? 0.06 : 0.035 + 0.44 * sun * cloud
     this.scene.environmentRotation.y = 1.3 + this.time * 0.002
@@ -426,6 +488,7 @@ export class Simulation {
     const density =
       [0.0036, 0.005, 0.007, 0.011, 0.014, 0.031, 0.008, 0.014, 0.036, 0.003, 0.016][w] || 0.003
     this.fog.density = garage ? 0.004 : cover ? 0.026 : Math.max(density, 0.009 / preset().radius)
+    fx.mist.value = garage ? 0 : clamp((this.fog.density - 0.007) / 0.022 + this.wet * 0.35 + this.snow * 0.3, 0, 1)
     this.foothills.visible = !garage && !cover && !coast(v.s)
     if (this.foothills.visible) this.foothills.update(this.camera.position, sun * cloud, this.fog)
     this.sky.visible = !cover && (!coast(v.s) || garage)
@@ -451,26 +514,21 @@ export class Simulation {
     }
     pos.needsUpdate = true
     const smoke = this.smoke.getAttribute('position'),
-      unpaved = onLane(v.s, v.d)
-        ? surfaceKind(v.s) === 'gravel'
-        : Math.abs(v.d) > 5 + turnout(v.s) && !onSpur(v.s, v.d),
-      spray = this.wet > 0.3 || unpaved || v.slip > 0.1
-    this.spray.color.set(this.wet > 0.3 ? '#ddecff' : unpaved ? '#947357' : '#dbdbe0')
-    const count = garage
-      ? 0
-      : spray && Math.abs(v.speed) > 3
-        ? 90
-        : Math.abs(v.speed) < 1 && sun < 0.7
-          ? 10
-          : 0
+      loose=v.surface==='gravel'||v.surface==='dirt',
+      snowy=v.surface==='snow'||this.snow>.35,
+      wet=this.wet>.32,
+      sliding=v.slip>.16||v.slipRatio>.19
+    this.spray.color.set(snowy?'#eff8ff':wet?'#ddecff':loose?(v.surface==='gravel'?'#bcae98':'#947357'):'#dbdbe0')
+    this.spray.size=loose?.045:wet?.055:.095
+    const count=garage||Math.abs(v.speed)<3||!(loose||snowy||wet||sliding)?0:Math.round(clamp((Math.abs(v.speed)-3)*3,0,sliding?84:48))
     this.smoke.setDrawRange(0, count)
     for (let i = 0; i < count; i++) {
       const t = (this.time * 2.5 + rand()) % 1
       smoke.setXYZ(
         i,
-        (i % 2 ? 1 : -1) * (0.83 + t * (rand() - 0.5)),
-        0.15 + t * rand() * 0.62,
-        1.85 + t * (0.6 + Math.abs(v.speed) * 0.14),
+        (i % 2 ? 1 : -1) * ((v.suv?.76:.819) + t * (rand() - 0.5)),
+        0.05 + t * rand() * (loose?.23:.52),
+        (v.suv?1.33:1.43) + Math.sign(v.speed)*(.13+t*(.6+Math.abs(v.speed)*.14)),
       )
     }
     smoke.needsUpdate = true
@@ -481,6 +539,7 @@ export class Simulation {
       h = innerHeight
     c.clearRect(0, 0, w, h)
     if (!active) return
+    if(!v.suv){
     const k = Math.min(w * 0.46, h * 0.65),
       x = w * 0.5,
       y = h * 0.95
@@ -501,8 +560,9 @@ export class Simulation {
     c.font = 'bold 43px Arial'
     c.fillText((v.speed < -0.2 ? 'R' : v.gear) + '   /   KM/H', 0, -65)
     c.fillStyle = '#c2ed3d'
-    c.fillRect(-280, -260, (560 * v.rpm) / 8650, 11)
+    c.fillRect(-280, -260, (560 * v.rpm) / (v.suv?4600:8650), 11)
     c.restore()
+    }
     if (!this.rain || tunnel(v.s)) return
     const r = random(4),
       angle = 0.21 + Math.abs(Math.sin(this.time * 2.9)) * 2.3
@@ -576,8 +636,8 @@ export class Simulation {
       pos.add(
         new T.Vector3(
           c === 2 ? 0.337 : 0,
-          c === 2 ? 0.966 : 1.01,
-          c === 2 ? -0.19 : -1.08,
+          data.car.model ? (c===2?1.415:1.44) : c === 2 ? 0.966 : 1.01,
+          c === 2 ? (data.car.model?-.035:-.19) : -1.08,
         ).applyAxisAngle(up, -angle),
       )
       target
@@ -615,18 +675,18 @@ export class Simulation {
         tilt = 0.66 + this.elevation
         dist = 14 * this.zoom
       }
-      target.y += 1.12
+      target.y += data.car.model?1.48:1.12
       target.x += Math.sin(angle) * 3.1
       target.z -= Math.cos(angle) * 3.1
-      if (c === 4 || c === 5 || c === 6) target.copy(origin).y += 0.62
+      if (c === 4 || c === 5 || c === 6) target.copy(origin).y += data.car.model?.94:.62
       if (c === 5) target.y += shot === 2 ? 0.63 : 0.25
       if (garage || photo) {
         const a = garage ? this.orbit : p.angle
         az = angle + Math.PI + a
         tilt = garage ? this.tilt : p.tilt
-        dist = garage ? this.distance * 1.1 : p.distance
+        dist = garage ? this.distance * (data.car.model?1.27:1.1) : p.distance
         target.copy(origin)
-        target.y += garage ? 0.57 : p.height
+        target.y += garage ? (data.car.model?.86:.57) : p.height
         if (garage && this.view === 7) target.add(new T.Vector3(-0.86, -0.2, -1.21))
         if (photo) target.add(new T.Vector3(p.pan, 0, 0).applyAxisAngle(up, -angle))
         fov = garage ? 33 : T.MathUtils.radToDeg(2 * Math.atan(18 / p.lens))
@@ -645,7 +705,8 @@ export class Simulation {
         }
       } else {
         dist *= Math.max(1, 1.06 / aspect)
-        tilt -= v.pitch * (c === 5 ? Math.cos(az - angle) : 1)
+        tilt -= v.pitch * Math.cos(az-angle)
+        if(data.car.model&&c<2)tilt+=.065
       }
       const anchor = garage || photo ? target : origin
       pos
@@ -702,22 +763,55 @@ export class Simulation {
         (photo || c === 5 || preset().rank >= 4) &&
         this.scale > 0.8,
     )
+    const floatTarget = this.r.extensions.has('EXT_color_buffer_float')
     const movie = c === 5 && !mobile && preset().rank >= 3 && !this.lowPower && this.scale > 0.8
-    if ((photo || movie) && this.r.extensions.has('EXT_color_buffer_float')) {
+    const driveLens =
+      !photo && !movie && !garage && !mobile && !this.lowPower && preset().rank >= 3 && this.scale > 0.8
+    if ((photo || movie || driveLens) && floatTarget) {
       this.lens ??= new Lens()
+      cam.updateMatrixWorld()
+      const sunNdc = cam.position.clone().addScaledVector(fx.sunDir.value, 600).project(cam)
+      const facing = Math.max(
+        0,
+        new T.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).dot(fx.sunDir.value),
+      )
+      const sunOn = sunNdc.z < 1 && sunNdc.z > -1 && Math.abs(sunNdc.x) < 1.2 && Math.abs(sunNdc.y) < 1.2
+      const rayStrength = sunOn
+        ? facing * facing * clamp(fx.sunDir.value.y * 1.7 + 0.1) * clamp(this.sun.intensity / 2.4) *
+          (1 - clamp(this.wet * 1.2 + this.snow * 0.6))
+        : 0
       this.lens.draw(
         this.r,
         this.scene,
         cam,
         photo
           ? p
-          : {
-              ...photoDefault,
-              focus: cam.position.distanceTo(origin),
-              aperture: shot === 2 ? 0.055 : 0.14,
-              contrast: 1.035,
-              exposure: 1.07,
-            },
+          : movie
+            ? {
+                ...photoDefault,
+                focus: cam.position.distanceTo(origin),
+                aperture: shot === 2 ? 0.055 : 0.14,
+                contrast: 1.035,
+                exposure: 1.07,
+              }
+            : {
+                ...photoDefault,
+                focus: cam.position.distanceTo(origin),
+                aperture: 0,
+                contrast: 1.04,
+                exposure: 1,
+              },
+        {
+          motion: photo
+            ? 0
+            : Math.min(movie ? 0.04 : 0.034, (Math.abs(v.speed) / 90) * 0.036),
+          ssao: photo ? 0 : movie ? 0.85 : 1,
+          rays: photo ? 0 : rayStrength,
+          sunPos: new T.Vector2(
+            clamp(sunNdc.x * 0.5 + 0.5),
+            clamp(sunNdc.y * 0.5 + 0.5),
+          ),
+        },
       )
     } else this.r.render(this.scene, cam)
     return hit

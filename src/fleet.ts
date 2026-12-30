@@ -1,8 +1,9 @@
+import type {Driver} from './traffic'
 import * as T from 'three'
 import { mat, box } from './car'
 
 export type AgentKind = 'car' | 'suv' | 'van' | 'truck' | 'bus' | 'moto'
-export type TrafficData = {
+export type TrafficData = Driver & {
   s: number
   dir: number
   started: boolean
@@ -47,7 +48,7 @@ function wheel(group: T.Group, material: T.Material, x: number, y: number, z: nu
 // Builds the mixed traffic fleet: cars, SUVs and vans from the game's tourer
 // model, plus block-built trucks, coaches and motorcycles. Every vehicle gets
 // its own emissive head, tail and indicator lamps.
-export function buildTraffic(tourer: T.Object3D) {
+export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
   const agents: T.Group[] = []
   const palette = ['#8c2f24', '#2f5973', '#d9d8d2', '#23272c', '#c9a43a', '#41684a', '#7c8791', '#5a3a6b']
   const glass = mat('#16232e', 0.5, 0.1)
@@ -77,19 +78,37 @@ export function buildTraffic(tourer: T.Object3D) {
     const ind = new T.MeshBasicMaterial({ color: '#ff8a00', toneMapped: false })
     let half = 2.3
     if (kind === 'car' || kind === 'suv' || kind === 'van') {
-      const model = tourer.clone()
-      const s = kind === 'car' ? [1, 1, 1] : kind === 'suv' ? [1.06, 1.22, 1.04] : [1.07, 1.4, 1.16]
-      model.scale.set(s[0], s[1], s[2])
-      model.traverse((o) => {
-        if (!(o instanceof T.Mesh)) return
-        o.castShadow = o.receiveShadow = true
-        const m = o.material as T.MeshStandardMaterial
-        if (m.name === 'body') o.material = paint(color)
-      })
-      g.add(model)
+      if (kind === 'suv' && fortuner) {
+        // Real Toyota Fortuner model for SUV traffic. Its source faces +Z.
+        const holder = new T.Group()
+        holder.rotation.y = Math.PI
+        holder.position.set(0,-.01,-.25)
+        const model = fortuner.clone(true)
+        model.traverse((o) => {
+          if (!(o instanceof T.Mesh)) return
+          o.castShadow = o.receiveShadow = true
+          const m = o.material as T.MeshStandardMaterial
+          if (m.name === 'body'||m.name==='carpaint') o.material = paint(color)
+          else if (m.name === 'windows_glass') o.material = glass
+          else m.side = T.DoubleSide
+        })
+        holder.add(model)
+        g.add(holder)
+      } else {
+        const model = tourer.clone()
+        const s = kind === 'car' ? [1, 1, 1] : kind === 'suv' ? [1.06, 1.22, 1.04] : [1.07, 1.4, 1.16]
+        model.scale.set(s[0], s[1], s[2])
+        model.traverse((o) => {
+          if (!(o instanceof T.Mesh)) return
+          o.castShadow = o.receiveShadow = true
+          const m = o.material as T.MeshStandardMaterial
+          if (m.name === 'body') o.material = paint(color)
+        })
+        g.add(model)
+      }
       half = kind === 'car' ? 2.3 : kind === 'suv' ? 2.42 : 2.68
-      const yH = kind === 'car' ? 0.6 : 0.84,
-        yT = kind === 'car' ? 0.76 : 0.98
+      const yH = kind === 'car' ? 0.6 : kind === 'suv' ? 0.9 : 0.84,
+        yT = kind === 'car' ? 0.76 : kind === 'suv' ? 1.08 : 0.98
       for (const side of [-1, 1]) {
         lamp(g, head, 0.42, 0.14, side * 0.62, yH, -(half - 0.02), true)
         lamp(g, tail, 0.46, 0.12, side * 0.58, yT, half - 0.02, false)

@@ -1,3 +1,4 @@
+import {junction,trailRise,trail,express,freeway} from './network'
 import { driveAt, district, turnout, coast, river, riverEdge, strand, bayHeight, wrap, span } from './places'
 import { estateHeight, clamp, road, mix, local, length, random } from './route'
 
@@ -107,6 +108,18 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   const d = Math.sqrt(best)
   if (distances) distances[index] = d
   const route = wrap(near)
+  const dx=Math.abs(route-junction)
+  if(dx<426){
+    if(distances)distances[index]=0
+    return deck-34*ease((426-dx)/122)
+  }
+  const path=trail(route)
+  if(path&&lateralD<0&&d<-path+19){
+    if(distances)distances[index]=0
+    const track=deck-.12+trailRise(route,lateralD)+.12*(relief-.5)
+    return mix(track,deck+Math.max(0,d-7.8)*relief*.75,ease((d+path-5)/14))
+  }
+  if((express(route)||freeway(route))&&d<9+7.5*express(route)+freeway(route)*4)return deck
   const cutRiver = 1 - ease((Math.abs(route - 13360) - 38) / 42)
   const cutSea = 1 - ease((Math.abs(route - 20960) - 54) / 48)
   if ((cutRiver || cutSea) && lateralD > -36 && lateralD < (cutRiver ? 12 : 38)) {

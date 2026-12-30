@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { random } from './route'
 import { tex } from './car'
+import { leafGlow } from './fx'
 
 // Small firs occupy the verge. Each branch has its own attachment point,
 // droop, azimuth and twig cluster on the Poly Haven foliage atlas.
@@ -35,9 +36,11 @@ export function foliage(wind: { value: number }, snow: { value: number }) {
           `
        #include <color_fragment>
        diffuseColor.rgb+=vec3(.028,.044,.027)*(.68+tip);
+       diffuseColor.rgb*=mix(.5,1.,smoothstep(0.,.3,tip));
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.73,.84),smoothstep(.1,.86,snowCover)*tip);
      `,
         )
+      leafGlow(s)
     }
   }
   const branches = new T.BufferGeometry(),

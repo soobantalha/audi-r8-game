@@ -1,3 +1,4 @@
+import {trailClear,trail,ramp,elevated,express,freeway} from './network'
 import { populate } from './settlement'
 import { extendRoads } from './roads'
 import { highwayProps } from './highway'
@@ -102,7 +103,20 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
           strip('stripe', a, a + 8, 2, [-0.36, -0.2], 'edge', 0.027, side)
     strip('grit', first, end, 2, [-0.01, 1.65], 'edge', -0.012, side)
     for (let s = first; s < end; s += 8) {
-      if (side < 0 && lane(s + 4) < -0.01) continue
+      if(side<0&&(lane(s+4)<-.01||trail(s+4)||ramp(s+4))){
+        if(ramp(s+4)||trail(s+4)){
+          const r=ramp(s+4)
+          if(r)for(const edge of [-1,1]){
+            if(edge>0&&r>-13||edge<0&&r>-5)continue
+            for(let k=0;k<8;k+=2){
+              const a=road(s+k,ramp(s+k)+edge*3.75),b=road(s+k+2,ramp(s+k+2)+edge*3.75)
+              prop('wall',(a.x+b.x)/2,(a.y+b.y)/2-.42,(a.z+b.z)/2,Math.atan2(a.x-b.x,a.z-b.z),.36,2.36,Math.hypot(b.x-a.x,b.z-a.z)+.06,Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z)))
+            }
+          }
+          if(!r||r<-13)strip('stripe',s,s+8,1,[-.36,-.2],'edge',.026,-1)
+        }
+        if(!ramp(s+4)||ramp(s+4)>-13)continue
+      }
       if (side === 1 && turnout(s + 4)) continue
       const b = spur(s + 4)
       if (side === 1 && (!b || b > 10.4)) strip('stripe', s, s + 8, 2, [-0.36, -0.2], 'edge', 0.027)
@@ -126,7 +140,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         }
         if (side === 1 && b <= 10.4) continue
       }
-      if ((side > 0 || bridge(s) || (local(s) > 1760 && local(s) < 4600)) && !tunnel(s)) {
+      if ((side > 0 || elevated(s)||bridge(s) || (local(s) > 1760 && local(s) < 4600)) && !tunnel(s)) {
         strip('rail', s, s + 8, 2, [0.42, 0.5, 0.59, 0.7, 0.79], 'rail', 0, side)
         for (let a = s; a < s + 8; a += 4) {
           const p = road(a, (width(a) + (bridge(a) ? 0.86 : 1.55)) * side)
@@ -152,6 +166,12 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         const t = road(s + 4, side * 3)
         prop('tube', t.x, t.y + 5.35, t.z, -p.a, 0.16, 0.12, 5)
       }
+      if(elevated(s)&&s%32===0){
+        for(const d of side>0?[width(s)-1]:[1-width(s),ramp(s)]){
+          const q=road(s,d)
+          prop('wall',q.x,q.y-18,q.z,-q.a,1.25,35.8,1.35)
+        }
+      }
       if (bridge(s) && s % 32 === 0) {
         const p = road(s, side * 4)
         prop('wall', p.x, p.y - 6, p.z, -p.a, 1.8, 12, 3)
@@ -161,6 +181,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
       const scatter = random(id * 221 + side * 83)
       for (let i = 0; i < density * 680; i++) {
         const s = first + scatter() * size
+        if(elevated(s)||side<0&&trail(s)||express(s)||freeway(s))continue
         if ((side < 0 && district(s)) || (side > 0 && (coast(s) || river(s)))) continue
         if (bridge(s) || tunnel(s) || isSnow(s) > 0.79 || (side > 0 && spur(s))) continue
         const d = side * (width(s) + 1.79 + scatter() ** 2 * 5.2)
@@ -173,7 +194,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         const s = first + scatter() * size,
           d = (9.3 + scatter() * 12) * side
         if (
-          district(s) ||
+          elevated(s)||trailClear(s,d)||Math.abs(d)<width(s)+3||district(s) ||
           coast(s) ||
           (side > 0 && river(s)) ||
           tunnel(s) ||
@@ -196,7 +217,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         l = local(s),
         d = (10 + rand() ** 1.38 * 54) * side
       if (
-        (district(s) && side < 0) ||
+        elevated(s)||trailClear(s,d)||Math.abs(d)<width(s)+3||(district(s) && side < 0) ||
         coast(s) ||
         (side > 0 && (river(s) || Math.abs(l - 7340) < 540)) ||
         Math.abs(d) > Math.min(60, reach(s, side) - 2) ||
@@ -296,6 +317,24 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
           1.94,
         )
       }
+  }
+  if(detail){
+    const scatter=random(id*735+98)
+    for(let j=first;j<end;j++){
+      const center=trail(j)
+      if(center>-10)continue
+      for(const side of [-1,1]){
+        if(scatter()>density+.18)continue
+        const d=center+side*(2.48+scatter()*3.5),p=surface(j,d)
+        const w=.32+scatter()*.5
+        prop('verge',p.x,p.y-.085,p.z,scatter()*6.28,w*1.66,w,w*1.66)
+        if(j%4===0)prop('rock',p.x,p.y-.14,p.z,scatter()*6,.16+scatter()*.2,.19,.26)
+      }
+      if(j%7===0&&center<-22){
+        const p=surface(j,center*.53),h=2.1+scatter()*4.3
+        for(const type of ['spruce','trunk'])prop(type,p.x,p.y-.2,p.z,j,h,h,h)
+      }
+    }
   }
   extendRoads(geo, first, end)
   populate(first, end, detail, prop)

@@ -26,6 +26,7 @@ export const districts = [
   [8320, 'Belvédère'],
   [11840, 'Les Cascades'],
   [14560, 'Pont Neuf'],
+  [15680,'Port Lumière'],
   [17440, 'Mont Olive'],
   [19680, 'Anse Dorée'],
   [22240, 'Port Azur'],
@@ -84,6 +85,11 @@ export const entries = [
   [30400, 'Hameau Perché', 'Chalet'],
   [30540, 'Château Argent', 'Mansion'],
   [30680, 'Col Secret', 'Viewpoint'],
+  [15400,'Atelier du Midi','Service'],
+  [15540,'Galerie des Quais','Shops'],
+  [15680,'Hôtel Lumière','Hotel'],
+  [15820,'Café Central','Café'],
+  [15960,'Les Halles','Restaurant'],
 ] as const
 export type Place = (typeof entries)[number]
 export const district = (s: number) => districts.find(([a]) => Math.abs(wrap(s) - a) <= 560)
@@ -95,13 +101,14 @@ export function lane(s: number) {
   const u = wrap(s),
     v = district(u)
   if (!v) return 0
+  if(v[0]===15680)return -(43+Math.cos(u*.017)*3.1)*smooth((560-Math.abs(u-v[0]))/163)
   const site = nearby(s, 32)
   const off = site ? u - site[0] : 0
   const t = u - v[0] - off * (1 - smooth((Math.abs(off) - 14) / 18)),
     bend = 4.2 * Math.sin(t * 0.037) + 1.4 * Math.sin(t * 0.081) + 6 * Math.sin(t * 0.016)
   return -(42 + bend) * smooth((560 - Math.abs(t)) / 175)
 }
-export const villageWidth = (s: number) => 2.52 + 0.23 * Math.sin(s * 0.038)
+export const villageWidth = (s: number) => Math.abs(wrap(s)-15680)<560?3.18:2.52 + 0.23 * Math.sin(s * 0.038)
 export const onLane = (s: number, d: number) => lane(s) < -1 && d < lane(s) * 0.5
 export const nearby = (s: number, r = 27) => entries.find(([a]) => Math.abs(wrap(s) - a) <= r)
 export function pad(s: number) {
@@ -162,19 +169,22 @@ export const bayHeight = (s: number, d: number) => {
   return grade * Math.max(0, -d - 7) * smooth((560 - Math.abs(wrap(s) - v[0])) / 116)
 }
 export const surfaceKind = (s: number) =>
-  district(s) ? (coast(s) ? 'pavers' : wrap(s) > 26500 ? 'gravel' : 'setts') : 'road'
+  Math.abs(wrap(s)-15680)<560?'parkingLot':district(s) ? (coast(s) ? 'pavers' : wrap(s) > 26500 ? 'gravel' : 'setts') : 'road'
 export const markers = [
   [5760, 'Route des Alpes', 'Mountain'],
   [6400, 'Val Fleuri', 'Village'],
   [7340, 'Lac du Col', 'Lake'],
   [8320, 'Belvédère', 'Village'],
-  [9660, 'Pas des Aigles', 'Cliffs'],
+  [9060, 'Bretelle des Aigles', 'Ramp'],
+  [9500, 'Échangeur des Aigles', 'Interchange'],
   [10240, 'Rivière Claire', 'River'],
   [11200, 'Chute Blanche', 'Waterfall'],
   [11840, 'Les Cascades', 'Village'],
   [13360, 'Pont de Roche', 'Bridge'],
   [13640, 'Péage de la Rivière', 'Toll'],
   [14560, 'Pont Neuf', 'Village'],
+  [15200, 'Autoroute du Sud', 'Expressway'],
+  [15680,'Port Lumière','City'],
   [15840, 'Gorges du Sud', 'River'],
   [16720, 'Route du Midi', 'Country'],
   [17440, 'Mont Olive', 'Village'],
@@ -185,8 +195,10 @@ export const markers = [
   [23780, 'Falaises Rouges', 'Cliffs'],
   [25120, 'Cap Soleil', 'Coast'],
   [26720, 'Forêt Haute', 'Forest'],
+  [26890,'La Crête','Trail'],
   [28000, 'Bois Clair', 'Village'],
   [29000, 'Galerie des Pins', 'Tunnel'],
   [30400, 'Col des Pins', 'Village'],
+  [31114,'Chemin des Sources','Trail'],
   [31500, 'Retour du Val', 'Meadow'],
 ] as const

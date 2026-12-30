@@ -87,12 +87,12 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
   }
   function home(s: number, front: number, side: number, index: number, secondary = false) {
     const [, , kind] = entries[index]
-    const waterfront = coast(s),
-      modern = !secondary && ['Mansion', 'Villa', 'Resort'].includes(kind)
+    const waterfront = coast(s),urban=Math.abs(local(s)-15680)<560,
+      modern = urban||!secondary && ['Mansion', 'Villa', 'Resort'].includes(kind)
     const inn = !secondary && ['Café', 'Restaurant', 'Hotel', 'Resort'].includes(kind)
     const hotel = !secondary && ['Hotel', 'Resort'].includes(kind)
     const box = frame(s, front, side, bearing(s))
-    const stories = hotel ? 4 : modern ? 2 : 1 + (index % 2),
+    const stories = urban?(hotel?9:secondary?3+index%5:4+index%3):hotel ? 4 : modern ? 2 : 1 + (index % 2),
       depth = modern ? 12 : 8 + rand() * 3,
       L = hotel ? 22 : modern ? 17 : 9 + rand() * 4
     const cladding = modern
@@ -140,6 +140,24 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
       }
       box('brick', -depth * 0.65, H + 1.1, L * 0.21, 0.8, 3.4, 0.78)
       box('iron', -depth * 0.65, H + 2.82, L * 0.21, 1.02, 0.18, 0.99)
+    }
+    if(urban){
+      for(let f=1;f<=stories;f++){
+        box(f%3?'trim':'iron',.21,f*3.15+.23,0,.87,.28,L+.63)
+        for(const dir of [-1,1])box('iron',-depth/2,f*3.15+.23,dir*(L/2+.18),depth,.21,.47)
+      }
+      for(const dir of [-1,1]){
+        box('masonry',.18,H*.5,dir*(L*.5-.18),.83,H+.54,.61)
+        box('iron',-depth*.4,H+.84,dir*L*.31,depth*.32,.98,2.4)
+      }
+      if(!secondary){
+        box('lacquer',1.85,3.22,0,3.9,.26,L+.21)
+        box('lightbox',3.78,3.14,0,.08,.13,L+.2)
+        if(kind==='Service')for(const z of [-5.2,5.2]){
+          box('iron',.49,1.48,z,.46,3.02,4.22)
+          for(let i=0;i<12;i++)box(i===9?'pane':'trim',.76,.18+i*.24,z,.08,.205,3.94)
+        }
+      }
     }
     const columns = Math.floor(L / 3)
     for (let floor = 0; floor < stories; floor++) {
@@ -202,7 +220,7 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
           }
           if (detail) box('trim', x, y, z + 0.16 * dir, 0.064, 1.68, 0.07)
         }
-      if (floor > 0) {
+      if (floor > 0 && (!urban||floor%3===1)) {
         const y = floor * 3.15 + 0.18
         box(modern ? 'pearl' : 'timber', 0.85, y, 0, 2, 0.22, L + 0.33)
         box('iron', 1.82, y + 0.98, 0, 0.1, 0.09, L + 0.24)
@@ -336,7 +354,7 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
             : i < 7
               ? -10 - rand() * 3
               : offset + (i % 2 ? -edge : 3.4) + (rand() - 0.5) * 1.1
-        if(d<offset&&driveAt(a))continue
+        if(d<offset&&driveAt(a)||Math.abs(local(a)-15680)<560&&d>-30)continue
         const p = road(a, d),
           y = terrainHeight(p.x, p.z)
         if (i < 7) {
@@ -364,7 +382,7 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
       }
       if (j % 32 === 0 && !nearby(s,32)&& !driveAt(s)&& !driveAt(s-12)&& !driveAt(s+12))
         home(s, c - 7.6, 1, Math.floor(local(s) / 32) % entries.length, true)
-      if (j % 48 === 0 && Math.abs(c) > 36 && j % 144 !== 0)
+      if (j % 48 === 0 && Math.abs(c) > 36 && j % 144 !== 0 && Math.abs(local(j)-15680)>560)
         home(s + 6, lane(s + 6) + 12, -1, Math.floor(local(s) / 48) % entries.length, true)
     }
     if (overlooks.some(([u]) => local(j) === u)) {

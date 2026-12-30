@@ -19,7 +19,7 @@ function Directory({ here }: { here: number }) {
   const [query, search] = useState('')
   const [chosen, select] = useState('')
   const list = sites.filter((p) =>
-    fold([p.name,p.kind,district(p.s)?.[1],homeFor(p)?'home house driveway':'',homeFor(p)?.summit?'summit mountain':'',coast(p.s)?'seaside coast beach':'',river(p.s)?'river':'',p.id.startsWith('site')?' parking':''].join(' ')).includes(fold(query)),
+    fold([p.name,p.kind,district(p.s)?.[1],homeFor(p)?'home house driveway':'',homeFor(p)?.summit?'summit mountain':'',coast(p.s)?'seaside coast beach':'',river(p.s)?'river':'',p.id.startsWith('site')?' parking':'',p.kind==='Interchange'||p.kind==='Expressway'||p.kind==='Ramp'?'highway overpass motorway':p.kind==='Trail'?'dirt gravel offroad forest':''].join(' ')).includes(fold(query)),
   )
   return h(
     'div',

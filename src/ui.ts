@@ -56,26 +56,24 @@ export function home() {
     ['garage', tr('Garage', 'Garage'), 'Warehouse'],
     ['map', tr('World Map', 'Weltkarte'), 'Map'],
     ['photo', tr('Photo Mode', 'Fotomodus'), 'Camera'],
-    ['profile', tr('Profile', 'Profil'), 'UserRound'],
+    ['customize', tr('Customize','Anpassen'), 'Settings2'],
     ['settings', tr('Settings', 'Einstellungen'), 'Settings'],
   ]
   return `<section class="home salon">
- <div class="hero-fx" aria-hidden="true"><span></span><span></span></div>
+ <div class="hero-fx" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
  <header>${brand}<div class="tools">
  <button class="driver" data-act="profile" aria-label="Player profile"><span class="avatar">${i('UserRound')}</span><span class="name">${escape(d.name)}<small>LVL ${two(level())}<span class="xp"><b style="width:${(d.xp % 300) / 3}%"></b></span></small></span></button>
  <span class="divider"></span>${round('mute', d.muted ? 'Enable sound' : 'Mute sound', d.muted ? 'VolumeX' : 'Volume2')}${round('fullscreen', 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'fs')}
  </div></header>
  <main><div class="hero-copy">
- <p class="kicker">${tr('Alpine Open World', 'Alpen Open World')}</p>
  ${title}
- <p class="tagline">${tr('Snow peaks · River valleys · Golden coast', 'Schneegipfel · Flusstäler · Goldene Küste')}</p>
  <nav class="${has ? 'has-save' : ''}" aria-label="Main menu">
  <div class="hero-actions">
  <button class="start" data-act="start">${i('Play')}<span>${tr('Start Game', 'Spiel starten')}</span></button>
  ${has ? `<button class="continue" data-act="continue">${i('ChevronsRight')}<span>${tr('Continue', 'Weiter')}</span></button>` : ''}
  </div>
  <div class="menu-grid">${tiles.map(([id, label, svg]) => `<button class="tile" data-act="${id}">${i(svg)}<span>${label}</span></button>`).join('')}</div>
- <button class="exit-btn" data-act="exit">${i('Power')}<span>${tr('Exit', 'Beenden')}</span></button>
+ <div class="tour-links">${btn('mode-0',tr('Free roam','Freie Fahrt'),'Route')}${btn('exit',tr('Exit','Beenden'),'Power')}</div>
  </nav>
  </div></main>
  <footer><div class="guide">${btn('controls', tr('Controls', 'Steuerung'), 'Gamepad2', 'plain')}</div>
@@ -192,7 +190,7 @@ export const controls = () =>
               'Pause',
               'Photo mode',
               'Shift up',
-              'Shift down',
+              'Shift down','Horn',
             ][j],
             btn('key-' + k, escape(v.replace('Key', ''))),
           ),
@@ -203,7 +201,7 @@ export const controls = () =>
 export const credits = () =>
   panel(
     'Credits',
-    `<div class="credit">${brand}${title}<p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Audi R8 from the supplied KeyShot export. Alpine materials and HDR sky by Poly Haven (CC0). Original generated title art, spruce cutout and instrumental score.</p><p>Mountain photography adapted from Gornergrat by H. Zell (CC BY-SA 3.0) and Panorama of Brienzersee by Nicojonesgodel (CC BY-SA 4.0). <a href="./ALPINE-CREDITS.txt" target="_blank" rel="noopener">Sources and licences</a>.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
+    `<div class="credit">${brand}${title}<p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Audi R8 from the supplied KeyShot export. Toyota Fortuner and highway interchange models from owner-supplied GLB files. Alpine materials and HDR sky by Poly Haven (CC0). Original generated title art, spruce cutout and instrumental score.</p><p>Mountain photography adapted from Gornergrat by H. Zell (CC BY-SA 3.0) and Panorama of Brienzersee by Nicojonesgodel (CC BY-SA 4.0). <a href="./ALPINE-CREDITS.txt" target="_blank" rel="noopener">Sources and licences</a>.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
   )
 const modeIcons: Icon[] = [
   'Compass',
@@ -275,7 +273,7 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
   const slider = (k: keyof typeof p, label: string, min: number, max: number, step = 0.01) =>
     range('photo.' + k, label, min, max, step, p[k])
   const paint =
-    `<div class="car-title">${rings}<strong>Audi R8</strong></div>${select('view', 'Inspect', views, view)}<h3>Body colour</h3><div class="swatches">${Object.entries(
+    `<div class="car-title">${d.car.model === 1 ? '' : rings}<strong>${d.car.model === 1 ? 'Toyota Fortuner' : 'Audi R8'}</strong></div>${select('view', 'Inspect', views, view)}${row('Vehicle', `<select data-field="car.model"><option value="0" ${d.car.model === 0 ? 'selected' : ''}>Audi R8</option><option value="1" ${d.car.model === 1 ? 'selected' : ''}>Toyota Fortuner</option></select>`)}<h3>Body colour</h3><div class="swatches">${Object.entries(
       colors,
     )
       .map(
@@ -290,10 +288,10 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
       ['Metallic', 'Matte', 'Satin', ...(level() > 1 ? ['Chrome'] : [])],
       d.car.finish,
     ) +
-    select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) +
+    (d.car.model?'':select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) +
     color('rims', 'Wheels') +
     color('brakes', 'Calipers') +
-    color('leather', 'Interior') +
+    color('leather', 'Interior')) +
     color('led', 'Headlights') +
     range('car.tint', 'Glass tint', 0.12, 0.94, 0.02, d.car.tint) +
     row(
@@ -324,7 +322,7 @@ export function hud() {
   return `<section class="hud ${pads ? 'touch' : ''} ${d.hud ? '' : 'minimal'}">
  <div class="hud-title"><small>${modes[run.mode].name}</small><b id="region"></b></div>
  <div class="objective" id="mission"></div>
- <div class="tools hud-tools">${round('lights', 'Headlights', 'Lightbulb')}${round('camera', 'Change camera', 'Camera')}${round('reset', 'Reset vehicle', 'RotateCcw')}${round('pause', 'Pause', 'Pause')}</div>
+ <div class="tools hud-tools">${round('horn','Horn · H','Volume2')}${round('lights', 'Headlights', 'Lightbulb')}${round('camera', 'Change camera', 'Camera')}${round('reset', 'Reset vehicle', 'RotateCcw')}${round('pause', 'Pause', 'Pause')}</div>
  <button class="minimap" data-act="map" aria-label="Open world map"><canvas id="mini"></canvas><span class="map-chip">${i('Map')}${tr('Map', 'Karte')}</span></button>
  <div class="gauge" aria-label="Speedometer">
  <svg class="dial" viewBox="0 0 200 200" aria-hidden="true">

@@ -1,6 +1,11 @@
+import {spawnDriver,trafficStep} from './traffic'
+import {Obstacles} from './ground'
+import { tracks,junction,deckY,deckZ,ramp } from './network'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { architecture, Riviera } from './riviera'
 import * as T from 'three'
+import { Reflector } from 'three/addons/objects/Reflector.js'
+import { leafGlow, GLSL_NOISE } from './fx'
 import { buildTerrain, tileSize } from './terrain'
 import { foliage } from './foliage'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -9,10 +14,10 @@ import { buildSection, size, Section } from './land'
 import { clamp, road, tunnel, local, gates, width, isSnow, mod } from './route'
 import { span } from './places'
 import { tex, mat, box, canvasMap } from './car'
-import { data, preset } from './state'
+import { data, preset,mobile } from './state'
 import { Vehicle } from './vehicle'
 import { buildTraffic, TrafficData } from './fleet'
-import { SIGNALS, TOLL, limitAt, signalPhase } from './highway'
+import { SIGNALS, TOLL, signalPhase } from './highway'
 const cube = new T.BoxGeometry(),
   rock = new T.IcosahedronGeometry(1, 2)
 const corners = rock.getAttribute('position')
@@ -51,6 +56,7 @@ export class World {
   group = new T.Group()
   buildings = architecture()
   riviera: Riviera
+  obstacles=new Obstacles()
   tiles = new Map<number, T.Group>()
   outcrop = rock as T.BufferGeometry
   async loadRocks() {
@@ -150,8 +156,8 @@ export class World {
     this.terrain.set(key, mesh)
     this.group.add(mesh)
   }
-  private streamTerrain(s: number) {
-    const { x, z } = road(s)
+  private streamTerrain(s: number,d=0) {
+    const { x, z } = road(s,d)
     const a = Math.floor(x / tileSize),
       b = Math.floor(z / tileSize),
       center = a + ',' + b
@@ -197,6 +203,28 @@ export class World {
   gate = new T.Group()
   cones = new T.Group()
   water = mat('#154764', 0.76, 0.19)
+  lakeReflector?: InstanceType<typeof Reflector>
+  city?: T.Group
+  private loadingCity=false
+  private trailMaps:{name:string,t:T.Texture}[]=[]
+  private trailTier=-1
+  private upgradeTrails(s:number){
+    const near=tracks.some(([a,b])=>local(s)>a-430&&local(s)<b+430)
+    const tier=near&&preset().rank>1?(!mobile&&preset().rank>3?2:1):0
+    if(tier===this.trailTier)return
+    const first=this.trailTier===-1
+    this.trailTier=tier
+    if(first&&!tier)return
+    for(const {name,t} of this.trailMaps){
+      const suffix=tier===2?'_4k':tier===1?'':'_s'
+      tex.load('./'+name+suffix+'.webp',m=>{
+        if(this.trailTier!==tier)return
+        t.dispose()
+        t.image=m.image
+        t.needsUpdate=true
+      })
+    }
+  }
   constructor(renderer: T.WebGLRenderer) {
     compress =
       preset().rank >= 2 &&
@@ -226,6 +254,7 @@ export class World {
       })
       s.fragmentShader =
         'uniform float wet,snow;uniform sampler2D aggregate,grain;\n' +
+        GLSL_NOISE +
         s.fragmentShader
           .replace(
             '#include <map_fragment>',
@@ -237,21 +266,26 @@ export class World {
    float band=texture2D(displacementMapWet,uv*vec2(.87,.046)).r;
    float wear=smoothstep(.36,.64,band);
    float x=abs(uv.x*5.4)+.09*sin(uv.y*.36);
-   float track=1.-smoothstep(.12,.48,abs(abs(x-2.19)-.84));
-   float shoulder=smoothstep(3.85,5.14,x+patches*.4);
+   float laneX=min(abs(x-2.05),min(abs(x-5.38),abs(x-8.8)));
+   float track=1.-smoothstep(.12,.49,abs(laneX-.84));
+   float shoulder=smoothstep(3.85,5.14,x+patches*.4)*(1.-smoothstep(5.4,7.4,x));
    vec2 drift=vec2(.222*sin(uv.y*.31)+.092*sin(uv.y*.78),.06*cos(uv.x*3.));
    vec3 baseRoad=texture2D(map,uv+drift).rgb;
+   vec2 chip=mat2(.8,.6,-.6,.8)*(uv*1.17+drift*.28);
+   baseRoad=mix(baseRoad,texture2D(map,chip).rgb,.55*smoothstep(.23,.72,patches));
    float grit=dot(texture2D(aggregate,fine).rgb,vec3(.27,.61,.12));
    vec3 asphalt=mix(vec3(.32,.355,.394)*grit,baseRoad,.08+.45*wear);
-   diffuseColor.rgb*=asphalt*(.87+.23*patches-.11*track+.11*shoulder);
+   diffuseColor.rgb*=asphalt*(.91+.26*patches-.14*track+.09*shoulder);
    diffuseColor.rgb*=1.-.19*patchBand*smoothstep(.27,.36,band)*smoothstep(.1,.26,uv.x);
    diffuseColor.rgb+=vec3(.022,.016,.011)*shoulder*wear;
+   float procRoad=fxFbm(uv*vec2(2.7,1.05)+vec2(3.1,7.7));
+   diffuseColor.rgb*=mix(.85,1.11,procRoad);
    float rain=wet*smoothstep(.16,.57,1.-patches);
    diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.6*rain),vec3(.72,.79,.83),snow*(1.-.83*track)*smoothstep(.32,.88,patches));`,
           )
           .replace(
             '#include <roughnessmap_fragment>',
-            '#include <roughnessmap_fragment>\nroughnessFactor=mix(max(.42,roughnessFactor-.12*track),.085,rain);',
+            '#include <roughnessmap_fragment>\nroughnessFactor=clamp(mix(max(.42,roughnessFactor-.12*track),.085,rain)+.07*(fxNoise(uv*9.)-.5),.04,1.);',
           )
           .replace(
             '#include <metalnessmap_fragment>',
@@ -307,6 +341,7 @@ export class World {
         )
       s.fragmentShader =
         'varying vec3 vPos;varying vec3 vSlope;uniform sampler2D rocks,sand,ice,cliff,meadow,stoneNormal,grassNormal,strata,strataNormal;uniform float snow,t;\n' +
+        GLSL_NOISE +
         s.fragmentShader
           .replace(
             '#include <map_fragment>',
@@ -328,13 +363,19 @@ export class World {
     float alpine=smoothstep(.03,.98,vColor.g+snow+.24*(vColor.r-.5));
     vec3 base=mix(meadowColor,rock,exposure);
     float beach=smoothstep(.06,.93,-vColor.g);
-    vec3 beachTex=texture2D(sand,groundUV/5.).rgb;
+    vec3 beachTex=mix(texture2D(sand,groundUV/5.).rgb,texture2D(sand,macroUV*4.71).rgb,.77*vColor.r);
     float moisture=1.-smoothstep(-.32,.68,vPos.y+sin(vPos.z*.65+t*.92)*.135);
     base=mix(base,beachTex*vec3(1.27,1.08,.83)*(1.-.56*moisture),beach*(1.-exposure));
     base+=vec3(.32)*beach*(1.-smoothstep(.01,.15,abs(vPos.y+.34+.1*sin(vPos.z*.58+t*1.4))));
     float cloud=.84+.14*sin(vPos.z*.027+t*.07+sin(vPos.x*.04));
-    vec3 snowColor=texture2D(ice,groundUV/6.).rgb*(.84+.22*vColor.r);
-    diffuseColor.rgb=cloud*mix(base,snowColor,alpine*smoothstep(.29,.8,N.y+.19*(vColor.b-.5)));`,
+    vec3 snowColor=mix(texture2D(ice,groundUV/6.).rgb,texture2D(ice,macroUV*4.56).rgb,.72*vColor.b)*(.77+.29*vColor.r);
+    snowColor*=vec3(.86,.93,1.);
+    alpine*=1.-.5*exposure*smoothstep(.46,.78,bed.r+vColor.b*.43);
+    diffuseColor.rgb=cloud*mix(base,snowColor,alpine*smoothstep(.29,.8,N.y+.19*(vColor.b-.5)));
+    float fProc=fxFbm(vPos.xz*.094+vPos.y*.061);
+    float fProc2=fxNoise(vPos.xz*1.31+vPos.y*.77);
+    diffuseColor.rgb*=mix(.86,1.11,fProc)*(.95+.1*fProc2);
+    diffuseColor.rgb+=vec3(.028,.033,.04)*fProc2*alpine;`,
           )
           .replace(
             '#include <normal_fragment_begin>',
@@ -345,6 +386,11 @@ export class World {
           vec3 bump=vec3(detailN.x,0.,detailN.y);
           normal=normalize(normal+mat3(viewMatrix)*(bump-N*dot(bump,N))*(.44+.38*exposure)*(1.-alpine*.87));
           `,
+          )
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `#include <roughnessmap_fragment>
+    roughnessFactor=clamp(mix(.9,.64,exposure)-.18*alpine+.08*beach+.1*(fxNoise(groundUV*2.1)-.5),.34,.98);`,
           )
           .replace('#include <color_fragment>', '')
     }
@@ -379,7 +425,7 @@ export class World {
     fir.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <map_fragment>',
-        '#include <map_fragment>\ndiffuseColor.rgb=diffuseColor.rgb*1.38+vec3(.026,.04,.032);',
+        '#include <map_fragment>\ndiffuseColor.rgb=diffuseColor.rgb*1.38+vec3(.026,.04,.032);\ndiffuseColor.rgb*=mix(.46,1.,smoothstep(0.,.32,vMapUv.y));',
       )
       s.fragmentShader = s.fragmentShader.replace(
         '#include <normal_fragment_begin>',
@@ -395,17 +441,48 @@ export class World {
           '#include <begin_vertex>',
           '#include <begin_vertex>\ntransformed.x+=uv.y*uv.y*.012*sin(t*1.3+instanceMatrix[3].x);',
         )
+      leafGlow(s)
     }
     this.riviera = new Riviera(grain)
     this.group.add(this.riviera)
+    const markings=mat('#eee9dc',0,.78)
+    markings.map=aggregate
+    markings.onBeforeCompile=s=>{
+      s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+        float abrasions=texture2D(map,vMapUv*3.9).r;
+        float wear=texture2D(map,vMapUv*.43).g;
+        diffuseColor.rgb*=.67+.38*smoothstep(.12,.31,abrasions)-.21*wear;
+        if(abrasions<.043&&wear<.25)discard;
+      `)
+    }
     const metal = mat('#a3a7aa', 0.64, 0.38)
+    const trailMaterial=(id:string)=>{
+      const m=mat('#dedcda',0,.96)
+      const detail=(map:string)=>{
+        const name=id+'_'+map
+        const t=tex.load('./'+name+'_s.webp')
+        t.colorSpace=map==='Diffuse'?T.SRGBColorSpace:T.NoColorSpace
+        t.wrapS=t.wrapT=T.RepeatWrapping
+        t.anisotropy=preset().rank>=3?8:3
+        this.trailMaps.push({name,t})
+        return t
+      }
+      m.map=detail('Diffuse')
+      m.normalMap=detail('nor_gl')
+      m.normalScale.set(.76,.76)
+      m.roughnessMap=detail('arm')
+      m.aoMap=m.roughnessMap
+      m.aoMapIntensity=.55
+      return m
+    }
     this.mats = {
+      trail:trailMaterial('gravel_road'),forestBed:trailMaterial('forest_floor'),
       ...this.vegetation.materials,
       ...this.buildings.pool,
       current: this.riviera.current,
       road: asphalt,
       bypass: asphalt,
-      stripe: mat('#eeeeea'),
+      stripe: markings,
       land: ground,
       tree: fir,
       rock: boulder,
@@ -438,7 +515,7 @@ export class World {
       ctx.fillText(String(limit), 128, 134)
       return new T.MeshStandardMaterial({ map, roughness: 0.42 })
     }
-    for (const limit of [50, 60, 70, 80, 90]) this.mats['limit' + limit] = limitSign(limit)
+    for (const limit of [50, 60, 70, 80, 90,110]) this.mats['limit' + limit] = limitSign(limit)
     this.mats.tollRoof = mat('#2e3a44', 0.55, 0.34)
     this.mats.tollPost = mat('#b7bcc1', 0.72, 0.28)
     this.mats.tollBooth = mat('#e7dfcf', 0.02, 0.6)
@@ -549,6 +626,57 @@ export class World {
     water.rotation.x = -Math.PI / 2
     this.group.add(water)
     water.name = 'lake'
+    // Planar lake reflection: a mirrored render of the real scene with ripple
+    // distortion, Fresnel and deep-water tint. Lower presets keep the classic water.
+    this.lakeReflector = new Reflector(new T.PlaneGeometry(1600, 1600), {
+      clipBias: 0.003,
+      textureWidth: 1024,
+      textureHeight: 1024,
+      shader: {
+        name: 'LakeReflection',
+        uniforms: {
+          color: { value: null },
+          tDiffuse: { value: null },
+          textureMatrix: { value: null },
+          ripple: { value: ripple },
+          time: { value: 0 },
+          light: { value: 1 },
+        },
+        vertexShader: `
+          uniform mat4 textureMatrix;
+          varying vec4 vUv;
+          varying vec3 vWorld;
+          void main(){
+            vWorld=(modelMatrix*vec4(position,1.)).xyz;
+            vUv=textureMatrix*vec4(position,1.);
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          }`,
+        fragmentShader: `
+          uniform sampler2D tDiffuse,ripple;
+          uniform float time,light;
+          varying vec4 vUv;
+          varying vec3 vWorld;
+          void main(){
+            vec2 flow=vWorld.xz*.052;
+            vec2 n=texture2D(ripple,flow*vec2(1.,2.1)+vec2(.012,-.03)*time).rg-.5;
+            vec2 n2=texture2D(ripple,flow*3.7+vec2(-.02,.017)*time).rg-.5;
+            vec4 uv=vUv;
+            uv.xy+=(n*.055+n2*.022)*uv.w;
+            vec3 refl=texture2DProj(tDiffuse,uv).rgb;
+            vec3 eye=normalize(cameraPosition-vWorld);
+            float fres=pow(1.-clamp(eye.y,0.,1.),4.);
+            vec3 deep=vec3(.011,.085,.108)*light;
+            vec3 c=mix(deep,refl,.2+.62*fres);
+            c+=refl*vec3(.03,.035,.03);
+            gl_FragColor=vec4(c,1.);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+      },
+    })
+    this.lakeReflector.rotation.x = -Math.PI / 2
+    this.lakeReflector.visible = false
+    this.group.add(this.lakeReflector)
     const lime = unlit('#f0c577')
     for (const sign of [-1, 1]) {
       box(this.gate, lime, 0.14, 3, 0.14, sign * 4.35, 1.5, 0)
@@ -620,12 +748,59 @@ export class World {
       this.signals.push({ group: g, lamps })
     }
   }
+  async loadCity() {
+    const { scene } = await new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .loadAsync(mobile?'./highway-mobile.glb':'./highway-city.glb')
+    scene.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.castShadow = false
+        o.receiveShadow = false
+        const m = o.material as T.MeshStandardMaterial
+        if (m?.isMeshStandardMaterial) {
+          m.color.set('#c6ccd2')
+          m.roughness = 0.94
+          m.metalness = 0
+          m.envMapIntensity = 0.18
+        }
+      }
+    })
+    // Unpack quantized scan coordinates in world metres, then register the
+    // two surveyed decks against the same station profile as the tyres.
+    scene.updateMatrixWorld(true)
+    const pt=new T.Vector3(),base=road(junction)
+    scene.traverse(o=>{
+      if(!(o instanceof T.Mesh))return
+      const geo=o.geometry,a=geo.getAttribute('position')
+      const corrected=new T.BufferAttribute(new Float32Array(a.count*3),3)
+      for(let i=0;i<a.count;i++){
+        pt.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld)
+        const s=junction+pt.x*1.036,d=(pt.z-deckZ(pt.x))*.966
+        const q=road(s,d),delta=pt.y-deckY(pt.x)
+        let h=road(s).y+delta-2.5
+        // Sink the low-resolution guard walls beneath the replacement asphalt.
+        if(Math.abs(d)<11.8||Math.abs(d-ramp(s))<12)h=Math.min(h,q.y-.84)
+        corrected.setXYZ(i,q.x-base.x,h-base.y,q.z-base.z)
+      }
+      geo.setAttribute('position',corrected)
+      geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox()
+    })
+    scene.traverse(o=>{o.position.set(0,0,0);o.quaternion.identity();o.scale.setScalar(1);o.updateMatrix()})
+    const city = new T.Group()
+    city.name = 'highway-city'
+    city.add(scene)
+    city.visible = false
+    this.city = city
+    this.group.add(city)
+  }
   private roadTier = -1
   fleet: T.Group[] = []
   async loadFleet() {
-    const { scene } = await new GLTFLoader()
-      .setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync('./car/tourer.glb')
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const [{ scene }, fort] = await Promise.all([
+      loader.loadAsync('./car/tourer.glb'),
+      loader.loadAsync('./car/fortuner-traffic.glb').catch(() => null),
+    ])
     const shadow = canvasMap(64, 128)
     shadow.ctx.filter = 'blur(5px)'
     shadow.ctx.fillRect(11, 11, 42, 106)
@@ -650,7 +825,7 @@ export class World {
       return model
     })
     // Traffic uses its own copies so parked cars keep their colours and shadows.
-    this.traffic = buildTraffic(scene)
+    this.traffic = buildTraffic(scene, fort?.scene)
     for (const g of this.traffic) this.group.add(g)
   }
   private roadRequest = 0
@@ -696,6 +871,7 @@ export class World {
     if (!g) return
     this.group.remove(g)
     this.tiles.delete(id)
+    this.obstacles.remove(id)
     for (const item of g.children)
       if (item instanceof T.InstancedMesh) item.dispose()
       else if (item instanceof T.Mesh) item.geometry.dispose()
@@ -703,6 +879,7 @@ export class World {
   insert(section: Section) {
     const { id, parts, props, detail } = section
     this.release(id)
+    this.obstacles.add(id,props)
     const group = new T.Group()
     group.userData.detail = detail
     for (const [name, attr] of Object.entries(parts)) {
@@ -771,9 +948,14 @@ export class World {
     this.tiles.set(id, group)
     this.group.add(group)
   }
-  stream(s: number) {
+  stream(s: number,d=0) {
+    if(!this.loadingCity&&!this.city&&Math.abs(local(s)-junction)<1360){
+      this.loadingCity=true
+      void this.loadCity().catch(e=>console.error('Interchange',e)).finally(()=>{this.loadingCity=false})
+    }
     const center = Math.floor(s / size)
-    if (this.center === center) return this.streamTerrain(s)
+    if (this.center === center) return this.streamTerrain(s,d)
+    this.upgradeTrails(s)
     this.center = center
     const { radius, trees } = preset()
     for (const id of this.tiles.keys()) if (Math.abs(id - center) > radius) this.release(id)
@@ -788,7 +970,7 @@ export class World {
           this.worker.postMessage({ id, density, detail, version: this.version })
         }
       }
-    this.streamTerrain(s)
+    this.streamTerrain(s,d)
   }
   update(
     v: Vehicle,
@@ -799,7 +981,7 @@ export class World {
     mode: number,
     next?: { s: number; d: number },
   ) {
-    this.stream(v.s)
+    this.stream(v.s,v.d)
     const sunlight =
       clamp(Math.sin(((data.hour - 6) * Math.PI) / 12) * 2 + 0.42, 0.055, 1) * (1 - 0.42 * wet)
     this.riviera.update(v.s, t, sunlight, clamp(1 - Math.abs(data.hour - 17.8) * 0.52))
@@ -812,10 +994,27 @@ export class World {
     this.time.value = t
     this.water.normalMap!.offset.x = t * 0.018
     this.water.normalMap!.offset.y = t * 0.005
-    const lake = this.group.getObjectByName('lake')!,
-      p = road(v.s - local(v.s) + (local(v.s) > 31890 ? 32000 : 0) + 650, 450)
-    lake.position.set(p.x, -5, p.z)
-    lake.visible = local(v.s) < 1300 || local(v.s) > 31890
+    const lakeSpot = road(v.s - local(v.s) + (local(v.s) > 31890 ? 32000 : 0) + 650, 450)
+    const lakeVisible = local(v.s) < 1300 || local(v.s) > 31890
+    const planar = !!this.lakeReflector && preset().rank >= 3 && lakeVisible
+    const lake = this.group.getObjectByName('lake')!
+    lake.position.set(lakeSpot.x, -5, lakeSpot.z)
+    lake.visible = lakeVisible && !planar
+    if (this.lakeReflector) {
+      this.lakeReflector.position.set(lakeSpot.x, -5.01, lakeSpot.z)
+      this.lakeReflector.visible = planar
+      const lu = (this.lakeReflector.material as T.ShaderMaterial).uniforms
+      lu.time.value = t
+      lu.light.value = sunlight
+    }
+    if (this.city) {
+      const nearCity = Math.abs(mod(v.s - junction + span * 0.5, span) - span * 0.5) < 740
+      this.city.visible = nearCity
+      if (nearCity) {
+        const q=road(Math.floor(v.s/span)*span+junction)
+        this.city.position.set(q.x,q.y,q.z)
+      }
+    }
     this.gate.visible = !!next && mode !== 5
     this.cones.visible = mode === 5
     if (next) {
@@ -831,7 +1030,7 @@ export class World {
         Math.hypot(v.x - mid.x, v.z - mid.z) < (preset().rank >= 3 ? 270 : 194)
     }
     let collision = false
-    const allowed = data.traffic && preset().rank >= 2 && (mode === 0 || mode === 6 || mode === 1)
+    const allowed = data.traffic && preset().rank >= 1 && (mode === 0 || mode === 6 || mode === 1)
     const active = Math.min(
       this.traffic.length,
       Math.round(4 + clamp(data.density) * (preset().rank >= 3 ? 18 : 10)),
@@ -839,65 +1038,33 @@ export class World {
     const lap = Math.floor(v.s / span) * span
     const lit =
       data.hour < 6.5 || data.hour >= 18.5 || (data.weather >= 2 && data.weather <= 4)
+    const drivers=this.traffic.slice(0,active).map(g=>g.userData as TrafficData)
     this.traffic.forEach((g, i) => {
       g.visible = allowed && i < active
       if (!g.visible) return
       const u = g.userData as TrafficData
-      if (!u.started || Math.abs(u.s - v.s) > 340) {
-        // Both directions start ahead of the player: oncoming vehicles approach and pass.
-        u.s = v.s + 48 + i * 34
-        u.speed = limitAt(u.s) * u.pace
-        u.started = true
+      if(!u.started||Math.abs(u.s-v.s)>520&&(u.s-v.s)*u.dir>0||Math.abs(u.s-v.s)>950){
+        spawnDriver(u,i,v.s,drivers.filter(a=>a.started),!u.started)
+        u.started=true
       }
-      const station = local(u.s)
-      let target = limitAt(u.s) * u.pace
-      // Slow for the toll plaza and stop for red or amber signals.
-      if (mod((TOLL - station) * u.dir, span) < 74) target = Math.min(target, 5.4)
-      for (let k = 0; k < SIGNALS.length; k++) {
-        const ahead = mod((SIGNALS[k] - station) * u.dir, span)
-        if (ahead < 44 && signalPhase(k, t) !== 2)
-          target = Math.min(target, Math.max(0, (ahead - 6.5) * 0.52))
-      }
-      const laneD = u.dir * width(u.s) * 0.47
-      // Follow the vehicle ahead in the same lane.
-      for (const o of this.traffic) {
-        if (o === g || !o.visible) continue
-        const other = o.userData as TrafficData
-        if (other.dir !== u.dir) continue
-        const gap = (other.s - u.s) * u.dir
-        if (gap > 0 && gap < (u.length + other.length) * 0.5 + 7)
-          target = Math.min(target, Math.max(0, other.speed - 0.5))
-      }
-      // Leave room behind the player's car.
-      const gap = (v.s - u.s) * u.dir
-      if (gap > 0 && gap < 24 && Math.abs(v.d - laneD) < 2.05)
-        target = Math.min(target, Math.max(0, Math.abs(v.speed) - 0.8))
-      const dv = target - u.speed
-      if (dt > 0) {
-        const accel = u.kind === 'truck' || u.kind === 'bus' ? 1.5 : u.kind === 'moto' ? 3.4 : 2.6
-        u.speed = Math.max(0, u.speed + clamp(dv, -dt * 7.2, dt * accel))
-        u.s += u.dir * dt * u.speed
-      }
-      const p = road(u.s, laneD)
-      g.position.set(p.x, p.y + 0.02, p.z)
-      g.rotation.set(
-        (road(u.s + 1).y - p.y) * u.dir,
-        -p.a + (u.dir < 0 ? Math.PI : 0),
-        -p.bank * u.dir,
-        'YXZ',
-      )
+      const braking=trafficStep(u,i,drivers,v,dt,t)
+      const laneD=u.d!
+      const p=road(u.s,laneD)
+      g.visible=Math.abs(u.s-v.s)<345
+      if(!g.visible)return
+      g.position.set(p.x,p.y+(laneD< -8?.054:.012),p.z)
+      g.rotation.set(Math.atan((road(u.s+1,laneD).y-p.y)*u.dir),
+        -p.a-(u.turn??0)+(u.dir<0?Math.PI:0),-p.bank*u.dir,'YXZ')
       // Headlights, brake lights and blinking indicators.
-      const braking = dv < -0.06 || (u.speed < 0.35 && target < 1)
       const beam = lit || tunnel(u.s)
       u.head.color.setRGB(beam ? 1.9 : 0.55, beam ? 1.72 : 0.53, beam ? 1.32 : 0.45)
       u.tail.color.setRGB(braking ? 2.5 : beam ? 0.95 : 0.3, braking ? 0.1 : 0.035, braking ? 0.06 : 0.022)
       const bend = road(u.s + u.dir * 26).a - p.a
-      const blink = Math.abs(bend) > 0.26 && Math.sin(t * 6.4 + i * 1.7) > 0.15
+      const blink = (Math.abs(bend) > 0.26||Math.abs(u.turn??0)>.18) && Math.sin(t * 6.4 + i * 1.7) > 0.15
       u.ind.color.setRGB(blink ? 2.3 : 0.2, blink ? 0.86 : 0.07, 0.02)
       if (dt && Math.abs(v.s - u.s) < u.length * 0.5 + 2.45 && Math.abs(v.d - laneD) < 1.8) {
         collision = v.collide() || collision
-        u.s += u.dir * (u.length * 0.5 + 4)
-        u.speed *= 0.45
+        u.speed=0
       }
     })
     // Toll barrier arms lift as the player or a traffic vehicle approaches.
@@ -905,16 +1072,9 @@ export class World {
     this.toll.position.set(toll.x, toll.y + 0.03, toll.z)
     this.toll.rotation.y = -toll.a
     const near = (s: number) => Math.abs(mod(s - (lap + TOLL) + span * 0.5, span) - span * 0.5)
-    let tollOpen = near(v.s) < 15 + Math.abs(v.speed) * 2
-    if (!tollOpen)
-      for (const g of this.traffic) {
-        if (!g.visible) continue
-        if (near(g.userData.s) < 17) {
-          tollOpen = true
-          break
-        }
-      }
-    for (const arm of this.tollArms) {
+    for(const arm of this.tollArms){
+      const tollOpen=(near(v.s)<15+Math.abs(v.speed)*1.65&&v.d*arm.dir>0)||
+        drivers.some(u=>allowed&&near(u.s)<16&&u.d!*arm.dir>0)
       arm.open += ((tollOpen ? 1 : 0) - arm.open) * (1 - Math.exp(-dt * 9))
       arm.pivot.rotation.z = arm.dir * arm.open * 1.36
     }

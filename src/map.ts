@@ -1,4 +1,5 @@
 import type { Object3D } from 'three'
+import {tracks,trail,junction,ramp} from './network'
 import { road, length, locations, clamp, spur, width } from './route'
 import { activeHome, homeAt, residences, driveway, overlooks, districts, lane, bay, onLane, entries, district, wrap } from './places'
 import { data } from './state'
@@ -32,8 +33,12 @@ export class Atlas {
   site = -1
   sideRoad = false
   focus: number | null = null
-  points: { x: number; y: number; s: number; side: boolean }[] = []
+  points: { x: number; y: number; s: number; side: boolean; branch?:'ramp'|'trail' }[] = []
+  branch?:'ramp'|'trail'
+  scenic=false
   choose(s: number, site = -1, side = false) {
+    this.branch=undefined
+    this.scenic=false
     this.site = site
     this.sideRoad = site >= 0 || side
     this.waypoint = s
@@ -42,18 +47,48 @@ export class Atlas {
     this.zoom = site < 0 ? 12 : 42
   }
   clear() {
+    this.branch=undefined
+    this.scenic=false
     this.waypoint = null
     this.site = -1
     this.sideRoad = false
   }
   get home(){return this.site>=0&&this.waypoint!==null?homeAt(this.waypoint):undefined}
   targetD(s: number) {
+    if(this.branch==='ramp')return ramp(s)
+    if(this.branch==='trail')return trail(s)
+    if(this.scenic&&(ramp(s)||trail(s)||spur(s)))return ramp(s)||trail(s)||spur(s)
     if (!this.sideRoad || this.waypoint === null || district(s) !== district(this.waypoint)) return 0
     const h=this.home
     if(h&&wrap(s)>=h.entry&&wrap(s)<=h.exit)return driveway(s,h)
     return this.site < 0
       ? lane(s)
       : lane(s) + (bay(s) - lane(s)) * clamp((21 - Math.abs(s - this.waypoint)) / 17)
+  }
+  hasAlternative(v:Vehicle){
+    if(this.waypoint===null||this.branch)return false
+    const base=v.s-wrap(v.s),a=Math.min(v.s,this.waypoint)-base,b=Math.max(v.s,this.waypoint)-base
+    return [[480,912],[junction-448,junction+448],...tracks].some(([l,r])=>a<l&&b>r)
+  }
+  remaining(v:Vehicle){
+    const dest=this.waypoint
+    if(dest===null)return 0
+    const exit=this.junction(v)
+    const delta=dest-v.s
+    let total=0
+    const n= Math.min(128,Math.max(1,Math.ceil(Math.abs(delta)/5)))
+    let prev={x:v.x,y:v.y,z:v.z}
+    if(exit!==null)return Math.abs(exit-v.s)+Math.abs(dest-exit)
+    const drive=activeHome(v.s,v.d)
+    for(let i=1;i<=n;i++){
+      const s=v.s+delta*i/n
+      const d=this.targetD(s)||(drive&&wrap(s)>drive.entry&&wrap(s)<drive.exit?driveway(s,drive):
+        district(v.s)&&district(s)===district(v.s)&&onLane(v.s,v.d)?lane(s):0)
+      const p=road(s,d)
+      total+=Math.hypot(p.x-prev.x,p.y-prev.y,p.z-prev.z)
+      prev=p
+    }
+    return total
   }
   // Drivers on opposite branches must go through one of the two junctions.
   junction(v:Vehicle){
@@ -76,7 +111,7 @@ export class Atlas {
     if (goal === null) return ''
     const delta = goal - v.s,
       u = wrap(v.s)
-    const distance = Math.abs(delta)
+    const distance = this.remaining(v)
     const forward = Math.cos(v.heading - road(v.s).a) > 0
     const way = delta < 0 ? -1 : 1
     const exit = this.junction(v)
@@ -91,6 +126,10 @@ export class Atlas {
     }
     if(this.home&&onLane(v.s,v.d)&&!activeHome(v.s,v.d)&&distance<124)
       hint=way===1?'↖':'↗'
+    if(this.scenic||this.branch){
+      const next=this.targetD(v.s+way*55)
+      if(Math.abs(next)>5&&Math.abs(v.d)<5)hint=next*way<0?'↖':'↗'
+    }
     const name =
       this.site < 0
         ? (locations.find((l) => Math.abs(l[0] - wrap(goal)) < 0.1)?.[1] ?? 'Pin')
@@ -166,7 +205,10 @@ export class Atlas {
       c.beginPath()
       for (let s = start; s <= end; s += mini || this.zoom > 18 ? 3 : 10) {
         const p = project(s, offset(s))
-        if (!mini && (size === 5 || size === 3.25)) this.points.push(p)
+        if(!mini){
+          if(offset===trail||offset===ramp)this.points.push({...p,side:false,branch:offset===trail?'trail':'ramp'})
+          else if(color==='#e3ebee'||offset===lane)this.points.push(p)
+        }
         c.lineTo(p.x, p.y)
       }
       c.stroke()
@@ -175,6 +217,8 @@ export class Atlas {
       path(base+10080,base+16320,'#307b91',Math.max(3,22*k),()=>23)
       path(base+18400,base+26400,'#275a72',Math.max(5,116*k),()=>89)
     }
+    for(const [a,b] of tracks)if(!mini||Math.abs(wrap(v.s)-(a+b)/2)<680)path(base+a,base+b,'#bc966a',mini?3.5:2.5,trail)
+    if(!mini||Math.abs(wrap(v.s)-junction)<700)path(base+junction-448,base+junction+448,'#aebbc9',mini?4.2:3,ramp)
     path(mini ? v.s - 225 : base - 200, mini ? v.s + 260 : base + length + 220, '#e3ebee', mini ? 5.5 : 5)
     for (const [a] of districts) {
       if (mini && Math.abs(wrap(v.s) - a) > 820) continue
@@ -298,10 +342,10 @@ export class Atlas {
     // Live traffic dots in their lane colours.
     for (const g of traffic) {
       if (!g.visible) continue
-      const u = g.userData as { s: number; dir: number }
+      const u = g.userData as { s: number; dir: number;d?:number }
       const rel = Math.abs(u.s - v.s)
       if (mini ? rel > 280 : rel > 1600) continue
-      const tp = project(u.s, u.dir * width(u.s) * 0.47)
+      const tp = project(u.s, u.d??u.dir * width(u.s) * 0.47)
       c.fillStyle = u.dir > 0 ? '#ffe2b0' : '#9ed9ff'
       c.beginPath()
       c.arc(tp.x, tp.y, mini ? 2.2 : 3, 0, Math.PI * 2)
@@ -371,6 +415,8 @@ export class Atlas {
       const d = Math.hypot(x - p.x, y - p.y)
       if (d < best) {
         this.site = -1
+        this.scenic=false
+        this.branch=p.branch
         this.sideRoad = p.side
         this.waypoint = p.s
         best = d
