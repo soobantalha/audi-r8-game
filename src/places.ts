@@ -200,7 +200,7 @@ export const markers = [
   [8320, 'Belvédère', 'Village'],
   [9060, 'Bretelle Scenic Bypass', 'Ramp'],
   [9500, 'Col des Aigles', 'Viewpoint'],
-  [7405, 'Hameau des Cimes', 'Village'],
+  [9575, 'Hameau des Cimes', 'Village'],
   [13290, 'AURÉVOLT Fuel', 'Petrol'],
   [1335, 'Serein Lake & Camp', 'Camp'],
   [10240, 'Rivière Claire', 'River'],

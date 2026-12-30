@@ -99,7 +99,7 @@ try {
 
   await shotAt(13245, -3.5, -0.25, '.qa/04-gas-station.png')
   await shotAt(13598, 2.35, 0, '.qa/05-toll-plaza.png')
-  await shotAt(7395, -98, 0.15, '.qa/06-mountain-village.png')
+  await shotAt(9535, 74, 0, '.qa/06-mountain-village.png')
   await shotAt(13080, -49.5, 0, '.qa/07-mobile-hud.png', true)
 
   await browser.close()

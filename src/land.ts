@@ -469,16 +469,17 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         }
       }
     }
-    // Garden fence, gate posts, warm driveway lamp, flowering bushes & parked car outside select houses
+    // Garden fence, gate posts, warm driveway lamp, low alpine shrubs & parked car outside select houses
     for (const end of [-1, 1]) {
-      addLocal('masonry', -side * (W * 0.5 + 3.8), 0.55, end * 3.7, 0.6, 1.45, 0.6)
-      addLocal('lightbox', -side * (W * 0.5 + 3.8), 1.4, end * 3.7, 0.32, 0.32, 0.32)
-      addLocal('hedge', -side * (W * 0.5 + 1.4), 0.15, end * (L * 0.5 + 1.2), 1.4, 1.15, 1.4)
-      addLocal('red', -side * (W * 0.5 + 1.4), 0.62, end * (L * 0.5 + 1.2), 0.7, 0.45, 0.7)
+      addLocal('masonry', -side * (W * 0.5 + 3.8), 0.52, end * 3.8, 0.56, 1.38, 0.56)
+      addLocal('lightbox', -side * (W * 0.5 + 3.8), 1.35, end * 3.8, 0.3, 0.3, 0.3)
+      addLocal('timber', -side * (W * 0.5 + 3.8), 0.72, end * (L * 0.5 + 0.2), 0.14, 0.12, 3.0)
+      addLocal('timber', -side * (W * 0.5 + 3.8), 0.38, end * (L * 0.5 + 0.2), 0.14, 0.12, 3.0)
+      addLocal('hedge', -side * (W * 0.5 + 1.5), 0.08, end * (L * 0.5 + 1.1), 1.35, 0.88, 1.35)
     }
     if (hi % 2 === 0) {
-      const carP = road(lap + pt.s + 0.5, pt.d + side * (vh.driveLen * 0.65))
-      prop('tourer', carP.x, groundY + 0.08, carP.z, -carP.a, 1, 1, 1, 0, 0)
+      const carP = road(lap + pt.s, pt.d + side * (vh.driveLen * 0.58))
+      prop('tourer', carP.x, groundY + 0.09, carP.z, -carP.a + (side > 0 ? Math.PI : 0), 1, 1, 1, 0, 0)
     }
     // Pine trees framing the cottage
     const tp = road(lap + pt.s + 9, pt.d + side * (vh.driveLen + 11))

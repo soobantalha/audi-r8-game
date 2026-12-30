@@ -133,21 +133,28 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   }
   // Branching mountain roads & Mountain-Top Village plateau (carved outside the highway deck!)
   const mtHit = Math.abs(lateralD) > 8.2 ? queryMountainSD(route, lateralD, 34) : null
-  const plat = lateralD < -70 ? villagePlateau(route, lateralD) : null
+  const plat = lateralD > 36 ? villagePlateau(route, lateralD) : null
   if (mtHit || plat) {
     const keepBelowVillage = district(route) && lateralD > -74 && lateralD < -12
     if (!keepBelowVillage) {
       if (distances && ((mtHit && mtHit.dist < mtHit.hw + 8) || (plat && plat.blend > 0.2)))
         distances[index] = 0
       const baseY = elevation - 0.14
-      const targetY = mtHit ? baseY + mtHit.dy : baseY + plat!.dy
-      const w = mtHit ? mtHit.blend : plat!.blend
-      const edgeRelief = 0.14 * (relief - 0.5) * (1 - (mtHit && mtHit.dist < mtHit.hw + 1 ? 0.85 : 0))
-      const finalY = plat && mtHit ? mix(targetY, baseY + plat.dy, plat.blend * 0.85) : targetY
+      const flatLock = plat && plat.blend > 0.65
+      const targetY = flatLock ? baseY + plat.dy : mtHit ? baseY + mtHit.dy : baseY + plat!.dy
+      const w = plat ? Math.max(mtHit?.blend ?? 0, plat.blend) : mtHit!.blend
+      const edgeRelief = flatLock
+        ? 0
+        : 0.14 * (relief - 0.5) * (1 - (mtHit && mtHit.dist < mtHit.hw + 1 ? 0.85 : 0))
+      const finalY = flatLock
+        ? baseY + plat.dy
+        : plat && mtHit
+          ? mix(targetY, baseY + plat.dy, plat.blend * 0.85)
+          : targetY
       const carved = mix(
         mix(floor, elevation + (Math.abs(lateralD) - 7.8) * relief * 0.35, 0.55),
         finalY + edgeRelief,
-        Math.max(w, plat?.blend ?? 0),
+        w,
       )
       return Math.abs(lateralD) < Math.max(10.5, width(route) + 2.5) ? Math.min(deck, carved) : carved
     }

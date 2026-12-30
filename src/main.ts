@@ -1,4 +1,5 @@
 import { ramp, trail } from './network'
+import { villagePlateau } from './mountainNet'
 import { closeDirectory, showDirectory } from './destinations'
 import {
   activeHome,
@@ -870,7 +871,9 @@ function updateHUD() {
   }
   $('#region').textContent = onSpur(car.s, car.d)
     ? 'Serein Scenic Spur'
-    : (activeHome(car.s, car.d)?.name ?? district(car.s)?.[1] ?? region(car.s)[1])
+    : villagePlateau(car.s, car.d)
+      ? 'Hameau des Cimes'
+      : (activeHome(car.s, car.d)?.name ?? district(car.s)?.[1] ?? region(car.s)[1])
   $('#telemetry').textContent =
     Math.round(car.rpm) +
     ' RPM  ·  ' +

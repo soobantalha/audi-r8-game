@@ -257,7 +257,7 @@ export function worldMap(v: Vehicle) {
   ]
   return panel(
     'World Map',
-    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore">${btn('site-0', 'Chalet')}${btn('site-8', 'Summit')}${btn('loc-' + locations.findIndex((v) => v[0] === 7405), 'Village')}${btn('loc-' + locations.findIndex((v) => v[0] === 13290), 'Fuel')}${btn('loc-' + locations.findIndex((v) => v[0] === 19680), 'Seaside')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
+    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore">${btn('site-0', 'Chalet')}${btn('site-8', 'Summit')}${btn('loc-' + locations.findIndex((v) => v[0] === 9575), 'Village')}${btn('loc-' + locations.findIndex((v) => v[0] === 13290), 'Fuel')}${btn('loc-' + locations.findIndex((v) => v[0] === 19680), 'Seaside')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
     'map-panel',
     '32 km + Mountain Network &nbsp; / &nbsp; ' + region(v.s)[1],
   )
