@@ -199,7 +199,7 @@ export class Atlas {
         c.fillText(name, p.x + 10, p.y + 4)
       }
     }
-    for (const [index, [a, name, kind]] of entries.entries()) {
+    for (const [a, name, kind] of entries) {
       if (mini ? Math.abs(wrap(v.s) - a) > 140 : this.zoom < 6) continue
       const home=homeAt(a),p=project(base+a,home?.top??bay(a))
       if(p.x< -60||p.y<0||p.x>w+60||p.y>h)continue

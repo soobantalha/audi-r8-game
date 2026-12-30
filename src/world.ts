@@ -6,7 +6,8 @@ import { foliage } from './foliage'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { buildSection, size, Section } from './land'
-import { clamp, road, tunnel, local, gates, width, isSnow, mod, span } from './route'
+import { clamp, road, tunnel, local, gates, width, isSnow, mod } from './route'
+import { span } from './places'
 import { tex, mat, box, canvasMap } from './car'
 import { data, preset } from './state'
 import { Vehicle } from './vehicle'
@@ -603,6 +604,7 @@ export class World {
     // Traffic signal heads: a small pool follows the nearest village junctions.
     for (let i = 0; i < 6; i++) {
       const g = new T.Group()
+      g.name = 'signal' + i
       box(g, this.mats.iron, 0.18, 5.5, 0.18, 0, 2.75, 0)
       box(g, this.mats.iron, 4.1, 0.15, 0.15, -2.0, 5.38, 0)
       box(g, this.mats.iron, 0.52, 1.42, 0.34, -3.95, 4.72, 0)
