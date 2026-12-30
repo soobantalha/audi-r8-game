@@ -106,14 +106,14 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
     addQuadStrip(matName, seg.s0, seg.d0, seg.dy0, seg.s1, seg.d1, seg.dy1, seg.hw, i * 2)
   }
 
-  // Flagship AURÉVOLT FUEL station forecourt apron connected seamlessly to highway
+  // Flagship AURÉVOLT FUEL station forecourt apron connected seamlessly to highway (step 1m, no stripes!)
   const st = GAS_STATIONS[0]
   if (st.s >= uStart - 60 && st.s <= uEnd + 60) {
-    for (let s = Math.max(start, lap + st.s - 52); s < Math.min(end, lap + st.s + 52); s += 2) {
-      const f = gasForecourt(s + 1)
+    for (let s = Math.max(start, lap + st.s - 52); s < Math.min(end, lap + st.s + 52); s++) {
+      const f = gasForecourt(s + 0.5)
       if (f <= 0.02) continue
-      const leftEdge = -width(s) - 36 * Math.max(0.35, f)
-      ribbon('parkingLot', s, (u) => [leftEdge, -width(u) + 0.5], 0.015)
+      const leftEdge = -width(s) - 38 * Math.max(0.35, f)
+      ribbon('parkingLot', s, (u) => [leftEdge, -width(u) + 0.5], 0.028)
     }
   }
   // Smooth extra-wide asphalt plaza deck at Indian Highway Toll Plaza (TOLL = 13640)

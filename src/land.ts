@@ -435,9 +435,9 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
     const H = vh.stories * 3.1 + 0.35
     const W = 8.4 + (hi % 2) * 1.4
     const L = 10.6 + (hi % 3) * 1.5
-    // Stone foundation terrace + accessible gravel driveway connecting cleanly to road
+    // Stone foundation terrace anchored deeply into hillside + accessible gravel driveway connecting cleanly to road
     addLocal('pavers', -side * (vh.driveLen * 0.5 + 0.5), 0.01, 0, vh.driveLen + 3.2, 0.16, 6.4)
-    addLocal('masonry', 0, -0.45, 0, W + 0.6, 1.8, L + 0.6)
+    addLocal('masonry', 0, -2.5, 0, W + 0.6, 5.9, L + 0.6)
     addLocal(wallMat, 0, H * 0.5 + 0.25, 0, W, H, L)
     if (vh.stories === 2) {
       // Timber upper story + full wooden alpine balcony + railing!
@@ -473,8 +473,8 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
     for (const end of [-1, 1]) {
       addLocal('masonry', -side * (W * 0.5 + 3.8), 0.55, end * 3.7, 0.6, 1.45, 0.6)
       addLocal('lightbox', -side * (W * 0.5 + 3.8), 1.4, end * 3.7, 0.32, 0.32, 0.32)
-      addLocal('hedge', -side * (W * 0.5 + 1.4), 0.65, end * (L * 0.5 + 1.2), 1.4, 1.35, 1.4)
-      addLocal('red', -side * (W * 0.5 + 1.4), 1.05, end * (L * 0.5 + 1.2), 0.7, 0.5, 0.7)
+      addLocal('hedge', -side * (W * 0.5 + 1.4), 0.15, end * (L * 0.5 + 1.2), 1.4, 1.15, 1.4)
+      addLocal('red', -side * (W * 0.5 + 1.4), 0.62, end * (L * 0.5 + 1.2), 0.7, 0.45, 0.7)
     }
     if (hi % 2 === 0) {
       const carP = road(lap + pt.s + 0.5, pt.d + side * (vh.driveLen * 0.65))

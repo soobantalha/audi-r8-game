@@ -132,10 +132,10 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
     return Math.min(deck, mix(elevation - 0.14, deck, padBlend))
   }
   // Branching mountain roads & Mountain-Top Village plateau (carved outside the highway deck!)
-  const mtHit = Math.abs(lateralD) > 8.2 ? queryMountainSD(route, lateralD, 28) : null
-  const plat = lateralD < -100 ? villagePlateau(route, lateralD) : null
+  const mtHit = Math.abs(lateralD) > 8.2 ? queryMountainSD(route, lateralD, 34) : null
+  const plat = lateralD < -70 ? villagePlateau(route, lateralD) : null
   if (mtHit || plat) {
-    const keepBelowVillage = district(route) && lateralD > -86 && lateralD < -12
+    const keepBelowVillage = district(route) && lateralD > -74 && lateralD < -12
     if (!keepBelowVillage) {
       if (distances && ((mtHit && mtHit.dist < mtHit.hw + 8) || (plat && plat.blend > 0.2)))
         distances[index] = 0

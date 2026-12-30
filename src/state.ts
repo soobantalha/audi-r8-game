@@ -166,7 +166,7 @@ export function parse(raw: string) {
     !Number.isInteger(v.run.mode) ||
     !modes[v.run.mode] ||
     Math.abs(v.run.s) > 1e7 ||
-    Math.abs(v.run.d) > 110 ||
+    Math.abs(v.run.d) > 320 ||
     Math.abs(v.run.angle) > 10 ||
     !Number.isInteger(v.run.gate) ||
     v.run.gate < 0 ||

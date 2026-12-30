@@ -803,6 +803,7 @@ export class World {
         emissiveIntensity: 0.45,
         roughness: 0.4,
       })
+      void fastagMat
       scene.traverse((o) => {
         if (o.name.startsWith('BARRIER_')) {
           this.tollGlbArms.push({ node: o, laneX: o.position.x, open: 0, baseRotZ: o.rotation.z })
@@ -823,7 +824,11 @@ export class World {
           m.emissive.set('#ffe7c0')
           m.emissiveIntensity = 3.8
         } else if (nm === 'M_CanopyTopBoard') {
-          o.material = fastagMat
+          // Keep the GLB's original UV-aligned NHAI toll plaza canopy board texture!
+          m.emissiveMap = m.map
+          m.emissive.set('#ffffff')
+          m.emissiveIntensity = 0.32
+          m.roughness = 0.38
         } else if (nm === 'M_Steel_Light' || nm === 'M_Roof_Metal' || nm === 'M_Booth_Metal') {
           m.metalness = 0.72
           m.roughness = 0.34
@@ -935,19 +940,21 @@ export class World {
         o.castShadow = !nm.includes('Default12') && !nm.includes('Default_0')
         o.receiveShadow = true
       })
-      // Glowing AURÉVOLT FUEL canopy fascia bands + warm overhead soffit strip lights!
-      box(base, signMat, 18.6, 1.35, 0.25, 0, 6.2, 17.65)
-      box(base, signMat, 18.6, 1.35, 0.25, 0, 6.2, -17.65)
-      box(base, signMat, 0.25, 1.35, 18.0, 20.65, 6.2, 0)
-      box(base, signMat, 0.25, 1.35, 18.0, -20.65, 6.2, 0)
-      for (const lz of [-8, 0, 8]) {
-        box(base, canopyGlow, 15.5, 0.14, 0.35, 0, 5.15, lz)
+      // Flush AURÉVOLT FUEL canopy fascia bands + solid paved forecourt slab (no terrain z-fighting!)
+      const apron = box(base, concrete, 52, 0.24, 54, 0, -0.02, 0)
+      apron.receiveShadow = true
+      apron.castShadow = false
+      // Mount glowing AURÉVOLT FUEL sign flush outside the black outer canopy fascia rim (GAS STATION text sits at z=+19.15)
+      box(base, signMat, 19.0, 1.85, 0.35, 1.5, 13.05, 19.35)
+      box(base, signMat, 19.0, 1.85, 0.35, 1.5, 13.05, -19.35)
+      for (const lz of [-9, 0, 9]) {
+        box(base, canopyGlow, 17, 0.14, 0.42, 0, 9.6, lz)
       }
       this.gasGlbTemplate = base
       for (let i = 0; i < GAS_STATIONS.length; i++) {
         const inst = base.clone(true)
-        const pl = new T.PointLight('#fff0d2', 65, 34, 1.35)
-        pl.position.set(0, 4.8, 0)
+        const pl = new T.PointLight('#fff0d2', 78, 38, 1.3)
+        pl.position.set(0, 7.5, 0)
         inst.add(pl)
         inst.visible = false
         this.group.add(inst)
@@ -1202,7 +1209,7 @@ export class World {
       inst.visible = nearGas
       if (nearGas) {
         const gp = road(lap + st.s, st.d)
-        inst.position.set(gp.x, road(lap + st.s).y - 0.05, gp.z)
+        inst.position.set(gp.x, road(lap + st.s).y + 0.04, gp.z)
         inst.rotation.y = -gp.a + st.yaw
       }
     }

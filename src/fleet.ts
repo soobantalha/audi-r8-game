@@ -137,10 +137,10 @@ export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
       const yH = kind === 'car' ? 0.6 : kind === 'suv' ? 0.9 : 0.84,
         yT = kind === 'car' ? 0.76 : kind === 'suv' ? 1.08 : 0.98
       for (const side of [-1, 1]) {
-        lamp(g, head, 0.42, 0.14, side * 0.62, yH, -(half - 0.02), true)
-        lamp(g, tail, 0.46, 0.12, side * 0.58, yT, half - 0.02, false)
-        lamp(g, ind, 0.15, 0.1, side * 0.8, yT - 0.12, half + 0.005, false)
-        lamp(g, ind, 0.14, 0.09, side * 0.8, yH + 0.08, -(half + 0.005), true)
+        lamp(g, head, 0.26, 0.1, side * 0.56, yH, -(half - 0.12), true)
+        lamp(g, tail, 0.3, 0.1, side * 0.56, yT, half - 0.1, false)
+        lamp(g, ind, 0.11, 0.08, side * 0.66, yT - 0.09, half - 0.06, false)
+        lamp(g, ind, 0.1, 0.07, side * 0.66, yH + 0.06, -(half - 0.08), true)
       }
     } else if (kind === 'truck') {
       half = 5.1

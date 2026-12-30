@@ -4,15 +4,15 @@
 
 **Start Game** joins the riverside motorway about 575 m before the toll. **Free Roam** starts in Val Fleuri. Both entrances lead into the same world.
 
-Drive the Audi R8 or Toyota Fortuner on a 32 km through route from the Alps to Rivière Claire, the coast and the forest. Its profile repeats beyond the last station. Eleven village and city branches are each about 1.1 km long. For secondary routes, take the fork over Lake Serein, the Échangeur des Aigles bypass or a signed forest track. The road network is longer than the main route.
+Drive the Audi R8, Toyota Fortuner, or Land Rover Defender 130 on a 32 km through route from the Alps to Rivière Claire, the coast and the forest, plus 10 interconnected mountain off-road branches leading to viewpoints, camps, muddy forest tracks and the mountain-top village **Hameau des Cimes**. Its profile repeats beyond the last station. Eleven village and city branches are each about 1.1 km long. For secondary routes, take the fork over Lake Serein, the Échangeur des Aigles bypass or a signed forest track. The road network is longer than the main route.
 
 **Open World** starts on the village road in Val Fleuri. Follow the first uphill fork to Chalet Lumière or follow the village street back onto the highway. Keep driving for the high pass, river valley and seaside. The 22 named houses each have a climbing driveway, a level courtyard and another exit onto the village road. Pull over anywhere in the courtyard and drive off whenever you like. Buildings are exteriors.
 
-Every lap also has **Péage de la Rivière**, a working toll plaza just past the Pont de Roche viaduct. Its barrier arms lift as you approach. Village junctions have cycling traffic signals, posted speed limit signs stand where the limit changes, and four speed cameras report your speed as you pass. AI traffic mixes cars, SUVs, vans, trucks, coaches and motorcycles. Vehicles keep their lane, follow the posted limit, keep distance from the car ahead, stop for red and amber signals, slow through the toll, and show headlights, brake lights and turn indicators. Set traffic density in Settings.
+Every lap also has **Péage de la Rivière** (using the 6-lane toll plaza model with animated barrier arms, FASTag/CASH plates and lane approach widening) and three **AURÉVOLT FUEL** gas stations with vehicle-accessible forecourts and working fuel refuelling. Village junctions have cycling traffic signals, posted speed limit signs stand where the limit changes, and four speed cameras report your speed as you pass. AI traffic mixes cars, SUVs, vans, trucks, coaches and motorcycles. Vehicles keep their lane, follow the posted limit, keep distance from the car ahead, stop for red and amber signals, slow through the toll, and show headlights, brake lights and turn indicators. Set traffic density in Settings.
 
-At **Échangeur des Aigles**, an elevated four-lane highway and a lower two-way bypass share an entrance and exit. The road mesh and physics surface are fitted over the supplied scan. Other crossing decks and distant buildings in the scan are scenery. At **Port Lumière**, turn off the six-lane expressway to find a hotel, shopping arcade, service workshop, café and restaurant. The buildings have exterior access and parking.
+At **Échangeur des Aigles**, the previously added overpass/interchange GLB has been removed while preserving the smooth lower two-way bypass on solid terrain. At **Port Lumière**, turn off the six-lane expressway to find a hotel, shopping arcade, service workshop, café and restaurant. The buildings have exterior access and parking.
 
-In **Garage → Vehicle**, select **Audi R8** or **Toyota Fortuner**. Both have body paint, glass tint, lights and plate settings. The R8 also has rim, brake, leather and wheel options. A six-speed diesel setup, lower rev limit, larger tyres, more compliant suspension, original Web Audio engine and twin-tone horn distinguish the Toyota. Use **H** or tap the horn. The custom sound is synthesized.
+In **Garage → Vehicle**, select **Audi R8**, **Toyota Fortuner**, or **Land Rover Defender 130**. All three have body paint, glass tint, lights and plate settings, custom specs, sound preview and surface-reactive physics. The R8 also has rim, brake, leather and wheel options. Use **H** or tap the horn. The custom sound is synthesized.
 
 Try searching the map for these places.
 
@@ -90,8 +90,9 @@ In **Garage**, select an angle or drag to orbit. Change body colour and finish, 
 | src/render.ts, src/clouds.ts, src/foothills.ts, src/reflections.ts, worker modules | Cameras, garage, lighting, clouds, weather and photo effects |
 | src/audio.ts, src/state.ts | Web Audio, settings, saves and photo album |
 | public/car/r8.glb | Meshopt-compressed R8 derived from the supplied KeyShot OBJ |
-| public/car/fortuner.glb, public/highway-city.glb | Optimised copies of the owner-supplied Toyota Fortuner and highway interchange models |
-| tools/user-assets.mjs, tools/trail-assets.ps1, tools/inspect-assets.mjs | Reduce triangles, convert textures to WebP and compress the two supplied models |
+| public/car/fortuner.glb, public/car/defender.glb | Optimised copies of the owner-supplied Toyota Fortuner and Land Rover Defender 130 |
+| public/models/toll_plaza.glb, public/models/gas_station.glb | Optimised copies of the owner-supplied toll plaza and gas station environments |
+| tools/user-assets.mjs, tools/integrate-downloads.mjs, tools/trail-assets.ps1, tools/inspect-assets.mjs | Reduce triangles, convert textures to WebP and compress supplied models |
 
 Run `node tools/traffic.mjs` to regenerate the smaller shared vehicle model for parked cars and traffic from the playable car. The playable vehicle is included. Rebuild from the matching 167-group source with `npm run car -- "path/to/r8.obj"`. Keep the grille, trim and aluminium images in public/car/r8.textures. The converter assigns material groups and pivots using that specific hierarchy. Other exports require rig mapping. The game does not import arbitrary FBX, Blender or OBJ files at runtime.
 
@@ -101,7 +102,7 @@ The Swiss skyline uses [Gornergrat by H. Zell](https://commons.wikimedia.org/wik
 
 The instrumental score, title artwork, fallback reflection texture and spruce cutout were generated for this project. The supplied cars and interchange have separate provenance. Check their original licences before distributing them. The project does not require the source exports at runtime.
 
-To rebuild the GLB variants, keep the two original downloads unchanged and run `node tools/user-assets.mjs "<Downloads folder>"`. This reads `toyota_fortuner_2021.glb` and `highway_lnterchange_overpass.glb`, with a lowercase L as in the supplied filename. It bakes transforms into local wheel and instrument frames, keeps the original texture coordinate set in use, batches by material and creates Meshopt and WebP variants. No second conversion is necessary.
+To rebuild the Fortuner GLB variants, keep the original download unchanged and run `node tools/user-assets.mjs "<Downloads folder>"`. The Defender 130, toll plaza and gas station GLBs are built by `node tools/integrate-downloads.mjs`. The previously included `highway_lnterchange_overpass.glb` (`public/highway-city.glb`, `public/highway-mobile.glb`) has been removed.
 
 The [Gravel Road](https://polyhaven.com/a/gravel_road) and [Forest Floor](https://polyhaven.com/a/forest_floor) materials use [Poly Haven's CC0 licence](https://polyhaven.com/license). To regenerate the WebP sizes, create a local `.qa` directory and run `tools/trail-assets.ps1` in PowerShell. Source downloads stay outside the production build. Run `node tools/inspect-assets.mjs` to inspect geometry, texture dimensions, normal lengths, UV ranges, pivots and material properties. The output goes to `.qa/asset-inspection.json`.
 

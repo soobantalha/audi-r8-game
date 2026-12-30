@@ -99,15 +99,23 @@ function studio() {
     l.position.set(sx, 5.75, sz)
     g.add(l, l.target)
   }
-  const mirror = new Reflector(new T.PlaneGeometry(26, 26), {
+  const mirror = new Reflector(new T.PlaneGeometry(28, 28), {
     textureHeight: 512,
     textureWidth: 512,
-    color: 0x3f3c37,
+    color: 0x22201d,
     clipBias: 0.001,
   })
   mirror.rotation.x = -Math.PI / 2
   mirror.position.y = -0.002
   g.add(mirror)
+  // Dark warm basalt surround ring framing the illuminated turntable
+  const darkCap = new T.Mesh(
+    new T.RingGeometry(3.48, 16, 64),
+    new T.MeshStandardMaterial({ color: '#181613', roughness: 0.28, metalness: 0.35 }),
+  )
+  darkCap.rotation.x = -Math.PI / 2
+  darkCap.position.y = 0.004
+  g.add(darkCap)
   g.userData.mirror = mirror
   return g
 }
@@ -777,10 +785,12 @@ export class Simulation {
     const autoSpin = garage && this.view === 0 && !document.activeElement?.matches('input,select')
     if (autoSpin) this.orbit += dt * 0.16
     if (hero) {
-      az = angle + 0.52 + Math.sin(this.time * 0.12) * 0.24
-      tilt = 0.085 + Math.sin(this.time * 0.1) * 0.02
-      dist = (data.car.model === 2 ? 7.4 : 6.6) * Math.max(1, 1.2 / aspect)
-      target.copy(origin).add(new T.Vector3(Math.sin(angle + 1.57) * -1.0, data.car.model === 2 ? 1.05 : 0.78, Math.cos(angle + 1.57) * 1.0))
+      az = angle + Math.PI + 0.46 + Math.sin(this.time * 0.14) * 0.16
+      tilt = 0.05 + Math.sin(this.time * 0.11) * 0.015
+      dist = (data.car.model === 2 ? 7.8 : 6.8) * Math.max(1, 1.18 / aspect)
+      target
+        .copy(origin)
+        .add(new T.Vector3(Math.cos(angle) * -1.45, data.car.model === 2 ? 1.15 : 0.78, Math.sin(angle) * -1.45))
       fov = 40
     } else if (garage || photo) {
       const a = garage ? this.orbit : p.angle
@@ -854,6 +864,14 @@ export class Simulation {
     this.weather(dt, v, garage)
     const hit = !garage && !hero && this.world.update(v, this.time, simDt, this.wet, this.snow, mode, next)
     if (hero) this.world.update(v, this.time, 0, this.wet, this.snow, 0)
+    // Dark warm studio backdrop inside garage so no bright blue sky bleeds through floor reflections
+    if (garage) {
+      this.sky.visible = false
+      this.foothills.visible = false
+      this.scene.background = new T.Color('#13110e')
+    } else {
+      this.scene.background = this.fog.color
+    }
     this.cockpit(v, c === 2 && !garage)
     this.reflections.update(
       this.r,

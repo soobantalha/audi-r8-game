@@ -71,34 +71,35 @@ export type MountainPOI = {
 // Kept clear of water basins (river/coast are on +d right side from 10080..26400, lake at 0..950).
 export const MOUNTAIN_BRANCHES: MountainRoadDef[] = [
   // 1. Flagship LEFT climb near Val Fleuri -> Hairpin switchbacks -> Mountain-Top Village (Hameau des Cimes) -> reconnects!
+  // Kept strictly inside [-116, 0] so terrainHeight() always carves solid sloping mountain terrain with zero gaps!
   {
     id: 'summit-village-west',
     name: 'Route du Hameau',
     surface: 'gravel',
     halfWidth: 3.1,
-    anchorS: 5900,
+    anchorS: 6960,
     openStart: 'left',
     openEnd: 'left',
     category: 'mountain',
     points: [
-      [-120, -4.5, 0],
-      [-70, -18, 2.2],
-      [-15, -42, 7.5],
-      [55, -72, 15.2],
-      [115, -96, 22.8],
-      [175, -86, 28.4], // Switchback 1
-      [225, -112, 33.8],
-      [290, -138, 39.2],
-      [355, -148, 41.5], // Mountain-Top Village West Entry
-      [420, -146, 42.0], // Village Square (Hameau des Cimes)
-      [490, -142, 41.5], // Village East
-      [555, -118, 35.2],
-      [620, -90, 27.0], // Switchback 2 descent
-      [685, -104, 19.6],
-      [750, -68, 11.4],
-      [810, -34, 4.8],
-      [870, -16, 1.4],
-      [930, -4.5, 0],
+      [0, -4.5, 0],
+      [45, -18, 1.8],
+      [95, -36, 4.8],
+      [150, -58, 9.2],
+      [205, -76, 13.5],
+      [255, -66, 16.4], // Switchback 1
+      [300, -84, 19.2],
+      [350, -96, 21.8],
+      [395, -100, 22.8], // Mountain-Top Village West Entry
+      [445, -98, 23.0], // Village Square (Hameau des Cimes overlooking Lac du Col!)
+      [505, -96, 22.8], // Village East
+      [555, -84, 19.6],
+      [605, -68, 15.2], // Switchback 2 descent
+      [655, -76, 11.4],
+      [700, -54, 7.2],
+      [740, -28, 3.2],
+      [770, -14, 1.0],
+      [795, -4.5, 0],
     ],
   },
   // 2. RIGHT-side cliffside & forest dirt track overlooking Alpine Valley -> Lake & Camp
@@ -129,17 +130,17 @@ export const MOUNTAIN_BRANCHES: MountainRoadDef[] = [
     name: 'Sentier de l’Aigle',
     surface: 'rock',
     halfWidth: 2.45,
-    anchorS: 5900,
+    anchorS: 6960,
     category: 'offroad',
     points: [
-      [420, -146, 42.0],
-      [445, -172, 46.8],
-      [490, -198, 53.5],
-      [540, -214, 59.4],
-      [595, -206, 63.0], // High viewpoint summit pad
-      [640, -184, 58.6],
-      [675, -150, 48.0],
-      [620, -90, 27.0], // Reconnects cleanly to Village descent!
+      [445, -98, 23.0],
+      [470, -106, 25.4],
+      [510, -114, 28.2],
+      [555, -118, 30.8],
+      [600, -114, 32.0], // High viewpoint summit pad
+      [635, -104, 29.0],
+      [655, -88, 22.0],
+      [605, -68, 15.2], // Reconnects cleanly to Village descent!
     ],
   },
   // 4. LEFT-side muddy forest logging track before Péage (start-game discovery!)
@@ -271,21 +272,21 @@ export const MOUNTAIN_BRANCHES: MountainRoadDef[] = [
     name: 'Hameau des Cimes',
     surface: 'stone',
     halfWidth: 3.0,
-    anchorS: 5900,
+    anchorS: 6960,
     category: 'village',
     points: [
-      [355, -148, 41.5],
-      [390, -166, 42.4],
-      [430, -172, 42.5],
-      [475, -166, 42.2],
-      [490, -142, 41.5],
+      [395, -100, 22.8],
+      [420, -108, 23.0],
+      [455, -112, 23.0],
+      [490, -108, 22.9],
+      [505, -96, 22.8],
     ],
   },
 ]
 
 export const MOUNTAIN_POIS: MountainPOI[] = [
-  { id: 'hameau', name: 'Hameau des Cimes', kind: 'Village', s: 6320, d: -146, dy: 42.0 },
-  { id: 'eagle-vp', name: 'Eagle Summit Viewpoint', kind: 'Viewpoint', s: 6495, d: -206, dy: 63.0 },
+  { id: 'hameau', name: 'Hameau des Cimes', kind: 'Village', s: 7405, d: -98, dy: 23.0 },
+  { id: 'eagle-vp', name: 'Eagle Summit Viewpoint', kind: 'Viewpoint', s: 7560, d: -114, dy: 32.0 },
   { id: 'lake-camp', name: 'Serein Lake & Camp', kind: 'Camp', s: 1335, d: 72, dy: 15.8 },
   { id: 'silver-cabin', name: 'Silver Ridge Cabin', kind: 'Cabin', s: 1795, d: 52, dy: 21.0 },
   { id: 'mud-hollow', name: 'Rivière Mud Track', kind: 'Parking', s: 13124, d: -56, dy: 8.8 },
@@ -443,9 +444,9 @@ export function queryMountainSD(s: number, d: number, maxReach = 20): MountainHi
   }
   if (!best) return null
   const dy = best.dy0 + (best.dy1 - best.dy0) * bestT
-  const shoulder = best.hw + 14
+  const shoulder = best.hw + 24
   if (bestDist >= shoulder) return null
-  const w = Math.max(0, Math.min(1, (shoulder - bestDist) / 12))
+  const w = Math.max(0, Math.min(1, (shoulder - bestDist) / 20))
   return {
     dist: bestDist,
     hw: best.hw,
@@ -459,10 +460,10 @@ export function queryMountainSD(s: number, d: number, maxReach = 20): MountainHi
 /** Also check flat plateau around Hameau des Cimes village center so every house driveway is drivable! */
 export function villagePlateau(s: number, d: number): { dy: number; blend: number } | null {
   const u = ((s % 32000) + 32000) % 32000
-  const ds = (u - 6320) / 86
-  const dd = (d + 154) / 36
+  const ds = (u - 7405) / 115
+  const dd = (d + 102) / 36
   const r2 = ds * ds + dd * dd
   if (r2 >= 1) return null
-  const w = Math.max(0, Math.min(1, (1 - Math.sqrt(r2)) / 0.38))
-  return { dy: 42.0, blend: w * w * (3 - 2 * w) }
+  const w = Math.max(0, Math.min(1, (1 - Math.sqrt(r2)) / 0.45))
+  return { dy: 23.0, blend: w * w * (3 - 2 * w) }
 }

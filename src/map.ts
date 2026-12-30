@@ -180,7 +180,7 @@ export class Atlas {
     this.focus = null
     this.dx = 0
     this.dy = 0
-    this.zoom = 1
+    this.zoom = 1.6
   }
   draw(canvas: HTMLCanvasElement, v: Vehicle, mini: boolean, check?: number, traffic: Object3D[] = []) {
     const c = canvas.getContext('2d')!,
@@ -195,7 +195,16 @@ export class Atlas {
     const base = length * Math.floor(v.s / length),
       a = mini ? v.heading : 0,
       mid = mini ? v : road(this.focus ?? base + length / 2)
-    const k = mini ? w / 230 : Math.min(h / 30100, w / 7200) * this.zoom
+    const k = mini ? w / 230 : Math.min(h / 26000, w / 6400) * this.zoom
+    if (!mini) {
+      // Rich alpine topographic gradient backdrop so the map reads like a premium satellite atlas
+      const grad = c.createRadialGradient(w * 0.5, h * 0.48, 20, w * 0.5, h * 0.48, Math.max(w, h) * 0.72)
+      grad.addColorStop(0, '#22332c')
+      grad.addColorStop(0.55, '#192626')
+      grad.addColorStop(1, '#10181d')
+      c.fillStyle = grad
+      c.fillRect(0, 0, w, h)
+    }
     const project = (s: number, d = 0) => {
       const p = road(s, d),
         x = p.x - mid.x,
@@ -421,12 +430,13 @@ export class Atlas {
     c.strokeStyle = '#90cce7'
     c.stroke()
     if (!mini) {
-      let prev = -1000
+      const placedLabels: [number, number][] = []
       for (const i of data.discovered)
         path(base + locations[i][0] - 65, base + locations[i][0] + 64, '#b99766', 5)
       for (const [s, name, category] of locations) {
         if (category.endsWith('parking')) continue
         const p = project(base + s)
+        if (p.x < 10 || p.x > w - 10 || p.y < 14 || p.y > h - 14) continue
         c.beginPath()
         c.arc(p.x, p.y, category === 'Village' || category === 'Toll' ? 6 : 4.5, 0, Math.PI * 2)
         c.fillStyle = poiTone(category)
@@ -434,13 +444,13 @@ export class Atlas {
         c.strokeStyle = '#10191d'
         c.lineWidth = 1.4
         c.stroke()
-        if (Math.abs(p.y - prev) < 15) continue
-        prev = p.y
+        if (placedLabels.some(([lx, ly]) => Math.abs(lx - p.x) < 120 && Math.abs(ly - p.y) < 19)) continue
+        placedLabels.push([p.x, p.y])
         c.font = 'bold 11px Inter,Arial'
         c.lineWidth = 4
-        c.strokeStyle = '#10191d'
-        c.fillStyle = '#fff'
-        const left = p.x > w * 0.65
+        c.strokeStyle = '#0c1317'
+        c.fillStyle = '#fff5e6'
+        const left = p.x > w * 0.62
         c.textAlign = left ? 'right' : 'left'
         const x = p.x + (left ? -11 : 11)
         c.strokeText(name, x, p.y + 4)

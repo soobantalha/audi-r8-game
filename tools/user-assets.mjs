@@ -1,4 +1,4 @@
-// Prepare the owner-supplied Toyota Fortuner and highway interchange models
+// Prepare the owner-supplied Toyota Fortuner model (overpass GLB was removed)
 // Keep the owner originals outside the web root. Run node tools/user-assets.mjs [source-directory].
 import { homedir } from 'node:os'
 import { EXTTextureWebP } from '@gltf-transform/extensions'
@@ -105,18 +105,15 @@ for (const [key, out, ratio, error, max, q] of [
   ['desktop', 'car/fortuner', 0.36, 0.00048, 2048, 93],
   ['mobile', 'car/fortuner-mobile', 0.105, 0.0015, 1024, 86],
   ['traffic', 'car/fortuner-traffic', 0.023, 0.009, 512, 75],
-  ['bridge', 'highway-city', 0.56, 0.00028, 4096, 89],
-  ['lite', 'highway-mobile', 0.23, 0.0009, 2048, 81],
 ]) {
   if (process.argv[3] && process.argv[3] !== key) continue
-  const car = out.includes('car/')
   await prepare(
-    car ? 'toyota_fortuner_2021.glb' : 'highway_lnterchange_overpass.glb',
+    'toyota_fortuner_2021.glb',
     'public/' + out + '.glb',
     ratio,
     error,
     max,
     q,
-    car,
+    true,
   )
 }

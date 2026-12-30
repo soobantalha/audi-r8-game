@@ -377,6 +377,8 @@ function act(action: string) {
       break
     case 'map':
       atlas.reset()
+      atlas.focus = car.s
+      atlas.zoom = 5.5
       show('map')
       break
     case 'pause':

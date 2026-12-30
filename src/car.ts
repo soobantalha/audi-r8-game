@@ -329,7 +329,11 @@ export class Car {
         m.roughness = 0.88
         m.metalness = 0.02
       } else if (nm === 'caliper') {
-        o.material = this.caliper
+        o.material = mat('#2a2d32', 0.65, 0.36)
+      } else if (nm === '23defender_VPLEP0447') {
+        m.color.set('#5a6066')
+        m.metalness = 0.65
+        m.roughness = 0.42
       } else if (nm === 'crome' || nm === 'Crom' || nm === 'crom' || nm === 'Crom_0' || nm === 'crm_frame') {
         m.roughness = 0.18
         m.metalness = 0.92

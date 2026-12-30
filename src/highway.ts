@@ -113,11 +113,9 @@ export function highwayProps(prop: Prop, start: number, end: number) {
   }
   const toll = place(TOLL)
   if (toll !== null) {
-    // Physical GLB Indian Highway Toll Plaza renders at TOLL; keep lane stop bars &
-    // lightweight metadata props for compatibility and clean approach striping.
+    // Physical GLB Indian Highway Toll Plaza renders at TOLL; keep lane stop bars cleanly aligned.
     const add = frame(toll, 0)
     const lanes = width(toll) * 2
-    add('tollSign', 0, 7.6, 11.4, 18.0, 1.35, 0.14)
     add('stripe', 0, 0.04, 11.8, lanes, 0.03, 0.38)
     add('stripe', 0, 0.04, -11.8, lanes, 0.03, 0.38)
     add('rubber', 0, 0.055, 7.2, lanes - 0.2, 0.1, 0.45)
