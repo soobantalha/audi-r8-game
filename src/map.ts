@@ -1,7 +1,20 @@
 import type { Object3D } from 'three'
-import {tracks,trail,junction,ramp} from './network'
+import { beaches, sandRoute, tracks, trail, junction, ramp } from './network'
 import { road, length, locations, clamp, spur, width } from './route'
-import { activeHome, homeAt, residences, driveway, overlooks, districts, lane, bay, onLane, entries, district, wrap } from './places'
+import {
+  activeHome,
+  homeAt,
+  residences,
+  driveway,
+  overlooks,
+  districts,
+  lane,
+  bay,
+  onLane,
+  entries,
+  district,
+  wrap,
+} from './places'
 import { data } from './state'
 import { Vehicle } from './vehicle'
 const poiTone = (kind: string) => {
@@ -25,7 +38,7 @@ const poiMark = (kind: string) =>
             ? '€'
             : ''
 export class Atlas {
-  houses:{x:number;y:number;index:number;s:number}[]=[]
+  houses: { x: number; y: number; index: number; s: number }[] = []
   zoom = 1
   dx = 0
   dy = 0
@@ -33,12 +46,12 @@ export class Atlas {
   site = -1
   sideRoad = false
   focus: number | null = null
-  points: { x: number; y: number; s: number; side: boolean; branch?:'ramp'|'trail' }[] = []
-  branch?:'ramp'|'trail'
-  scenic=false
+  points: { x: number; y: number; s: number; side: boolean; branch?: 'ramp' | 'trail' | 'sand' }[] = []
+  branch?: 'ramp' | 'trail' | 'sand'
+  scenic = false
   choose(s: number, site = -1, side = false) {
-    this.branch=undefined
-    this.scenic=false
+    this.branch = undefined
+    this.scenic = false
     this.site = site
     this.sideRoad = site >= 0 || side
     this.waypoint = s
@@ -47,62 +60,82 @@ export class Atlas {
     this.zoom = site < 0 ? 12 : 42
   }
   clear() {
-    this.branch=undefined
-    this.scenic=false
+    this.branch = undefined
+    this.scenic = false
     this.waypoint = null
     this.site = -1
     this.sideRoad = false
   }
-  get home(){return this.site>=0&&this.waypoint!==null?homeAt(this.waypoint):undefined}
+  get home() {
+    return this.site >= 0 && this.waypoint !== null ? homeAt(this.waypoint) : undefined
+  }
   targetD(s: number) {
-    if(this.branch==='ramp')return ramp(s)
-    if(this.branch==='trail')return trail(s)
-    if(this.scenic&&(ramp(s)||trail(s)||spur(s)))return ramp(s)||trail(s)||spur(s)
+    if (this.branch === 'sand') return sandRoute(s)
+    if (this.branch === 'ramp') return ramp(s)
+    if (this.branch === 'trail') return trail(s)
+    if (this.scenic && sandRoute(s)) return sandRoute(s)
+    if (this.scenic && (ramp(s) || trail(s) || spur(s))) return ramp(s) || trail(s) || spur(s)
     if (!this.sideRoad || this.waypoint === null || district(s) !== district(this.waypoint)) return 0
-    const h=this.home
-    if(h&&wrap(s)>=h.entry&&wrap(s)<=h.exit)return driveway(s,h)
+    const h = this.home
+    if (h && wrap(s) >= h.entry && wrap(s) <= h.exit) return driveway(s, h)
     return this.site < 0
       ? lane(s)
       : lane(s) + (bay(s) - lane(s)) * clamp((21 - Math.abs(s - this.waypoint)) / 17)
   }
-  hasAlternative(v:Vehicle){
-    if(this.waypoint===null||this.branch)return false
-    const base=v.s-wrap(v.s),a=Math.min(v.s,this.waypoint)-base,b=Math.max(v.s,this.waypoint)-base
-    return [[480,912],[junction-448,junction+448],...tracks].some(([l,r])=>a<l&&b>r)
+  hasAlternative(v: Vehicle) {
+    if (this.waypoint === null || this.branch) return false
+    const base = v.s - wrap(v.s),
+      a = Math.min(v.s, this.waypoint) - base,
+      b = Math.max(v.s, this.waypoint) - base
+    return [[480, 912], [junction - 448, junction + 448], ...tracks, ...beaches].some(
+      ([l, r]) => a < l && b > r,
+    )
   }
-  remaining(v:Vehicle){
-    const dest=this.waypoint
-    if(dest===null)return 0
-    const exit=this.junction(v)
-    const delta=dest-v.s
-    let total=0
-    const n= Math.min(128,Math.max(1,Math.ceil(Math.abs(delta)/5)))
-    let prev={x:v.x,y:v.y,z:v.z}
-    if(exit!==null)return Math.abs(exit-v.s)+Math.abs(dest-exit)
-    const drive=activeHome(v.s,v.d)
-    for(let i=1;i<=n;i++){
-      const s=v.s+delta*i/n
-      const d=this.targetD(s)||(drive&&wrap(s)>drive.entry&&wrap(s)<drive.exit?driveway(s,drive):
-        district(v.s)&&district(s)===district(v.s)&&onLane(v.s,v.d)?lane(s):0)
-      const p=road(s,d)
-      total+=Math.hypot(p.x-prev.x,p.y-prev.y,p.z-prev.z)
-      prev=p
+  remaining(v: Vehicle) {
+    const dest = this.waypoint
+    if (dest === null) return 0
+    const exit = this.junction(v)
+    const delta = dest - v.s
+    let total = 0
+    const n = Math.min(128, Math.max(1, Math.ceil(Math.abs(delta) / 5)))
+    let prev = { x: v.x, y: v.y, z: v.z }
+    if (exit !== null) return Math.abs(exit - v.s) + Math.abs(dest - exit)
+    const drive = activeHome(v.s, v.d)
+    for (let i = 1; i <= n; i++) {
+      const s = v.s + (delta * i) / n
+      const d =
+        this.targetD(s) ||
+        (drive && wrap(s) > drive.entry && wrap(s) < drive.exit
+          ? driveway(s, drive)
+          : district(v.s) && district(s) === district(v.s) && onLane(v.s, v.d)
+            ? lane(s)
+            : 0)
+      const p = road(s, d)
+      total += Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z)
+      prev = p
     }
     return total
   }
   // Drivers on opposite branches must go through one of the two junctions.
-  junction(v:Vehicle){
-    const goal=this.waypoint,zone=district(v.s)
-    if(goal===null||!zone||zone!==district(goal)||Math.abs(goal-v.s)>1140)return null
-    const base=v.s-wrap(v.s)
-    const village=onLane(v.s,v.d)
-    if(lane(v.s)<-7&&lane(goal)<-7&&village!==this.sideRoad){
-      const mid=base+zone[0]
-      return mid+((v.s+goal)*.5<mid?-528:528)
+  junction(v: Vehicle) {
+    const goal = this.waypoint,
+      zone = district(v.s)
+    if (goal === null || !zone || zone !== district(goal) || Math.abs(goal - v.s) > 1140) return null
+    const base = v.s - wrap(v.s)
+    const village = onLane(v.s, v.d)
+    if (lane(v.s) < -7 && lane(goal) < -7 && village !== this.sideRoad) {
+      const mid = base + zone[0]
+      return mid + ((v.s + goal) * 0.5 < mid ? -528 : 528)
     }
-    const home=this.home
-    if(home&&village&&!activeHome(v.s,v.d)&&wrap(v.s)>home.entry+12&&wrap(v.s)<home.exit-12){
-      return base+(wrap(v.s)<home.s?home.entry:home.exit)
+    const home = this.home
+    if (
+      home &&
+      village &&
+      !activeHome(v.s, v.d) &&
+      wrap(v.s) > home.entry + 12 &&
+      wrap(v.s) < home.exit - 12
+    ) {
+      return base + (wrap(v.s) < home.s ? home.entry : home.exit)
     }
     return null
   }
@@ -124,11 +157,11 @@ export class Atlas {
       const target = district(goal)
       if (target && Math.abs(target[0] - u) < 710) hint = way === 1 ? '↖' : '↗'
     }
-    if(this.home&&onLane(v.s,v.d)&&!activeHome(v.s,v.d)&&distance<124)
-      hint=way===1?'↖':'↗'
-    if(this.scenic||this.branch){
-      const next=this.targetD(v.s+way*55)
-      if(Math.abs(next)>5&&Math.abs(v.d)<5)hint=next*way<0?'↖':'↗'
+    if (this.home && onLane(v.s, v.d) && !activeHome(v.s, v.d) && distance < 124)
+      hint = way === 1 ? '↖' : '↗'
+    if (this.scenic || this.branch) {
+      const next = this.targetD(v.s + way * 55)
+      if (Math.abs(next) > 5 && Math.abs(v.d) < 5) hint = next * way < 0 ? '↖' : '↗'
     }
     const name =
       this.site < 0
@@ -189,7 +222,7 @@ export class Atlas {
         c.stroke()
       }
       this.points = []
-      this.houses=[]
+      this.houses = []
     }
     const path = (
       start: number,
@@ -205,28 +238,36 @@ export class Atlas {
       c.beginPath()
       for (let s = start; s <= end; s += mini || this.zoom > 18 ? 3 : 10) {
         const p = project(s, offset(s))
-        if(!mini){
-          if(offset===trail||offset===ramp)this.points.push({...p,side:false,branch:offset===trail?'trail':'ramp'})
-          else if(color==='#e3ebee'||offset===lane)this.points.push(p)
+        if (!mini) {
+          if (offset === sandRoute) this.points.push({ ...p, side: false, branch: 'sand' })
+          else if (offset === trail || offset === ramp)
+            this.points.push({ ...p, side: false, branch: offset === trail ? 'trail' : 'ramp' })
+          else if (color === '#e3ebee' || offset === lane) this.points.push(p)
         }
         c.lineTo(p.x, p.y)
       }
       c.stroke()
     }
-    if(!mini) {
-      path(base+10080,base+16320,'#307b91',Math.max(3,22*k),()=>23)
-      path(base+18400,base+26400,'#275a72',Math.max(5,116*k),()=>89)
+    if (!mini) {
+      path(base + 10080, base + 16320, '#307b91', Math.max(3, 22 * k), () => 23)
+      path(base + 18400, base + 26400, '#275a72', Math.max(5, 116 * k), () => 89)
     }
-    for(const [a,b] of tracks)if(!mini||Math.abs(wrap(v.s)-(a+b)/2)<680)path(base+a,base+b,'#bc966a',mini?3.5:2.5,trail)
-    if(!mini||Math.abs(wrap(v.s)-junction)<700)path(base+junction-448,base+junction+448,'#aebbc9',mini?4.2:3,ramp)
+    for (const [a, b] of beaches)
+      if (!mini || Math.abs(wrap(v.s) - (a + b) / 2) < 610)
+        path(base + a, base + b, '#efc88e', mini ? 3.7 : 2.7, sandRoute)
+    for (const [a, b] of tracks)
+      if (!mini || Math.abs(wrap(v.s) - (a + b) / 2) < 680)
+        path(base + a, base + b, '#bc966a', mini ? 3.5 : 2.5, trail)
+    if (!mini || Math.abs(wrap(v.s) - junction) < 700)
+      path(base + junction - 448, base + junction + 448, '#aebbc9', mini ? 4.2 : 3, ramp)
     path(mini ? v.s - 225 : base - 200, mini ? v.s + 260 : base + length + 220, '#e3ebee', mini ? 5.5 : 5)
     for (const [a] of districts) {
       if (mini && Math.abs(wrap(v.s) - a) > 820) continue
       path(base + a - 560, base + a + 560, '#aebbc9', 3.25, lane)
     }
-    for(const h of residences){
-      if(mini?Math.abs(wrap(v.s)-h.s)>210:this.zoom<6)continue
-      path(base+h.entry,base+h.exit,'#e6cc9a',mini?2.6:2.4,s=>driveway(s,h))
+    for (const h of residences) {
+      if (mini ? Math.abs(wrap(v.s) - h.s) > 210 : this.zoom < 6) continue
+      path(base + h.entry, base + h.exit, '#e6cc9a', mini ? 2.6 : 2.4, (s) => driveway(s, h))
     }
     for (const [a, name] of overlooks) {
       if (mini ? Math.abs(wrap(v.s) - a) > 132 : this.zoom < 7) continue
@@ -245,25 +286,48 @@ export class Atlas {
     }
     for (const [a, name, kind] of entries) {
       if (mini ? Math.abs(wrap(v.s) - a) > 140 : this.zoom < 6) continue
-      const home=homeAt(a),p=project(base+a,home?.top??bay(a))
-      if(p.x< -60||p.y<0||p.x>w+60||p.y>h)continue
-      if(home){
-        if(!mini)this.houses.push({...p,index:home.index})
-        c.fillStyle='#f2d09c'
-        c.beginPath();c.moveTo(p.x-7,p.y);c.lineTo(p.x,p.y-7);c.lineTo(p.x+7,p.y);c.fill()
-        c.fillRect(p.x-5,p.y-1,10,7)
-        c.fillStyle='#2b241d';c.fillRect(p.x-1.5,p.y+1,3,5)
-      }else if(!mini){
-        c.fillStyle=poiTone(kind)
-        c.beginPath();c.moveTo(p.x,p.y-8);c.lineTo(p.x+8,p.y);c.lineTo(p.x,p.y+8);c.lineTo(p.x-8,p.y);c.closePath();c.fill()
-        c.strokeStyle='#10191d';c.lineWidth=1.6;c.stroke()
-        const mark=poiMark(kind)
-        if(mark){c.fillStyle='#12171c';c.textAlign='center';c.font='bold 10px Inter,Arial';c.fillText(mark,p.x,p.y+3.6)}
-      }else{
-        c.fillStyle=poiTone(kind);c.fillRect(p.x-5,p.y-5,10,10)
-        c.fillStyle='white';c.textAlign='center';c.font='bold 8px Inter,Arial';c.fillText(poiMark(kind)||'P',p.x,p.y+3)
+      const home = homeAt(a),
+        p = project(base + a, home?.top ?? bay(a))
+      if (p.x < -60 || p.y < 0 || p.x > w + 60 || p.y > h) continue
+      if (home) {
+        if (!mini) this.houses.push({ ...p, index: home.index })
+        c.fillStyle = '#f2d09c'
+        c.beginPath()
+        c.moveTo(p.x - 7, p.y)
+        c.lineTo(p.x, p.y - 7)
+        c.lineTo(p.x + 7, p.y)
+        c.fill()
+        c.fillRect(p.x - 5, p.y - 1, 10, 7)
+        c.fillStyle = '#2b241d'
+        c.fillRect(p.x - 1.5, p.y + 1, 3, 5)
+      } else if (!mini) {
+        c.fillStyle = poiTone(kind)
+        c.beginPath()
+        c.moveTo(p.x, p.y - 8)
+        c.lineTo(p.x + 8, p.y)
+        c.lineTo(p.x, p.y + 8)
+        c.lineTo(p.x - 8, p.y)
+        c.closePath()
+        c.fill()
+        c.strokeStyle = '#10191d'
+        c.lineWidth = 1.6
+        c.stroke()
+        const mark = poiMark(kind)
+        if (mark) {
+          c.fillStyle = '#12171c'
+          c.textAlign = 'center'
+          c.font = 'bold 10px Inter,Arial'
+          c.fillText(mark, p.x, p.y + 3.6)
+        }
+      } else {
+        c.fillStyle = poiTone(kind)
+        c.fillRect(p.x - 5, p.y - 5, 10, 10)
+        c.fillStyle = 'white'
+        c.textAlign = 'center'
+        c.font = 'bold 8px Inter,Arial'
+        c.fillText(poiMark(kind) || 'P', p.x, p.y + 3)
       }
-      c.fillStyle='white'
+      c.fillStyle = 'white'
       if (!mini && this.zoom >= 16) {
         c.textAlign = 'right'
         c.font = 'bold 11px Inter'
@@ -322,17 +386,18 @@ export class Atlas {
           offset,
         )
       }
-      const currentHome=activeHome(v.s,v.d)
-      const fromCar=(s:number)=>{
-        if(currentHome&&wrap(s)>=currentHome.entry&&wrap(s)<=currentHome.exit)return driveway(s,currentHome)
-        return current&&district(s)===current?lane(s):0
+      const currentHome = activeHome(v.s, v.d)
+      const fromCar = (s: number) => {
+        if (currentHome && wrap(s) >= currentHome.entry && wrap(s) <= currentHome.exit)
+          return driveway(s, currentHome)
+        return current && district(s) === current ? lane(s) : 0
       }
       if (exit !== null) {
-        segment(v.s,exit,fromCar)
+        segment(v.s, exit, fromCar)
         segment(exit, goal, (s) => this.targetD(s))
       } else
         segment(v.s, goal, (s) => {
-          return this.targetD(s)||fromCar(s)
+          return this.targetD(s) || fromCar(s)
         })
       c.beginPath()
       c.arc(p.x, p.y, 8, 0, Math.PI * 2)
@@ -342,10 +407,10 @@ export class Atlas {
     // Live traffic dots in their lane colours.
     for (const g of traffic) {
       if (!g.visible) continue
-      const u = g.userData as { s: number; dir: number;d?:number }
+      const u = g.userData as { s: number; dir: number; d?: number }
       const rel = Math.abs(u.s - v.s)
       if (mini ? rel > 280 : rel > 1600) continue
-      const tp = project(u.s, u.d??u.dir * width(u.s) * 0.47)
+      const tp = project(u.s, u.d ?? u.dir * width(u.s) * 0.47)
       c.fillStyle = u.dir > 0 ? '#ffe2b0' : '#9ed9ff'
       c.beginPath()
       c.arc(tp.x, tp.y, mini ? 2.2 : 3, 0, Math.PI * 2)
@@ -408,15 +473,18 @@ export class Atlas {
   }
   set(x: number, y: number) {
     let best = Infinity
-    for(const {x:px,y:py,index,s} of this.houses){
-      if(Math.hypot(x-px,y-py)<11){this.choose(s,index);return}
+    for (const { x: px, y: py, index, s } of this.houses) {
+      if (Math.hypot(x - px, y - py) < 11) {
+        this.choose(s, index)
+        return
+      }
     }
     for (const p of this.points) {
       const d = Math.hypot(x - p.x, y - p.y)
       if (d < best) {
         this.site = -1
-        this.scenic=false
-        this.branch=p.branch
+        this.scenic = false
+        this.branch = p.branch
         this.sideRoad = p.side
         this.waypoint = p.s
         best = d

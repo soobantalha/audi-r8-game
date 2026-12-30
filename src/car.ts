@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { data,mobile } from './state'
+import { data, mobile } from './state'
 import { Vehicle } from './vehicle'
 import { fx } from './fx'
 export const tex = new T.TextureLoader()
@@ -111,6 +111,7 @@ export class Car {
     metalness: 0.2,
   })
   private fortScene?: T.Group
+  private dashboard: { pivot: T.Group; axis: T.Vector3; name: string }[] = []
 
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -225,9 +226,13 @@ export class Car {
     box(this.r8, plateMat, 0.51, 0.111, 0.026, 0, 0.467, 2.22)
     const shadow = canvasMap(128, 256),
       c = shadow.ctx
-    c.filter = 'blur(8px)'
-    c.fillStyle = 'black'
-    c.fillRect(19, 19, 90, 218)
+    const shade = c.createRadialGradient(64, 64, 17, 64, 64, 64)
+    shade.addColorStop(0, 'rgba(0,0,0,.98)')
+    shade.addColorStop(0.68, 'rgba(0,0,0,.7)')
+    shade.addColorStop(1, 'rgba(0,0,0,0)')
+    c.scale(1, 2)
+    c.fillStyle = shade
+    c.fillRect(0, 0, 128, 128)
     const blob = new T.Mesh(
       new T.PlaneGeometry(2.94, 5.65),
       new T.MeshBasicMaterial({
@@ -251,27 +256,50 @@ export class Car {
     this.fortScene = scene
     const holder = new T.Group()
     holder.rotation.y = Math.PI
-    holder.position.set(0,-.012,-.25)
+    holder.position.set(0, -0.012, -0.25)
     holder.add(scene)
     this.fortuner.add(holder)
     scene.traverse((o) => {
       if (!(o instanceof T.Mesh)) return
       const m = o.material as T.MeshStandardMaterial
       if (m.name === 'body' || m.name === 'carpaint') o.material = this.paint
-      else if(m.name==='windows_glass')o.material=this.glass
-      else if(m.name==='r_glass'){ m.depthWrite=false;m.roughness=.16;m.metalness=.14 }
-      else if(m.name==='Material_18'||m.name==='tire'){m.roughness=.86;m.metalness=0}
-      else if(m.name==='chrome'){m.roughness=.2;m.metalness=.94}
-      else if(m.name.includes('leather')){m.roughness=.66;m.metalness=0}
-      else if (m.name === 'r_tailight') o.material = this.rear
-      else if (m.name === 'indicator_signal' || m.name === 'indicator_arrow' || m.name === 'ind_tailighjt')
+      else if (m.name === 'windows_glass') o.material = this.glass
+      else if (m.name === 'r_glass') {
+        m.depthWrite = false
+        m.roughness = 0.16
+        m.metalness = 0.14
+      } else if (m.name === 'Material_18' || m.name === 'tire') {
+        m.roughness = 0.86
+        m.metalness = 0
+      } else if (m.name === 'chrome') {
+        m.roughness = 0.2
+        m.metalness = 0.94
+      } else if (m.name.includes('leather')) {
+        m.roughness = 0.66
+        m.metalness = 0
+      } else if (m.name === 'r_tailight') o.material = this.rear
+      else if (m.name === 'indicator_arrow') {
+        m.emissive.set('#d63d29')
+        m.emissiveIntensity = 0.51
+      } else if (m.name === 'indicator_signal' || m.name === 'ind_tailighjt')
         o.material = this.indicatorMat
-      else if(m.transparent)m.depthWrite=false
-      if(m.map)m.map.anisotropy=mobile?4:8
+      else if (m.transparent) m.depthWrite = false
+      if (m.map) m.map.anisotropy = mobile ? 4 : 8
       o.castShadow = !(o.material as T.MeshStandardMaterial).transparent
       o.receiveShadow = true
     })
     this.fortuner.updateMatrixWorld(true)
+    for (const name of ['STEER_HR', 'ARROW_RPM', 'ARROW_SPEED']) {
+      const node = scene.getObjectByName(name)
+      if (!node) continue
+      const pivot = new T.Group()
+      const wheel = name === 'STEER_HR'
+      if (wheel) pivot.position.set(0.367, 1.163, -0.463)
+      else pivot.position.set(name === 'ARROW_RPM' ? 0.277 : 0.458, 1.175, -0.731)
+      this.fortuner.add(pivot)
+      pivot.attach(node)
+      this.dashboard.push({ name, pivot, axis: new T.Vector3(0, wheel ? 0.37 : 0.26, 1).normalize() })
+    }
     const names = ['WHEEL_LF', 'WHEEL_RF', 'WHEEL_LR', 'WHEEL_RR']
     for (const name of names) {
       const wheel = scene.getObjectByName(name)
@@ -280,10 +308,10 @@ export class Car {
       const pivot = new T.Group()
       pivot.position.copy(p)
       this.fortuner.add(pivot)
-      const rotor=new T.Group()
+      const rotor = new T.Group()
       pivot.add(rotor)
       rotor.attach(wheel)
-      this.fWheels.push({pivot,wheel:rotor,baseY:.351})
+      this.fWheels.push({ pivot, wheel: rotor, baseY: 0.351 })
     }
     // Rear plate.
     box(this.fortuner, plateMat, 0.56, 0.125, 0.024, 0, 1.027, 2.34)
@@ -349,6 +377,16 @@ export class Car {
     this.root.rotation.set(garage ? 0 : v.pitch, garage ? turn : -v.heading, garage ? 0 : v.roll, 'YXZ')
     this.body.position.y = garage ? 0 : Math.sin((t * v.rpm) / 16) * 0.0008
     const fort = this.fortuner.visible
+    if (fort)
+      for (const { name, pivot, axis } of this.dashboard) {
+        const angle =
+          name === 'STEER_HR'
+            ? v.steer * 7.7
+            : name === 'ARROW_RPM'
+              ? (v.rpm / 6000) * 4.35
+              : Math.min(1, (Math.abs(v.speed) * 3.6) / 200) * 4.35
+        pivot.quaternion.setFromAxisAngle(axis, garage ? 0 : -angle)
+      }
     this.steering.rotation.z = garage ? 0 : -v.steer * 5.5
     this.wheel.forEach((w, i) => {
       w.rotation.x = garage ? 0 : v.spin
@@ -361,16 +399,21 @@ export class Car {
           : 0
       this.axle[i].position.y = 0.313 - (garage ? 0 : v.spring[i])
     })
-    this.fWheels.forEach((w,i)=>{
-      w.pivot.position.y=w.baseY-(garage?0:v.spring[i])
-      w.pivot.rotation.y=i<2&&!garage ? -Math.atan2(2.694*Math.sin(v.steer),2.694*Math.cos(v.steer)-w.pivot.position.x*Math.sin(v.steer)) : 0
-      w.wheel.rotation.x=garage?0:v.spin
+    this.fWheels.forEach((w, i) => {
+      w.pivot.position.y = w.baseY - (garage ? 0 : v.spring[i])
+      w.pivot.rotation.y =
+        i < 2 && !garage
+          ? -Math.atan2(
+              2.694 * Math.sin(v.steer),
+              2.694 * Math.cos(v.steer) - w.pivot.position.x * Math.sin(v.steer),
+            )
+          : 0
+      w.wheel.rotation.x = garage ? 0 : v.spin
     })
     this.head.emissiveIntensity = light || garage ? 4 : 0.38
     this.rear.emissive.set('#fe0710')
     this.rear.emissiveIntensity = braking ? 5 : light ? 1.8 : 0.65
-    this.indicatorMat.emissiveIntensity =
-      indicator && t % 1 < 0.5 ? 3.2 : indicator ? 0.25 : 0.35
+    this.indicatorMat.emissiveIntensity = indicator && t % 1 < 0.5 ? 3.2 : indicator ? 0.25 : 0.35
     this.reverse.visible = v.speed < -0.1 && !garage
     this.ind.forEach((m, i) => (m.visible = indicator === i + 1 && t % 1 < 0.5 && !garage))
     this.lights.forEach((l) => (l.visible = light && !garage))

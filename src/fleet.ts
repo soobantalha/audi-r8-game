@@ -1,4 +1,4 @@
-import type {Driver} from './traffic'
+import type { Driver } from './traffic'
 import * as T from 'three'
 import { mat, box } from './car'
 
@@ -38,7 +38,14 @@ function lamp(
   group.add(m)
 }
 
-function wheel(group: T.Group, material: T.Material, x: number, y: number, z: number, geometry = wheelGeo) {
+function wheel(
+  group: T.Group,
+  material: T.Material,
+  x: number,
+  y: number,
+  z: number,
+  geometry = wheelGeo,
+) {
   const m = new T.Mesh(geometry, material)
   m.position.set(x, y, z)
   m.castShadow = true
@@ -67,8 +74,28 @@ export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
     return m
   }
   const kinds: AgentKind[] = [
-    'car', 'suv', 'truck', 'car', 'van', 'bus', 'moto', 'car', 'suv', 'truck', 'car',
-    'van', 'bus', 'moto', 'car', 'suv', 'truck', 'car', 'van', 'bus', 'car', 'suv',
+    'car',
+    'suv',
+    'truck',
+    'car',
+    'van',
+    'bus',
+    'moto',
+    'car',
+    'suv',
+    'truck',
+    'car',
+    'van',
+    'bus',
+    'moto',
+    'car',
+    'suv',
+    'truck',
+    'car',
+    'van',
+    'bus',
+    'car',
+    'suv',
   ]
   kinds.forEach((kind, i) => {
     const g = new T.Group()
@@ -82,13 +109,13 @@ export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
         // Real Toyota Fortuner model for SUV traffic. Its source faces +Z.
         const holder = new T.Group()
         holder.rotation.y = Math.PI
-        holder.position.set(0,-.01,-.25)
+        holder.position.set(0, -0.01, -0.25)
         const model = fortuner.clone(true)
         model.traverse((o) => {
           if (!(o instanceof T.Mesh)) return
           o.castShadow = o.receiveShadow = true
           const m = o.material as T.MeshStandardMaterial
-          if (m.name === 'body'||m.name==='carpaint') o.material = paint(color)
+          if (m.name === 'body' || m.name === 'carpaint') o.material = paint(color)
           else if (m.name === 'windows_glass') o.material = glass
           else m.side = T.DoubleSide
         })
@@ -134,8 +161,7 @@ export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
       box(g, glass, 2.6, 0.95, 9.0, 0, 2.55, 0.2)
       box(g, paint('#d9d8d2'), 2.6, 0.28, 10.6, 0, 3.5, 0)
       box(g, steel, 2.4, 0.35, 10.2, 0, 0.78, 0)
-      for (const z of [-3.6, 3.4])
-        for (const side of [-1, 1]) wheel(g, rubber, side * 1.2, 0.5, z)
+      for (const z of [-3.6, 3.4]) for (const side of [-1, 1]) wheel(g, rubber, side * 1.2, 0.5, z)
       box(g, glass, 2.2, 1.15, 0.08, 0, 2.35, -5.32)
       for (const side of [-1, 1]) {
         lamp(g, head, 0.5, 0.17, side * 0.82, 1.0, -5.32, true)
@@ -159,7 +185,8 @@ export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
       lamp(g, tail, 0.18, 0.1, 0, 0.92, 1.08, false)
       lamp(g, ind, 0.1, 0.08, 0, 0.84, 1.085, false)
     }
-    const pace = kind === 'truck' || kind === 'bus' ? 0.76 : kind === 'moto' ? 1.08 : 0.92 + (i % 5) * 0.035
+    const pace =
+      kind === 'truck' || kind === 'bus' ? 0.76 : kind === 'moto' ? 1.08 : 0.92 + (i % 5) * 0.035
     const data: TrafficData = {
       s: 0,
       dir: i % 2 ? -1 : 1,

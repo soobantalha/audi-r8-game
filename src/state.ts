@@ -47,7 +47,7 @@ export const bindings = {
   photo: 'KeyT',
   up: 'KeyX',
   down: 'KeyZ',
-  horn:'KeyH',
+  horn: 'KeyH',
 }
 export const stock = {
   model: 0,
@@ -157,11 +157,11 @@ export function parse(raw: string) {
   for (const k of ['paint', 'rims', 'leather', 'brakes', 'led'] as const)
     if (!/^#[0-9a-f]{6}$/i.test(v.car[k])) v.car[k] = stock[k]
   // Retired destination modes resume at the same spot in the shared world.
-  if([7,8,9].includes(v.run.mode)){
-    Object.assign(v.run,{mode:0,gate:0,penalty:0,time:0})
+  if ([7, 8, 9].includes(v.run.mode)) {
+    Object.assign(v.run, { mode: 0, gate: 0, penalty: 0, time: 0 })
   }
-  v.completed=v.completed.filter(i=>Number.isInteger(i)&&modes[i]?.end)
-  v.achieved=v.achieved.filter(i=>i<6)
+  v.completed = v.completed.filter((i) => Number.isInteger(i) && modes[i]?.end)
+  v.achieved = v.achieved.filter((i) => i < 6)
   if (
     !Number.isInteger(v.run.mode) ||
     !modes[v.run.mode] ||
@@ -177,12 +177,12 @@ export function parse(raw: string) {
   v.car.wheels = Math.round(clamp(v.car.wheels))
   v.car.finish = Math.round(clamp(v.car.finish, 0, 3))
   v.car.model = Math.round(clamp(v.car.model, 0, 1))
-  if(!obj.geography){
-    const added=new Set([4674,9060,15200,15680,26890,31114])
-    const previous=locations.map(([s],i)=>({s,i})).filter(p=>!added.has(p.s))
-    v.discovered=v.discovered.map(i=>previous[i]?.i??-1)
+  if (!obj.geography) {
+    const added = new Set([4674, 9060, 15200, 15680, 18532, 20268, 26890, 31114])
+    const previous = locations.map(([s], i) => ({ s, i })).filter((p) => !added.has(p.s))
+    v.discovered = v.discovered.map((i) => previous[i]?.i ?? -1)
   }
-  v.geography=3
+  v.geography = 3
   v.discovered = v.discovered.filter((i) => Number.isInteger(i) && locations[i])
   v.best = modes.map((_, i) => v.best[i] || 0)
   return v

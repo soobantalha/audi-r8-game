@@ -1,6 +1,18 @@
-import {ramp,trail} from './network'
+import { ramp, trail } from './network'
 import { closeDirectory, showDirectory } from './destinations'
-import { activeHome, approach, bay, district, bearing, driveAngle, driveway, entries, homeAt, lane, onLane } from './places'
+import {
+  activeHome,
+  approach,
+  bay,
+  district,
+  bearing,
+  driveAngle,
+  driveway,
+  entries,
+  homeAt,
+  lane,
+  onLane,
+} from './places'
 import './style.css'
 import './salon.css'
 import './premium.css'
@@ -227,7 +239,14 @@ function drawMap() {
   atlas.draw($('#atlas'), car, false, undefined, sim?.world.traffic)
   $('#mapActions').innerHTML =
     atlas.waypoint !== null
-      ? (atlas.hasAlternative(car)?UI.round('scenic',atlas.scenic?'Use main road':'Use scenic route',atlas.scenic?'Mountain':'Route'):'')+UI.btn('clear', 'Clear pin') +
+      ? (atlas.hasAlternative(car)
+          ? UI.round(
+              'scenic',
+              atlas.scenic ? 'Use main road' : 'Use scenic route',
+              atlas.scenic ? 'Mountain' : 'Route',
+            )
+          : '') +
+        UI.btn('clear', 'Clear pin') +
         UI.btn('travel', 'Fast travel', 'MapPin') +
         UI.btn('navigate', 'Navigate', 'Navigation', 'primary')
       : UI.btn('center', 'Recenter', 'LocateFixed') + UI.btn('back', 'Back', 'ArrowLeft', 'primary')
@@ -251,9 +270,9 @@ function launch(j: number, s = modes[j].start, resume = false) {
   clean = 0
   if (!resume) {
     d.run = { valid: true, mode: j, s, d: 1.85, angle: 0, time: 0, gate: 0, penalty: 0 }
-    if(j===0&&s===modes[0].start){
-      run().d=lane(s)
-      run().angle=bearing(s)
+    if (j === 0 && s === modes[0].start) {
+      run().d = lane(s)
+      run().angle = bearing(s)
     }
     if (j === 6) {
       d.camera = 5
@@ -267,7 +286,8 @@ function launch(j: number, s = modes[j].start, resume = false) {
   sim.light = d.hour < 6 || d.hour >= 18
   sim.indicator = 0
   sim.world.traffic.forEach((t) => (t.userData.started = false))
-  sim.world.stream(s,car.d)
+  sim.world.obstacles.moving.length = 0
+  sim.world.stream(s, car.d)
   record()
   show('drive')
 }
@@ -298,13 +318,13 @@ function ready(action: string) {
 }
 function act(action: string) {
   if (!action) return
-  if(action==='customize'){
+  if (action === 'customize') {
     act('garage')
-    requestAnimationFrame(()=>document.querySelector('.swatches')?.scrollIntoView({block:'center'}))
+    requestAnimationFrame(() => document.querySelector('.swatches')?.scrollIntoView({ block: 'center' }))
     return
   }
   audio.init()
-  if(action!=='horn')audio.fx()
+  if (action !== 'horn') audio.fx()
   const [id, arg] = action.split('-')
   if (
     [
@@ -433,9 +453,9 @@ function act(action: string) {
       car.change(id === 'up' ? 1 : -1)
       break
     case 'reset':
-      const home=activeHome(car.s,car.d)
-      if(home)car.reset(car.s,driveway(car.s,home),driveAngle(car.s,home))
-      else if(onLane(car.s,car.d))car.reset(car.s,lane(car.s),bearing(car.s))
+      const home = activeHome(car.s, car.d)
+      if (home) car.reset(car.s, driveway(car.s, home), driveAngle(car.s, home))
+      else if (onLane(car.s, car.d)) car.reset(car.s, lane(car.s), bearing(car.s))
       else car.reset(car.s)
       sim.initCam = true
       if (checkpoints.length) run().penalty += 3
@@ -482,13 +502,13 @@ function act(action: string) {
       atlas.choose(
         locations[Number(arg)][0] + car.s - local(car.s),
         -1,
-        ['Village','City'].includes(locations[Number(arg)][2]),
+        ['Village', 'City'].includes(locations[Number(arg)][2]),
       )
       drawMap()
       break
     case 'scenic':
-      atlas.scenic=!atlas.scenic
-      setNotice(atlas.scenic?'Scenic route':'Main road')
+      atlas.scenic = !atlas.scenic
+      setNotice(atlas.scenic ? 'Scenic route' : 'Main road')
       drawMap()
       break
     case 'clear':
@@ -521,30 +541,33 @@ function act(action: string) {
       audio.music.pause()
       void audio.ctx?.suspend()
       window.close()
-      setTimeout(
-        () => setNotice('Your browser blocked window closing. Close this tab to exit.'),
-        240,
-      )
+      setTimeout(() => setNotice('Your browser blocked window closing. Close this tab to exit.'), 240)
       break
   }
 }
 function begin(action: string) {
   const [id, arg] = action.split('-')
-  if(id==='autoroute'){
+  if (id === 'autoroute') {
     atlas.clear()
-    launch(0,13064)
-  }else if (id === 'travel') {
+    launch(0, 13064)
+  } else if (id === 'travel') {
     const s = atlas.waypoint ?? 0
     const village = atlas.sideRoad
-    const house=atlas.site>=0?homeAt(s):undefined
-    const start=house?s-local(s)+approach(house):village?s-27:s
-    const branch=atlas.branch,offset=atlas.targetD(s),bend=Math.atan(atlas.targetD(s+1)-offset)
-    if(!house)atlas.clear()
-    launch(0,start)
-    if(branch){car.reset(s,offset,bend);sim.initCam=true;record()}
-    if(village){
-      car.reset(start,lane(start),bearing(start))
-      sim.initCam=true
+    const house = atlas.site >= 0 ? homeAt(s) : undefined
+    const start = house ? s - local(s) + approach(house) : village ? s - 27 : s
+    const branch = atlas.branch,
+      offset = atlas.targetD(s),
+      bend = Math.atan(atlas.targetD(s + 1) - offset)
+    if (!house) atlas.clear()
+    launch(0, start)
+    if (branch) {
+      car.reset(s, offset, bend)
+      sim.initCam = true
+      record()
+    }
+    if (village) {
+      car.reset(start, lane(start), bearing(start))
+      sim.initCam = true
       record()
     }
   } else if (id === 'navigate') {
@@ -700,23 +723,28 @@ function crash() {
     ?.playEffect('dual-rumble', { duration: 175, weakMagnitude: 0.35, strongMagnitude: 0.56 })
     .catch(() => {})
 }
-const prior=new Vehicle(),visual=new Vehicle()
-const poses=['x','y','z','pitch','roll','heading','spin','steer'] as const
-function interpolate(){
-  Object.assign(visual,car)
-  if(Math.abs(prior.s-car.s)<1&&Math.abs(prior.d-car.d)<1&&Math.abs(car.heading-prior.heading)<.5)
-    for(const k of poses)visual[k]=prior[k]+(car[k]-prior[k])*clamp(acc*120)
+const prior = new Vehicle(),
+  visual = new Vehicle()
+const poses = ['x', 'y', 'z', 'pitch', 'roll', 'heading', 'spin', 'steer'] as const
+function interpolate() {
+  Object.assign(visual, car)
+  if (
+    Math.abs(prior.s - car.s) < 1 &&
+    Math.abs(prior.d - car.d) < 1 &&
+    Math.abs(car.heading - prior.heading) < 0.5
+  )
+    for (const k of poses) visual[k] = prior[k] + (car[k] - prior[k]) * clamp(acc * 120)
   return visual
 }
 function step(h: number) {
-  Object.assign(prior,car)
+  Object.assign(prior, car)
   if (countdown > 0) {
     countdown = Math.max(0, countdown - h)
     return
   }
   const s0 = car.s,
     before = car.travel
-  if (car.step(h, driveInput, d, sim.wet, sim.snow,sim.world.obstacles)) crash()
+  if (car.step(h, driveInput, d, sim.wet, sim.snow, sim.world.obstacles)) crash()
   run().time += h
   d.distance += car.travel - before
   clean += car.travel - before
@@ -735,9 +763,9 @@ function step(h: number) {
   if (d.dynamic && Math.floor(run().time / 135) !== Math.floor((run().time - h) / 135))
     d.weather = Math.floor(Math.random() * weather.length)
   const cp = checkpoints[run().gate]
-  if(cp&&car.s>=cp.s){
-    if(mode()===5){
-      if(Math.abs(car.d-cp.d)>1.33){
+  if (cp && car.s >= cp.s) {
+    if (mode() === 5) {
+      if (Math.abs(car.d - cp.d) > 1.33) {
         run().penalty += 3
         setNotice('Missed cones  ·  +3 s')
       }
@@ -754,8 +782,8 @@ function step(h: number) {
   }
   if (
     atlas.waypoint !== null &&
-    (!atlas.branch||Math.abs(car.d-atlas.targetD(car.s))<5)&&
-    (atlas.site<0||Math.abs(car.d-(homeAt(atlas.waypoint)?.top??bay(atlas.waypoint)))<6) &&
+    (!atlas.branch || Math.abs(car.d - atlas.targetD(car.s)) < 5) &&
+    (atlas.site < 0 || Math.abs(car.d - (homeAt(atlas.waypoint)?.top ?? bay(atlas.waypoint))) < 6) &&
     Math.abs(car.s - atlas.waypoint) < 10 &&
     (!atlas.sideRoad || onLane(car.s, car.d))
   ) {
@@ -779,18 +807,18 @@ function updateHUD() {
     next = checkpoints[run().gate]
   $('#speed').textContent = String(speed).padStart(3, '0')
   $('#gear').textContent = car.speed < -0.12 ? 'R' : String(car.gear)
-  $('.rev b').style.width = car.rpm / (car.suv?46:86.5) + '%'
+  $('.rev b').style.width = car.rpm / (car.suv ? 46 : 86.5) + '%'
   const speedArc = document.querySelector<SVGCircleElement>('#speedArc')
   if (speedArc)
     speedArc.style.strokeDashoffset = String(100 - clamp((Math.abs(car.speed) * 3.6) / 300) * 100)
   const rpmArc = document.querySelector<SVGCircleElement>('#rpmArc')
   if (rpmArc) {
-    rpmArc.style.strokeDashoffset = String(100 - clamp(car.rpm / (car.suv?4600:8650)) * 100)
-    rpmArc.classList.toggle('red', car.rpm > (car.suv?3900:7000))
+    rpmArc.style.strokeDashoffset = String(100 - clamp(car.rpm / (car.suv ? 4600 : 8650)) * 100)
+    rpmArc.classList.toggle('red', car.rpm > (car.suv ? 3900 : 7000))
   }
   $('#region').textContent = onSpur(car.s, car.d)
     ? 'Serein Scenic Spur'
-    : (activeHome(car.s,car.d)?.name ?? district(car.s)?.[1] ?? region(car.s)[1])
+    : (activeHome(car.s, car.d)?.name ?? district(car.s)?.[1] ?? region(car.s)[1])
   $('#telemetry').textContent =
     Math.round(car.rpm) +
     ' RPM  ·  ' +
@@ -802,16 +830,23 @@ function updateHUD() {
   $('#weather').textContent =
     weather[d.weather] + '   ' + UI.clock() + '   ·   ' + (car.travel / 1000).toFixed(1) + ' km'
   const limit = document.querySelector('#limit')
-  if(limit){
-    const detour=trail(car.s)&&Math.abs(car.d-trail(car.s))<3
-    const slip=ramp(car.s)&&Math.abs(car.d-ramp(car.s))<4
-    limit.textContent=detour?'TRAIL':('LIMIT '+(slip?60:onLane(car.s,car.d)?30:limitAt(car.s)))
+  if (limit) {
+    const detour = trail(car.s) && Math.abs(car.d - trail(car.s)) < 3
+    const slip = ramp(car.s) && Math.abs(car.d - ramp(car.s)) < 4
+    limit.textContent =
+      car.surface === 'sand'
+        ? 'SAND'
+        : detour
+          ? 'TRAIL'
+          : 'LIMIT ' + (slip ? 60 : onLane(car.s, car.d) ? 30 : limitAt(car.s))
   }
   $('#count').textContent = countdown ? String(Math.ceil(countdown)) : ''
   document.querySelector('[data-act=leftSignal]')?.classList.toggle('active', sim.indicator === 1)
   document.querySelector('[data-act=rightSignal]')?.classList.toggle('active', sim.indicator === 2)
-  $('#mission').textContent=next
-    ? (run().gate+1+' / 6')+
+  $('#mission').textContent = next
+    ? run().gate +
+      1 +
+      ' / 6' +
       '  ·  ' +
       Math.ceil(Math.max(0, next.s - car.s)) +
       ' m  ·  ' +
@@ -1071,14 +1106,14 @@ function frame(now: number) {
   }
   if (
     sim.frame(
-      playing()?interpolate():car,
+      playing() ? interpolate() : car,
       dt,
       playing() ? 'drive' : screen === 'garage' ? 'garage' : 'photo',
       mode(),
       checkpoints[run().gate],
       playing() ? dt : 0,
     )
-  ){
+  ) {
     car.collide()
     crash()
   }

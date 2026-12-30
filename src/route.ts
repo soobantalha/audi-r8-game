@@ -1,5 +1,21 @@
-import { freeway,express,rampLevel,trailRise } from './network'
-import { residences,span, overlooks, turnout, district, lane, pad, villageWidth, bayHeight, markers, driveAt, driveway, driveHalf, yard, smooth } from './places'
+import { freeway, express, rampLevel, trailRise, beachAccess, shoreLevel } from './network'
+import {
+  residences,
+  span,
+  overlooks,
+  turnout,
+  district,
+  lane,
+  pad,
+  villageWidth,
+  bayHeight,
+  markers,
+  driveAt,
+  driveway,
+  driveHalf,
+  yard,
+  smooth,
+} from './places'
 export const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export function random(seed: number) {
@@ -23,7 +39,7 @@ export const locations = [
   [3310, 'Summit Lookout', 'Viewpoint'],
   [3800, 'Icefall Gallery', 'Tunnel'],
   [4180, 'Falcon Ridge', 'Descent'],
-  [4674,'Bois de la Croix','Trail'],
+  [4674, 'Bois de la Croix', 'Trail'],
   [4820, 'Pine Hollow', 'Forest'],
   [5280, 'Valley Run', 'Meadow'],
   ...markers,
@@ -97,7 +113,7 @@ const keys = [
   [9500, 0, 92],
   [9790, 0, 79],
   [9960, 0, 66],
-  [10020,0,61],
+  [10020, 0, 61],
   [10100, 8, 56],
   [10460, -23, 55],
   [10740, 21, 53],
@@ -196,31 +212,40 @@ for (let i = 0; i <= length; i++) {
 }
 // A shared height field keeps the tyres, terrace, landscape and road mesh
 // together. Blend to a level landing on the ridge, clear of the house steps.
-const profile=new Map<number,{center:number,y:number,slope:number}>()
-for(const h of residences){
-  const y=(s:number)=>{
-    const d=driveway(s,h)
-    const grade=samples[s].y-d*samples[s].bank-.009*Math.abs(d)+bayHeight(s,d)
-    const end=s<h.s?h.entry:h.exit
-    const t=smooth((Math.abs(s-end)-6)/(Math.abs(h.s-end)-17))
-    return mix(grade,samples[h.s].y+h.rise,t)
+const profile = new Map<number, { center: number; y: number; slope: number }>()
+for (const h of residences) {
+  const y = (s: number) => {
+    const d = driveway(s, h)
+    const grade = samples[s].y - d * samples[s].bank - 0.009 * Math.abs(d) + bayHeight(s, d)
+    const end = s < h.s ? h.entry : h.exit
+    const t = smooth((Math.abs(s - end) - 6) / (Math.abs(h.s - end) - 17))
+    return mix(grade, samples[h.s].y + h.rise, t)
   }
-  for(let s=h.entry+1;s<h.exit;s++){
-    const g=(driveway(s+1,h)-driveway(s-1,h))*.5
-    profile.set(s,{center:driveway(s,h),y:y(s),slope:.5*(y(s+1)-y(s-1))*g/(1+g*g)})
+  for (let s = h.entry + 1; s < h.exit; s++) {
+    const g = (driveway(s + 1, h) - driveway(s - 1, h)) * 0.5
+    profile.set(s, {
+      center: driveway(s, h),
+      y: y(s),
+      slope: (0.5 * (y(s + 1) - y(s - 1)) * g) / (1 + g * g),
+    })
   }
 }
-export function estateHeight(s:number,d:number,y:number){
-  if(d>=-28)return y
-  const h=driveAt(s)
-  if(!h)return y
-  const u=local(s),j=Math.floor(u),p=profile.get(j),q=profile.get(j+1)
-  if(!p||!q)return y
-  const t=u-j,c=mix(p.center,q.center,t)
-  const height=mix(p.y,q.y,t)+(d-c)*mix(p.slope,q.slope,t)
-  const blend=smooth((lane(s)-d-3)/Math.min(14,Math.max(7,lane(s)-c-4)))*
-    smooth((Math.min(u-h.entry,h.exit-u)-3)/13)
-  return mix(y,height,blend)
+export function estateHeight(s: number, d: number, y: number) {
+  if (d >= -28) return y
+  const h = driveAt(s)
+  if (!h) return y
+  const u = local(s),
+    j = Math.floor(u),
+    p = profile.get(j),
+    q = profile.get(j + 1)
+  if (!p || !q) return y
+  const t = u - j,
+    c = mix(p.center, q.center, t)
+  const height = mix(p.y, q.y, t) + (d - c) * mix(p.slope, q.slope, t)
+  const blend =
+    smooth((lane(s) - d - 3) / Math.min(14, Math.max(7, lane(s) - c - 4))) *
+    smooth((Math.min(u - h.entry, h.exit - u) - 3) / 13)
+  return mix(y, height, blend)
 }
 export function road(s: number, d = 0) {
   const l = local(s),
@@ -234,7 +259,17 @@ export function road(s: number, d = 0) {
   return {
     x: mix(p.x, q.x, t) + k * samples[length].x + Math.cos(a) * d,
     z: mix(p.z, q.z, t) + k * samples[length].z + Math.sin(a) * d,
-    y: estateHeight(s,d,mix(p.y,q.y,t)-d*bank-.009*Math.abs(d)+(d< -5?bayHeight(s,d)+rampLevel(s,d)+trailRise(s,d):0)),
+    y:
+      d > 5.6 && beachAccess(s)
+        ? shoreLevel(s, d, mix(p.y, q.y, t) - d * bank - 0.009 * d)
+        : estateHeight(
+            s,
+            d,
+            mix(p.y, q.y, t) -
+              d * bank -
+              0.009 * Math.abs(d) +
+              (d < -5 ? bayHeight(s, d) + rampLevel(s, d) + trailRise(s, d) : 0),
+          ),
     a,
     bank,
   }
@@ -255,7 +290,9 @@ export const bridge = (s: number) =>
   Math.abs(local(s) - 20960) < 104
 export const width = (s: number) =>
   (local(s) > 5600 ? (district(s) ? 4.2 : local(s) > 26500 ? 3.6 : 4.73) : 5.15) -
-  0.92 * clamp((road(s).y - 55) / 38)+freeway(s)*3.96+express(s)*6.35
+  0.92 * clamp((road(s).y - 55) / 38) +
+  freeway(s) * 3.96 +
+  express(s) * 6.35
 // Serein Scenic Spur runs over the water and rejoins the lakeside route.
 export function spur(s: number) {
   const u = local(s)
@@ -270,12 +307,14 @@ export function corridor(s: number, d: number) {
     if (!l) return [-main, high]
     const side = villageWidth(s) - 0.8
     let left = l - side - pad(s)
-    const h=d<l+2?driveAt(s):undefined
-    if(h){
-      const center=driveway(s,h), half=driveHalf(s,h)-.85
-      const min=center-half-5.7*yard(s,h),max=center+half+3.9*yard(s,h)
-      if(max>=left-1.75)left=Math.min(left,min)
-      else if(d<(left+max)*.5)return [min,max]
+    const h = d < l + 2 ? driveAt(s) : undefined
+    if (h) {
+      const center = driveway(s, h),
+        half = driveHalf(s, h) - 0.85
+      const min = center - half - 5.7 * yard(s, h),
+        max = center + half + 3.9 * yard(s, h)
+      if (max >= left - 1.75) left = Math.min(left, min)
+      else if (d < (left + max) * 0.5) return [min, max]
     }
     if (l > -width(s) - villageWidth(s) + 0.22) return [Math.min(left, -main), high]
     return d < (l + side - main) * 0.5 ? [left, l + side] : [-main, high]

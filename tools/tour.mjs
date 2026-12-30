@@ -1,8 +1,8 @@
-import { ramp,trail } from '../src/network.ts'
+import { ramp, trail, sandRoute } from '../src/network.ts'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import { driveAt, driveway, driveAngle,lane, bearing } from '../src/places.ts'
+import { driveAt, driveway, driveAngle, lane, bearing } from '../src/places.ts'
 await mkdir('.qa', { recursive: true })
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -22,7 +22,9 @@ try {
       console.log(m.text().slice(0, 1300))
     }
   })
-  p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
+  p.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
+  })
   p.setDefaultTimeout(60000)
   const click = (act) =>
     p
@@ -52,7 +54,9 @@ try {
         '6285',
         '30230',
       ]) {
-    const [s, camera = 0, hour = 16.5, quality = 7, main = 0, model = 0, traffic = 0] = arg.split('-').map(Number)
+    const [s, camera = 0, hour = 16.5, quality = 7, main = 0, model = 0, traffic = 0, hold = 900] = arg
+      .split('-')
+      .map(Number)
     const data = {
       version: 2,
       setup: true,
@@ -69,31 +73,48 @@ try {
         mode: 0,
         valid: true,
         s,
-        d: main===3?ramp(s):main===4?trail(s):main===2?driveway(s):(!main && lane(s)) || 1.85,
-        angle: main===3?Math.atan(ramp(s+1)-ramp(s)):main===4?Math.atan(trail(s+1)-trail(s)):main===2?driveAngle(s,driveAt(s)):(!main && bearing(s)) || 0,
+        d:
+          main === 5
+            ? sandRoute(s)
+            : main === 3
+              ? ramp(s)
+              : main === 4
+                ? trail(s)
+                : main === 2
+                  ? driveway(s)
+                  : (!main && lane(s)) || (main === 6 ? 2.63 : 1.85),
+        angle:
+          main === 5
+            ? Math.atan(sandRoute(s + 1) - sandRoute(s))
+            : main === 3
+              ? Math.atan(ramp(s + 1) - ramp(s))
+              : main === 4
+                ? Math.atan(trail(s + 1) - trail(s))
+                : main === 2
+                  ? driveAngle(s, driveAt(s))
+                  : (!main && bearing(s)) || 0,
         gate: 0,
         time: 1,
       },
     }
     await click('profile')
-    await p
-      .locator('#file')
-      .setInputFiles({
-        name: 'tour.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(data)),
-      })
+    await p.locator('#file').setInputFiles({
+      name: 'tour.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
     await p.locator('.home').waitFor()
     await click('continue')
     await p.locator('.hud').waitFor()
     await p.waitForTimeout(1700)
     await p.keyboard.down('w')
-    await p.waitForTimeout(900)
+    await p.waitForTimeout(hold)
     await p.keyboard.up('w')
     await shot('tour' + arg)
     await click('pause')
     const save = await p.evaluate(() => JSON.parse(localStorage.getItem('aurevolt-drive')))
     console.log('travelled', save.run.s - s, 'lateral position', save.run.d)
+    if (main === 6) assert.ok(s < 13640 && save.run.s > 13640, 'Drive through the toll')
     assert.ok(save.run.s > s, 'accelerates at ' + arg)
     await click('home')
   }

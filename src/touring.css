@@ -1,73 +1,254 @@
 /* Graphite, brushed silver and the bronze from the instrument cluster. */
-.home.salon{ --accent:#efcb98 }
-.home.salon .hero-fx{display:none}
-.home.salon .hero-copy nav {pointer-events:auto}
-.home.salon .hero-actions .start,.home.salon .hero-actions .start:hover{
-  color:#141a20; border:1px solid #fff9; background:linear-gradient(112deg,#fff,#c4cbd1 58%,#939da7);
-  box-shadow:0 6px 24px #0004;letter-spacing:.17em;border-radius:10px;
+.home.salon {
+  --accent: #efcb98;
 }
-.home.salon .hero-actions .continue,.home.salon .hero-actions .continue:hover{
- background:linear-gradient(115deg,#ebd4b0,#c19b68);border-radius:10px;color:#171b20;box-shadow:none
+.home.salon .hero-fx {
+  display: none;
 }
-.home.salon .menu-grid .tile:nth-child(n),.tour-links button{
-  background:linear-gradient(155deg,#252d38de,#0c1017d9);border:1px solid #ffffff32;
-  border-radius:10px;color:#edf2f6;box-shadow:0 6px 14px #080b1121;
+.home.salon .hero-copy nav {
+  pointer-events: auto;
 }
-.home.salon .menu-grid .tile:nth-child(n) svg,.tour-links svg{
- color:#e5c79b;filter:none
+.home.salon .hero-actions .start,
+.home.salon .hero-actions .start:hover {
+  color: #141a20;
+  border: 1px solid #fff9;
+  background: linear-gradient(112deg, #fff, #c4cbd1 58%, #939da7);
+  box-shadow: 0 6px 24px #0004;
+  letter-spacing: 0.17em;
+  border-radius: 10px;
 }
-.home.salon .menu-grid .tile:nth-child(n):is(:focus-visible,:hover),.tour-links button:is(:focus-visible,:hover){
-  background:#343e4be6;border-color:#edcd9e;transform:translateY(-2px)
+.home.salon .hero-actions .continue,
+.home.salon .hero-actions .continue:hover {
+  background: linear-gradient(115deg, #ebd4b0, #c19b68);
+  border-radius: 10px;
+  color: #171b20;
+  box-shadow: none;
 }
-.tour-links {display:flex;gap:10px}
-.home.salon .tour-links button{display:flex;flex-direction:row;flex-shrink:0;min-width:65px;gap:9px;align-items:center;justify-content:center;height:44px;padding:0 19px;font-size:13px}
-.tour-links svg{width:17px;height:17px}
-.home.salon .tour-links button:first-child{flex:1}
-@media(orientation:landscape) and (max-height:620px){
- .hud.touch .gauge{width:118px;height:42px;bottom:max(9px,env(safe-area-inset-bottom));aspect-ratio:auto}
- .hud.touch .gauge .dial{display:none}
- .hud.touch .gauge .gauge-core{inset:0;border-radius:22px;flex-direction:row;gap:7px;background:#0b0e15c9}
- .hud.touch .gauge-core #speed{font-size:27px}
- .hud.touch .gauge-core small{font-size:8px;letter-spacing:.06em}
+.home.salon .menu-grid .tile:nth-child(n),
+.tour-links button {
+  background: linear-gradient(155deg, #252d38de, #0c1017d9);
+  border: 1px solid #ffffff32;
+  border-radius: 10px;
+  color: #edf2f6;
+  box-shadow: 0 6px 14px #080b1121;
 }
-@media(orientation:portrait) and (max-width:600px){
- .hud.touch .signals{bottom:calc(clamp(110px,min(34vw,152px),152px) + 20px)}
+.home.salon .menu-grid .tile:nth-child(n) svg,
+.tour-links svg {
+  color: #e5c79b;
+  filter: none;
+}
+.home.salon .menu-grid .tile:nth-child(n):is(:focus-visible, :hover),
+.tour-links button:is(:focus-visible, :hover) {
+  background: #343e4be6;
+  border-color: #edcd9e;
+  transform: translateY(-2px);
+}
+.tour-links {
+  display: flex;
+  gap: 10px;
+}
+.home.salon .tour-links button {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  min-width: 65px;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 19px;
+  font-size: 13px;
+}
+.tour-links svg {
+  width: 17px;
+  height: 17px;
+}
+.home.salon .tour-links button:first-child {
+  flex: 1;
+}
+@media (orientation: landscape) and (max-height: 620px) {
+  .hud.touch .gauge {
+    width: 118px;
+    height: 42px;
+    bottom: max(9px, env(safe-area-inset-bottom));
+    aspect-ratio: auto;
+  }
+  .hud.touch .gauge .dial {
+    display: none;
+  }
+  .hud.touch .gauge .gauge-core {
+    inset: 0;
+    border-radius: 22px;
+    flex-direction: row;
+    gap: 7px;
+    background: #0b0e15c9;
+  }
+  .hud.touch .gauge-core #speed {
+    font-size: 27px;
+  }
+  .hud.touch .gauge-core small {
+    font-size: 8px;
+    letter-spacing: 0.06em;
+  }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .hud.touch .signals {
+    bottom: calc(clamp(110px, min(34vw, 152px), 152px) + 20px);
+  }
 }
 
-.home.salon .menu-grid .tile:before{display:none}
-@media (pointer:fine) and (min-width:901px) and (min-height:551px){
- .home.salon main{top:50%;transform:translateY(-50%);height:auto;padding:0 var(--right) 0 var(--side)}
- .home.salon .hero-copy h1{margin-bottom:clamp(22px,5dvh,56px);width:min(36vw,48dvh)}
- .home.salon .hero-copy nav{width:min(435px,39vw);gap:10px}
- .home.salon .menu-grid .tile:nth-child(n){height:clamp(60px,9dvh,78px)}
- .home.salon .hero-actions .start,.home.salon .hero-actions .continue{height:clamp(48px,8dvh,64px)}
+.home.salon .menu-grid .tile:before {
+  display: none;
 }
-@media (pointer:coarse),(max-width:900px),(max-height:550px){
- .home.salon .hero-copy nav{display:flex;gap:6px;flex-direction:column}
- .home.salon .hero-actions,.home.salon .menu-grid{display:flex;gap:6px;width:100%}
- .home.salon .hero-actions button,.home.salon .menu-grid .tile:nth-child(n){min-width:0;flex:1;margin:0;padding:0;height:clamp(45px,13dvh,64px)}
- .home.salon .hero-actions button{min-height:44px}
- .home.salon .hero-copy .tour-links{position:absolute;bottom:calc(100% + 9px);right:0;gap:6px}
- .tour-links button{background:#0e141cdd;font-size:12px;white-space:nowrap;padding:0 12px}
- .home.salon .menu-grid .tile{font-size:clamp(10px,1.65vw,13px)}
- .hud .hud-tools{gap:5px}
- .hud .hud-tools .round{width:44px;height:44px;min-width:44px;min-height:44px}
+@media (pointer: fine) and (min-width: 901px) and (min-height: 551px) {
+  .home.salon main {
+    top: 50%;
+    transform: translateY(-50%);
+    height: auto;
+    padding: 0 var(--right) 0 var(--side);
+  }
+  .home.salon .hero-copy h1 {
+    margin-bottom: clamp(22px, 5dvh, 56px);
+    width: min(36vw, 48dvh);
+  }
+  .home.salon .hero-copy nav {
+    width: min(435px, 39vw);
+    gap: 10px;
+  }
+  .home.salon .menu-grid .tile:nth-child(n) {
+    height: clamp(60px, 9dvh, 78px);
+  }
+  .home.salon .hero-actions .start,
+  .home.salon .hero-actions .continue {
+    height: clamp(48px, 8dvh, 64px);
+  }
 }
-@media (orientation:portrait) and (max-width:900px){
- .home.salon .hero-copy h1{left:9%;width:82%;top:17dvh}
- .home.salon .menu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
- .home.salon .hero-copy .tour-links{position:static;width:100%}
- .home.salon .hero-actions .start,.home.salon .hero-actions .continue{letter-spacing:.08em;font-size:13px}
- .home.salon .menu-grid .tile:nth-child(n){font-size:12px;height:clamp(51px,8dvh,68px)}
- .hud .hud-tools{right:max(7px,env(safe-area-inset-right))}
+@media (pointer: coarse), (max-width: 900px), (max-height: 550px) {
+  .home.salon .hero-copy nav {
+    display: flex;
+    gap: 6px;
+    flex-direction: column;
+  }
+  .home.salon .hero-actions,
+  .home.salon .menu-grid {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+  }
+  .home.salon .hero-actions button,
+  .home.salon .menu-grid .tile:nth-child(n) {
+    min-width: 0;
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    height: clamp(45px, 13dvh, 64px);
+  }
+  .home.salon .hero-actions button {
+    min-height: 44px;
+  }
+  .home.salon .hero-copy .tour-links {
+    position: absolute;
+    bottom: calc(100% + 9px);
+    right: 0;
+    gap: 6px;
+  }
+  .tour-links button {
+    background: #0e141cdd;
+    font-size: 12px;
+    white-space: nowrap;
+    padding: 0 12px;
+  }
+  .home.salon .menu-grid .tile {
+    font-size: clamp(10px, 1.65vw, 13px);
+  }
+  .hud .hud-tools {
+    gap: 5px;
+  }
+  .hud .hud-tools .round {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
-@media (orientation:landscape) and (max-height:440px){
- .home.salon .hero-copy h1{top:27dvh;width:min(39vw,76dvh)}
- .home.salon .menu-grid .tile:nth-child(n){flex-direction:row;gap:4px;font-size:10.5px}
- .home.salon .menu-grid .tile:nth-child(n) svg{height:15px;width:15px}
- .home.salon .hero-copy nav{padding:6px}
+@media (orientation: portrait) and (max-width: 900px) {
+  .home.salon .hero-copy h1 {
+    left: 9%;
+    width: 82%;
+    top: 17dvh;
+  }
+  .home.salon .menu-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .home.salon .hero-copy .tour-links {
+    position: static;
+    width: 100%;
+  }
+  .home.salon .hero-actions .start,
+  .home.salon .hero-actions .continue {
+    letter-spacing: 0.08em;
+    font-size: 13px;
+  }
+  .home.salon .menu-grid .tile:nth-child(n) {
+    font-size: 12px;
+    height: clamp(51px, 8dvh, 68px);
+  }
+  .hud .hud-tools {
+    right: max(7px, env(safe-area-inset-right));
+  }
 }
-@media (max-width:585px) and (orientation:landscape){
- .home.salon .menu-grid .tile:nth-child(n){flex-direction:column;font-size:10px}
- .home.salon .menu-grid .tile:nth-child(n) svg{width:16px;height:16px}
+@media (orientation: landscape) and (max-height: 440px) {
+  .home.salon .hero-copy h1 {
+    top: 27dvh;
+    width: min(39vw, 76dvh);
+  }
+  .home.salon .menu-grid .tile:nth-child(n) {
+    flex-direction: row;
+    gap: 4px;
+    font-size: 10.5px;
+  }
+  .home.salon .menu-grid .tile:nth-child(n) svg {
+    height: 15px;
+    width: 15px;
+  }
+  .home.salon .hero-copy nav {
+    padding: 6px;
+  }
+}
+@media (max-width: 585px) and (orientation: landscape) {
+  .home.salon .menu-grid .tile:nth-child(n) {
+    flex-direction: column;
+    font-size: 10px;
+  }
+  .home.salon .menu-grid .tile:nth-child(n) svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+.home.salon nav .tour-links button {
+  background: #121820dc;
+  border: 1px solid #ffffff36;
+  border-radius: 10px;
+  color: #fff;
+}
+.home.salon .hero-actions button {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+.studio-tools .field select[data-field='car.model'] {
+  width: 67%;
+  padding-inline: 10px;
+  font-size: 14px;
+}
+@media (orientation: portrait) and (max-width: 460px) {
+  #mapActions button {
+    min-width: 40px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .home.salon nav .tour-links button {
+    padding: 0 10px;
+  }
 }

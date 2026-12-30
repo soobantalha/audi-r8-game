@@ -2,19 +2,31 @@
 
 **SOOBAN TALHA TECHNOLOGIES** · [Play in your browser](https://audi-r8-game.vercel.app)
 
-Drive the Audi R8 on a 32 km route through the Alps, Rivière Claire, the coast and the forest. The road continues at either end with a repeating route profile. Each of the ten hillside villages has a connecting road about 1.1 km long. Take the right fork over Lake Serein for a second crossing.
+**Start Game** joins the riverside motorway about 575 m before the toll. **Free Roam** starts in Val Fleuri. Both entrances lead into the same world.
+
+Drive the Audi R8 or Toyota Fortuner on a 32 km through route from the Alps to Rivière Claire, the coast and the forest. Its profile repeats beyond the last station. Eleven village and city branches are each about 1.1 km long. For secondary routes, take the fork over Lake Serein, the Échangeur des Aigles bypass or a signed forest track. The road network is longer than the main route.
 
 **Open World** starts on the village road in Val Fleuri. Follow the first uphill fork to Chalet Lumière or follow the village street back onto the highway. Keep driving for the high pass, river valley and seaside. The 22 named houses each have a climbing driveway, a level courtyard and another exit onto the village road. Pull over anywhere in the courtyard and drive off whenever you like. Buildings are exteriors.
 
 Every lap also has **Péage de la Rivière**, a working toll plaza just past the Pont de Roche viaduct. Its barrier arms lift as you approach. Village junctions have cycling traffic signals, posted speed limit signs stand where the limit changes, and four speed cameras report your speed as you pass. AI traffic mixes cars, SUVs, vans, trucks, coaches and motorcycles. Vehicles keep their lane, follow the posted limit, keep distance from the car ahead, stop for red and amber signals, slow through the toll, and show headlights, brake lights and turn indicators. Set traffic density in Settings.
 
-Across the bay from Anse Dorée stands a photographic highway interchange district: elevated ramps, overpasses and city blocks built from the supplied interchange model. It appears as a skyline from the coastal road.
+At **Échangeur des Aigles**, an elevated four-lane highway and a lower two-way bypass share an entrance and exit. The road mesh and physics surface are fitted over the supplied scan. Other crossing decks and distant buildings in the scan are scenery. At **Port Lumière**, turn off the six-lane expressway to find a hotel, shopping arcade, service workshop, café and restaurant. The buildings have exterior access and parking.
 
-In **Garage**, switch the playable vehicle between the **Audi R8** and the **Toyota Fortuner SUV**. The Fortuner has its own body colours, paint finish, glass tint, wheels and plate, and it also appears as an SUV in traffic. Open **Garage → Vehicle** to change it.
+In **Garage → Vehicle**, select **Audi R8** or **Toyota Fortuner**. Both have body paint, glass tint, lights and plate settings. The R8 also has rim, brake, leather and wheel options. A six-speed diesel setup, lower rev limit, larger tyres, more compliant suspension, original Web Audio engine and twin-tone horn distinguish the Toyota. Use **H** or tap the horn. The custom sound is synthesized.
 
-The renderer layers extra surface and light effects on top of the existing look: procedural noise variation on terrain, asphalt, rock, snow and buildings, PBR normal and roughness response, soft contact shading with blob shadows and a depth-based ambient occlusion pass on desktop, planar lake reflections on higher presets, leaf translucency, rain, snow, spray, dust and smoke particles, sun shafts, faster motion blur at speed, additive headlight halos in mist and a filmic ACES grade. Low and mobile presets keep the classic path.
+Try searching the map for these places.
 
-In **Map**, the Chalet, Summit and Seaside shortcuts select destinations in this same world. **Navigate** highlights the route. **Fast travel** puts you before the driveway entrance or at the selected landmark. Follow the gold branches to the houses. Blue P icons indicate public parking, including eight river and coastal pull-offs. Coloured markers show fuel, food, hotels, viewpoints and the toll plaza, with a legend, north arrow, scale bar and live traffic dots.
+| Place | What to drive |
+| --- | --- |
+| Bois de la Croix | Gravel loop through Pine Hollow |
+| Clos des Alpes | Climb through the stone gate and park by the house |
+| Bretelle des Aigles | Fork left for the lower deck |
+| Atelier du Midi | Riverside workshop on the Port Lumière service road |
+| Plage des Pins or Piste de la Baie | Follow the tracks to the right onto sand |
+| La Crête | Mountain gravel loop |
+| Chemin des Sources | Forest floor and dirt |
+
+In **Map**, the Chalet, Summit and Seaside shortcuts select destinations in this same world. **Navigate** highlights the route. When a trip spans a bypass or trail, the route icon toggles the scenic option. You can also zoom in and pin a specific track. **Fast travel** puts you before the driveway entrance or at the selected landmark. Follow the gold branches to the houses. Blue P icons indicate public parking, including eight river and coastal pull-offs. Coloured markers show fuel, food, hotels, viewpoints and the toll plaza, with a legend, north arrow, scale bar and live traffic dots.
 
 ## Running locally
 
@@ -61,7 +73,8 @@ In **Garage**, select an angle or drag to orbit. Change body colour and finish, 
 - Versioned localStorage saves contain the current run, stats, best times, settings, controls and customisation. Autosave runs during play and on pause. Use the profile to export or import JSON. Photos stay in a separate IndexedDB album on that device. Download them individually before clearing browser storage.
 - Phones can use Battery Saver or Mobile Performance, Medium, High, Ultra or Cinematic. The game caps frame rate on low battery if the browser exposes battery state. Dynamic resolution adapts to measured frame rate.
 - Three.js WebGL 2 uses ACES tone mapping, HDR lighting, PBR surfaces and custom GLSL. A worker attempts a WebGPU compute pass for the cloud volume on supported devices. A CPU worker supplies a smaller volume otherwise. Low presets skip the volume. WebGPU is limited to this compute task.
-- The car uses a fixed 120 Hz tire and body simulation with four analytic surface contacts. The model approximates an R8 and has no manufacturer calibration. Traffic, dashboard and collisions are simplified. AI vehicles are not a full traffic simulation: they obey lane, distance, signal and toll rules rather than individual steering. The playable area follows the roads and shoulders.
+- Vehicle movement uses a 120 Hz tyre model with four analytic surface contacts, spring damping, an anti-roll term and interpolated poses. The parameters are approximations. Open World samples the terrain beyond the road and uses streamed obstacle boxes. Scored driving events retain course limits. Some decorative props lack collision.
+- Traffic uses local simulation and pooled models. Drivers follow speed limits in metres per second, slow through the toll, wait for red lights, follow queues, pass in clear multi-lane sections and use selected public parking bays. The game recycles cars outside visual range. It does not maintain a permanent regional population.
 - A worker builds 160 m road sections and 96 m ground tiles. The carriageway, props and camera sample one terrain surface through the hairpins. Adjacent tiles share boundary heights and normals. Compatible devices transcode KTX2 textures through Basis Universal. WebP remains available. Ultra and Cinematic load a 4K asphalt image. Other textures use smaller resolutions.
 - The foreground uses real-time 3D with instanced trees, grass, scanned rocks and layered PBR terrain materials. The distant ranges use two photographic backdrops at different visual depths. These are scenic approximations of Switzerland. The route is fictional. The lake uses a planar reflection pass on higher presets, and the classic sky panorama reflection on lower presets. Higher presets use a planar garage reflection. On desktop High and above, the lens pass runs during driving with subtle speed motion blur, depth-based screen-space ambient occlusion, sun shafts toward the sun and filmic grading. It also carries depth of field, chromatic aberration and film grain for photo and cinematic modes. The foliage uses an approximated leaf translucency term, and headlights add soft halos in mist. Dynamic resolution and battery conditions can turn these effects off. There is no hardware ray tracing, full global illumination, true volumetric scattering, hardware 8K assets, temporal upscaling, full erosion simulation or direct thermal monitoring. Shader noise and translucency are approximations, not scanned data. German localisation covers the main menu. Physical Android and iOS testing is still needed.
 
@@ -70,15 +83,15 @@ In **Garage**, select an angle or drag to orbit. Change body colour and finish, 
 | Files | Purpose |
 | --- | --- |
 | src/main.ts, src/ui.ts, src/style.css, src/salon.css, src/premium.css | Screens, input, scoring, controls and the premium HUD and landing style |
-| src/highway.ts, src/fleet.ts | Toll plaza, signals, speed limit signs, speed cameras and the mixed traffic fleet |
-| src/car.ts, src/vehicle.ts | Vehicle rig, materials and dynamics for the R8 and the Toyota Fortuner |
+| src/highway.ts, src/traffic.ts, src/fleet.ts | Toll plaza, signals, speed limit signs, speed cameras and the mixed traffic fleet |
+| src/car.ts, src/vehicle.ts, src/ground.ts, src/network.ts | Vehicle rig, materials and dynamics for the R8 and the Toyota Fortuner |
 | src/fx.ts | Shared sun uniforms, procedural shader noise, leaf translucency and surface weathering |
 | src/route.ts, src/map.ts, src/land.ts, src/world.ts, src/terrain.ts, src/foliage.ts | Road coordinates, map, terrain, scenery and traffic |
 | src/render.ts, src/clouds.ts, src/foothills.ts, src/reflections.ts, worker modules | Cameras, garage, lighting, clouds, weather and photo effects |
 | src/audio.ts, src/state.ts | Web Audio, settings, saves and photo album |
 | public/car/r8.glb | Meshopt-compressed R8 derived from the supplied KeyShot OBJ |
 | public/car/fortuner.glb, public/highway-city.glb | Optimised copies of the owner-supplied Toyota Fortuner and highway interchange models |
-| tools/user-assets.mjs, tools/webp-glb.mjs | Reduce triangles, convert textures to WebP and compress the two supplied models |
+| tools/user-assets.mjs, tools/trail-assets.ps1, tools/inspect-assets.mjs | Reduce triangles, convert textures to WebP and compress the two supplied models |
 
 Run `node tools/traffic.mjs` to regenerate the smaller shared vehicle model for parked cars and traffic from the playable car. The playable vehicle is included. Rebuild from the matching 167-group source with `npm run car -- "path/to/r8.obj"`. Keep the grille, trim and aluminium images in public/car/r8.textures. The converter assigns material groups and pivots using that specific hierarchy. Other exports require rig mapping. The game does not import arbitrary FBX, Blender or OBJ files at runtime.
 
@@ -86,7 +99,11 @@ The [Poly Haven CC0 assets](https://polyhaven.com/license) are [Asphalt 02](http
 
 The Swiss skyline uses [Gornergrat by H. Zell](https://commons.wikimedia.org/wiki/File:Gornergrat_-_360%C2%B0-Panorama.JPG) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The lake uses [Panorama of Brienzersee by Nicojonesgodel](https://commons.wikimedia.org/wiki/File:Panorama_of_Brienzersee.jpg) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The crops, mirrored displays and colour adjustments for each photo retain its respective licence. See [alpine asset credits](public/ALPINE-CREDITS.txt) for all sources, including the additional CC0 terrain, rock and fir assets. Refresh those with `node tools/alpine-assets.mjs gornergrat brienz rock_face_03 rock_face_04 leafy_grass asphalt_floor` and `node tools/nature.mjs`.
 
-The instrumental score, title artwork, fallback reflection texture and spruce cutout were generated for this project. Vehicle assets come from the owner's export and are separate from Poly Haven's CC0 assets. The Toyota Fortuner and highway interchange GLB files were supplied by the owner from Downloads; check their source licence before redistribution. The supplied GTA add-on archive was not used. To rebuild the optimized game copies, run `node tools/user-assets.mjs "<Downloads folder>"`, then `node tools/webp-glb.mjs public/car/fortuner.glb 1024 1024 80` and `node tools/webp-glb.mjs public/highway-city.glb 2048 4096 78`. The source models are reduced for real-time use, so they are not full-resolution scans.
+The instrumental score, title artwork, fallback reflection texture and spruce cutout were generated for this project. The supplied cars and interchange have separate provenance. Check their original licences before distributing them. The project does not require the source exports at runtime.
+
+To rebuild the GLB variants, keep the two original downloads unchanged and run `node tools/user-assets.mjs "<Downloads folder>"`. This reads `toyota_fortuner_2021.glb` and `highway_lnterchange_overpass.glb`, with a lowercase L as in the supplied filename. It bakes transforms into local wheel and instrument frames, keeps the original texture coordinate set in use, batches by material and creates Meshopt and WebP variants. No second conversion is necessary.
+
+The [Gravel Road](https://polyhaven.com/a/gravel_road) and [Forest Floor](https://polyhaven.com/a/forest_floor) materials use [Poly Haven's CC0 licence](https://polyhaven.com/license). To regenerate the WebP sizes, create a local `.qa` directory and run `tools/trail-assets.ps1` in PowerShell. Source downloads stay outside the production build. Run `node tools/inspect-assets.mjs` to inspect geometry, texture dimensions, normal lengths, UV ranges, pivots and material properties. The output goes to `.qa/asset-inspection.json`.
 
 ## Tests
 

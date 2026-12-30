@@ -56,7 +56,7 @@ export function home() {
     ['garage', tr('Garage', 'Garage'), 'Warehouse'],
     ['map', tr('World Map', 'Weltkarte'), 'Map'],
     ['photo', tr('Photo Mode', 'Fotomodus'), 'Camera'],
-    ['customize', tr('Customize','Anpassen'), 'Settings2'],
+    ['customize', tr('Customize', 'Anpassen'), 'Settings2'],
     ['settings', tr('Settings', 'Einstellungen'), 'Settings'],
   ]
   return `<section class="home salon">
@@ -73,7 +73,7 @@ export function home() {
  ${has ? `<button class="continue" data-act="continue">${i('ChevronsRight')}<span>${tr('Continue', 'Weiter')}</span></button>` : ''}
  </div>
  <div class="menu-grid">${tiles.map(([id, label, svg]) => `<button class="tile" data-act="${id}">${i(svg)}<span>${label}</span></button>`).join('')}</div>
- <div class="tour-links">${btn('mode-0',tr('Free roam','Freie Fahrt'),'Route')}${btn('exit',tr('Exit','Beenden'),'Power')}</div>
+ <div class="tour-links">${btn('mode-0', tr('Free roam', 'Freie Fahrt'), 'Route')}${btn('exit', tr('Exit', 'Beenden'), 'Power')}</div>
  </nav>
  </div></main>
  <footer><div class="guide">${btn('controls', tr('Controls', 'Steuerung'), 'Gamepad2', 'plain')}</div>
@@ -190,7 +190,8 @@ export const controls = () =>
               'Pause',
               'Photo mode',
               'Shift up',
-              'Shift down','Horn',
+              'Shift down',
+              'Horn',
             ][j],
             btn('key-' + k, escape(v.replace('Key', ''))),
           ),
@@ -251,7 +252,7 @@ export function worldMap(v: Vehicle) {
   ]
   return panel(
     'World Map',
-    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore">${btn('site-0','Chalet')}${btn('site-8','Summit')}${btn('loc-'+locations.findIndex(v=>v[0]===19680),'Seaside')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
+    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore">${btn('site-0', 'Chalet')}${btn('site-8', 'Summit')}${btn('loc-' + locations.findIndex((v) => v[0] === 19680), 'Seaside')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
     'map-panel',
     '32 km &nbsp; / &nbsp; ' + region(v.s)[1],
   )
@@ -288,10 +289,12 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
       ['Metallic', 'Matte', 'Satin', ...(level() > 1 ? ['Chrome'] : [])],
       d.car.finish,
     ) +
-    (d.car.model?'':select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) +
-    color('rims', 'Wheels') +
-    color('brakes', 'Calipers') +
-    color('leather', 'Interior')) +
+    (d.car.model
+      ? ''
+      : select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) +
+        color('rims', 'Wheels') +
+        color('brakes', 'Calipers') +
+        color('leather', 'Interior')) +
     color('led', 'Headlights') +
     range('car.tint', 'Glass tint', 0.12, 0.94, 0.02, d.car.tint) +
     row(
@@ -322,7 +325,7 @@ export function hud() {
   return `<section class="hud ${pads ? 'touch' : ''} ${d.hud ? '' : 'minimal'}">
  <div class="hud-title"><small>${modes[run.mode].name}</small><b id="region"></b></div>
  <div class="objective" id="mission"></div>
- <div class="tools hud-tools">${round('horn','Horn · H','Volume2')}${round('lights', 'Headlights', 'Lightbulb')}${round('camera', 'Change camera', 'Camera')}${round('reset', 'Reset vehicle', 'RotateCcw')}${round('pause', 'Pause', 'Pause')}</div>
+ <div class="tools hud-tools">${round('horn', 'Horn · H', 'Volume2')}${round('lights', 'Headlights', 'Lightbulb')}${round('camera', 'Change camera', 'Camera')}${round('reset', 'Reset vehicle', 'RotateCcw')}${round('pause', 'Pause', 'Pause')}</div>
  <button class="minimap" data-act="map" aria-label="Open world map"><canvas id="mini"></canvas><span class="map-chip">${i('Map')}${tr('Map', 'Karte')}</span></button>
  <div class="gauge" aria-label="Speedometer">
  <svg class="dial" viewBox="0 0 200 200" aria-hidden="true">

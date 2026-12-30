@@ -14,27 +14,31 @@ export class Sound {
   rev: OscillatorNode[] = []
   noise!: AudioBuffer
   filter!: BiquadFilterNode
-  lastGear=1
-  gravel!:GainNode
-  spray!:GainNode
-  rattle!:GainNode
-  private running=false
-  private throttle=0
-  private lastHorn=-1
-  horn(){
-    const a=this.ctx
-    if(!a||data.muted||a.currentTime-this.lastHorn<.32)return
-    this.lastHorn=a.currentTime
-    for(const f of data.car.model?[392,493.88]:[435,554]){
-      const g=a.createGain(),osc=a.createOscillator(),filter=a.createBiquadFilter()
-      osc.type='sawtooth';osc.frequency.setValueAtTime(f*.977,a.currentTime)
-      osc.frequency.exponentialRampToValueAtTime(f,a.currentTime+.028)
-      filter.frequency.value=f*3.3
+  lastGear = 1
+  gravel!: GainNode
+  spray!: GainNode
+  rattle!: GainNode
+  private running = false
+  private throttle = 0
+  private lastHorn = -1
+  horn() {
+    const a = this.ctx
+    if (!a || data.muted || a.currentTime - this.lastHorn < 0.32) return
+    this.lastHorn = a.currentTime
+    for (const f of data.car.model ? [392, 493.88] : [435, 554]) {
+      const g = a.createGain(),
+        osc = a.createOscillator(),
+        filter = a.createBiquadFilter()
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(f * 0.977, a.currentTime)
+      osc.frequency.exponentialRampToValueAtTime(f, a.currentTime + 0.028)
+      filter.frequency.value = f * 3.3
       osc.connect(filter).connect(g).connect(this.master)
-      g.gain.setValueAtTime(.0001,a.currentTime)
-      g.gain.linearRampToValueAtTime(data.engine*.19,a.currentTime+.024)
-      g.gain.setTargetAtTime(.0001,a.currentTime+.32,.023)
-      osc.start();osc.stop(a.currentTime+.5)
+      g.gain.setValueAtTime(0.0001, a.currentTime)
+      g.gain.linearRampToValueAtTime(data.engine * 0.19, a.currentTime + 0.024)
+      g.gain.setTargetAtTime(0.0001, a.currentTime + 0.32, 0.023)
+      osc.start()
+      osc.stop(a.currentTime + 0.5)
     }
   }
   music = new Audio('./summit.mp3')
@@ -91,9 +95,9 @@ export class Sound {
       node.start()
       return g
     }
-    this.gravel=noise(904,.82)
-    this.spray=noise(3450,1.47)
-    this.rattle=noise(186,2.65)
+    this.gravel = noise(904, 0.82)
+    this.spray = noise(3450, 1.47)
+    this.rattle = noise(186, 2.65)
     this.wind = noise(710, 0.5)
     this.squeal = noise(1590, 27)
     this.music.loop = true
@@ -137,39 +141,68 @@ export class Sound {
       .sort((a, b) => Math.abs(a.userData.s - v.s) - Math.abs(b.userData.s - v.s))[0]
     if (near && drive) {
       const dz = near.userData.s - v.s,
-        dx = (near.userData.d??near.userData.dir*2.42) - v.d,
+        dx = (near.userData.d ?? near.userData.dir * 2.42) - v.d,
         dist = Math.hypot(dx, dz, 1)
       const rate = ((near.userData.speed * near.userData.dir - v.speed) * dz) / dist
       set(this.passPitch.frequency, (128 * 343) / (343 + rate))
       set(this.passPan.pan, clamp(dx / dist, -1, 1))
       set(this.passGain.gain, (0.13 * data.environment) / (1 + 0.023 * dist * dist))
     } else set(this.passGain.gain, 0)
-    const diesel=!!data.car.model,rate=Math.abs(v.speed)
-    if(drive&&!this.running){
-      const g=a.createGain(),motor=a.createOscillator()
-      motor.type='sawtooth'
-      motor.frequency.setValueAtTime(diesel?30:64,a.currentTime)
-      motor.frequency.exponentialRampToValueAtTime(diesel?84:155,a.currentTime+.37)
-      g.gain.value=data.engine*.09
-      g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.53)
-      motor.connect(g).connect(this.filter);motor.start();motor.stop(a.currentTime+.55)
+    const diesel = !!data.car.model,
+      rate = Math.abs(v.speed)
+    if (drive && !this.running) {
+      const g = a.createGain(),
+        motor = a.createOscillator()
+      motor.type = 'sawtooth'
+      motor.frequency.setValueAtTime(diesel ? 30 : 64, a.currentTime)
+      motor.frequency.exponentialRampToValueAtTime(diesel ? 84 : 155, a.currentTime + 0.37)
+      g.gain.value = data.engine * 0.09
+      g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.53)
+      motor.connect(g).connect(this.filter)
+      motor.start()
+      motor.stop(a.currentTime + 0.55)
     }
-    this.running=drive
-    this.throttle+=(gas-this.throttle)*.28
-    const load=this.throttle*(v.shift>0?.22:1)
-    const overrun=drive&&!gas&&rate>5?.057:0
-    const harmonics=diesel?[1,2,3,4,4.025,8]:[1,2,2.5,5,5.01,10]
-    set(this.engine.gain,drive?data.engine*((diesel?.22:.135)+.18*load+overrun+.075*v.rpm/(diesel?4600:8500)):0)
-    this.rev.forEach((o,i)=>set(o.frequency,(v.rpm/60)*harmonics[i]))
-    set(this.rattle.gain,drive&&diesel?data.engine*(.038+load*.041)*(.82+.18*Math.sin(a.currentTime*21)):0)
-    set(this.filter.frequency,diesel?194+load*279+v.rpm*.095:270+load*450+v.rpm*.139)
+    this.running = drive
+    this.throttle += (gas - this.throttle) * 0.28
+    const load = this.throttle * (v.shift > 0 ? 0.22 : 1)
+    const overrun = drive && !gas && rate > 5 ? 0.057 : 0
+    const harmonics = diesel ? [1, 2, 3, 4, 4.025, 8] : [1, 2, 2.5, 5, 5.01, 10]
+    set(
+      this.engine.gain,
+      drive
+        ? data.engine *
+            ((diesel ? 0.22 : 0.135) + 0.18 * load + overrun + (0.075 * v.rpm) / (diesel ? 4600 : 8500))
+        : 0,
+    )
+    this.rev.forEach((o, i) => set(o.frequency, (v.rpm / 60) * harmonics[i]))
+    set(
+      this.rattle.gain,
+      drive && diesel
+        ? data.engine * (0.038 + load * 0.041) * (0.82 + 0.18 * Math.sin(a.currentTime * 21))
+        : 0,
+    )
+    set(
+      this.filter.frequency,
+      diesel ? 194 + load * 279 + v.rpm * 0.095 : 270 + load * 450 + v.rpm * 0.139,
+    )
     set(this.echo.gain, tunnel(v.s) ? 0.51 : 0)
-    const loose=v.surface==='gravel'||v.surface==='dirt'
-    const roll=drive?data.environment*clamp(rate/16):0
-    set(this.gravel.gain,loose?roll*(v.surface==='dirt'?.19:.32)*(.8+.2*Math.sin(v.travel*6)):0)
-    set(this.spray.gain,data.weather>=2&&data.weather<=4?roll*.19:0)
-    set(this.wind.gain,drive?data.environment*(rate*.0027+(data.weather>=2&&data.weather<=4?.11:.005)):0)
-    set(this.squeal.gain, drive ? clamp(v.slip * 4 - 0.19+clamp(-v.ax/10)*.28) * data.engine * 0.49 : 0)
+    const loose = v.surface === 'sand' || v.surface === 'gravel' || v.surface === 'dirt'
+    const roll = drive ? data.environment * clamp(rate / 16) : 0
+    set(
+      this.gravel.gain,
+      loose ? roll * (v.surface === 'dirt' ? 0.19 : 0.32) * (0.8 + 0.2 * Math.sin(v.travel * 6)) : 0,
+    )
+    set(this.spray.gain, data.weather >= 2 && data.weather <= 4 ? roll * 0.19 : 0)
+    set(
+      this.wind.gain,
+      drive
+        ? data.environment * (rate * 0.0027 + (data.weather >= 2 && data.weather <= 4 ? 0.11 : 0.005))
+        : 0,
+    )
+    set(
+      this.squeal.gain,
+      drive ? clamp(v.slip * 4 - 0.19 + clamp(-v.ax / 10) * 0.28) * data.engine * 0.49 : 0,
+    )
     if (this.lastGear !== v.gear && drive) this.fx(0, 0.09, 0.29)
     this.lastGear = v.gear
   }

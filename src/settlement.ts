@@ -1,6 +1,12 @@
+import { beachAccess } from './network'
 import { road, local, random, width } from './route'
 import {
-  driveAt,driveway,driveHalf,driveAngle,homeAt,turnout,
+  driveAt,
+  driveway,
+  driveHalf,
+  driveAngle,
+  homeAt,
+  turnout,
   overlooks,
   entries,
   bay,
@@ -87,12 +93,23 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
   }
   function home(s: number, front: number, side: number, index: number, secondary = false) {
     const [, , kind] = entries[index]
-    const waterfront = coast(s),urban=Math.abs(local(s)-15680)<560,
-      modern = urban||!secondary && ['Mansion', 'Villa', 'Resort'].includes(kind)
+    const waterfront = coast(s),
+      urban = Math.abs(local(s) - 15680) < 560,
+      modern = urban || (!secondary && ['Mansion', 'Villa', 'Resort'].includes(kind))
     const inn = !secondary && ['Café', 'Restaurant', 'Hotel', 'Resort'].includes(kind)
     const hotel = !secondary && ['Hotel', 'Resort'].includes(kind)
     const box = frame(s, front, side, bearing(s))
-    const stories = urban?(hotel?9:secondary?3+index%5:4+index%3):hotel ? 4 : modern ? 2 : 1 + (index % 2),
+    const stories = urban
+        ? hotel
+          ? 9
+          : secondary
+            ? 3 + (index % 5)
+            : 4 + (index % 3)
+        : hotel
+          ? 4
+          : modern
+            ? 2
+            : 1 + (index % 2),
       depth = modern ? 12 : 8 + rand() * 3,
       L = hotel ? 22 : modern ? 17 : 9 + rand() * 4
     const cladding = modern
@@ -141,22 +158,25 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
       box('brick', -depth * 0.65, H + 1.1, L * 0.21, 0.8, 3.4, 0.78)
       box('iron', -depth * 0.65, H + 2.82, L * 0.21, 1.02, 0.18, 0.99)
     }
-    if(urban){
-      for(let f=1;f<=stories;f++){
-        box(f%3?'trim':'iron',.21,f*3.15+.23,0,.87,.28,L+.63)
-        for(const dir of [-1,1])box('iron',-depth/2,f*3.15+.23,dir*(L/2+.18),depth,.21,.47)
+    if (urban) {
+      for (let f = 1; f <= stories; f++) {
+        box(f % 3 ? 'trim' : 'iron', 0.21, f * 3.15 + 0.23, 0, 0.87, 0.28, L + 0.63)
+        for (const dir of [-1, 1])
+          box('iron', -depth / 2, f * 3.15 + 0.23, dir * (L / 2 + 0.18), depth, 0.21, 0.47)
       }
-      for(const dir of [-1,1]){
-        box('masonry',.18,H*.5,dir*(L*.5-.18),.83,H+.54,.61)
-        box('iron',-depth*.4,H+.84,dir*L*.31,depth*.32,.98,2.4)
+      for (const dir of [-1, 1]) {
+        box('masonry', 0.18, H * 0.5, dir * (L * 0.5 - 0.18), 0.83, H + 0.54, 0.61)
+        box('iron', -depth * 0.4, H + 0.84, dir * L * 0.31, depth * 0.32, 0.98, 2.4)
       }
-      if(!secondary){
-        box('lacquer',1.85,3.22,0,3.9,.26,L+.21)
-        box('lightbox',3.78,3.14,0,.08,.13,L+.2)
-        if(kind==='Service')for(const z of [-5.2,5.2]){
-          box('iron',.49,1.48,z,.46,3.02,4.22)
-          for(let i=0;i<12;i++)box(i===9?'pane':'trim',.76,.18+i*.24,z,.08,.205,3.94)
-        }
+      if (!secondary) {
+        box('lacquer', 1.85, 3.22, 0, 3.9, 0.26, L + 0.21)
+        box('lightbox', 3.78, 3.14, 0, 0.08, 0.13, L + 0.2)
+        if (kind === 'Service')
+          for (const z of [-5.2, 5.2]) {
+            box('iron', 0.49, 1.48, z, 0.46, 3.02, 4.22)
+            for (let i = 0; i < 12; i++)
+              box(i === 9 ? 'pane' : 'trim', 0.76, 0.18 + i * 0.24, z, 0.08, 0.205, 3.94)
+          }
       }
     }
     const columns = Math.floor(L / 3)
@@ -220,7 +240,7 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
           }
           if (detail) box('trim', x, y, z + 0.16 * dir, 0.064, 1.68, 0.07)
         }
-      if (floor > 0 && (!urban||floor%3===1)) {
+      if (floor > 0 && (!urban || floor % 3 === 1)) {
         const y = floor * 3.15 + 0.18
         box(modern ? 'pearl' : 'timber', 0.85, y, 0, 2, 0.22, L + 0.33)
         box('iron', 1.82, y + 0.98, 0, 0.1, 0.09, L + 0.24)
@@ -261,16 +281,16 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
     const [station, , kind] = entries[index],
       s = station + lap
     if (s < start || s >= end) continue
-    const h=homeAt(s)
-    if(h){
-      home(s,h.top-13,1,index)
+    const h = homeAt(s)
+    if (h) {
+      home(s, h.top - 13, 1, index)
       // Low walls frame the landing while keeping the valley side open.
-      const court=frame(s,h.top)
-      for(const dir of [-1,1]){
-        lamp(s+dir*9,h.top-9.1)
-        court('masonry',7.29,.14,dir*6.6,.6,.94,5.1)
-        court('hedge',7.32,.78,dir*6.6,.92,.77,4.85)
-        for(const k of [4.3,9])court('masonry',7.29,.46,dir*k,.71,1.46,.73)
+      const court = frame(s, h.top)
+      for (const dir of [-1, 1]) {
+        lamp(s + dir * 9, h.top - 9.1)
+        court('masonry', 7.29, 0.14, dir * 6.6, 0.6, 0.94, 5.1)
+        court('hedge', 7.32, 0.78, dir * 6.6, 0.92, 0.77, 4.85)
+        for (const k of [4.3, 9]) court('masonry', 7.29, 0.46, dir * k, 0.71, 1.46, 0.73)
       }
       continue
     }
@@ -306,38 +326,41 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
     if (index % 3 !== 1) parked(s + 8.8, bay(s + 8.8))
   }
   // Keep the gate and edging keyed to metres along the road across chunk seams.
-  for(let j=start;j<end;j++){
-    const h=driveAt(j)
-    if(!h)continue
-    const u=local(j),away=Math.abs(u-h.s)
-    const d=driveway(j,h),offset=lane(j)-d
-    if(away<14||offset<8)continue
-    const fromGate=Math.min(u-h.entry,h.exit-u)
-    const add=frame(j,d,1,driveAngle(j,h))
-    if(fromGate===23){
-      for(const side of [-1,1]){
-        const k=side*3.44
-        add('masonry',k,.65,0,.72,2.75,.72)
-        add('trim',k,2.08,0,.86,.15,.86)
-        add('lightbox',k,2.42,0,.39,.52,.39)
-        add('iron',k,2.73,0,.55,.09,.55)
+  for (let j = start; j < end; j++) {
+    const h = driveAt(j)
+    if (!h) continue
+    const u = local(j),
+      away = Math.abs(u - h.s)
+    const d = driveway(j, h),
+      offset = lane(j) - d
+    if (away < 14 || offset < 8) continue
+    const fromGate = Math.min(u - h.entry, h.exit - u)
+    const add = frame(j, d, 1, driveAngle(j, h))
+    if (fromGate === 23) {
+      for (const side of [-1, 1]) {
+        const k = side * 3.44
+        add('masonry', k, 0.65, 0, 0.72, 2.75, 0.72)
+        add('trim', k, 2.08, 0, 0.86, 0.15, 0.86)
+        add('lightbox', k, 2.42, 0, 0.39, 0.52, 0.39)
+        add('iron', k, 2.73, 0, 0.55, 0.09, 0.55)
       }
-      add('sign'+h.index,-5.58,1.18,0,.15,.67,3.91,0,0,Math.PI/2)
-      add('timber',-7.37,.32,0,.15,1.91,.15)
+      add('sign' + h.index, -5.58, 1.18, 0, 0.15, 0.67, 3.91, 0, 0, Math.PI / 2)
+      add('timber', -7.37, 0.32, 0, 0.15, 1.91, 0.15)
     }
-    if(j%3===0&&detail&&away>21){
-      for(const side of [-1,1]){
-        const x=d+side*(driveHalf(j,h)+.51)
-        const post=frame(j,x)
-        post('masonry',0,.03,0,.33,1.08,.33)
-        if(j%9===0)post('lightbox',0,.57,0,.23,.12,.23)
+    if (j % 3 === 0 && detail && away > 21) {
+      for (const side of [-1, 1]) {
+        const x = d + side * (driveHalf(j, h) + 0.51)
+        const post = frame(j, x)
+        post('masonry', 0, 0.03, 0, 0.33, 1.08, 0.33)
+        if (j % 9 === 0) post('lightbox', 0, 0.57, 0, 0.23, 0.12, 0.23)
       }
     }
-    if(j%8===0&&away>27&&offset>19){
-      const treeD=(d+lane(j))*.5
-      const p=road(j,treeD),height=4+rand()*5
-      if(coast(j))palm(j,treeD)
-      else prop('tree',p.x,p.y-.78,p.z,rand()*3,height*.5,height,1,.79)
+    if (j % 8 === 0 && away > 27 && offset > 19) {
+      const treeD = (d + lane(j)) * 0.5
+      const p = road(j, treeD),
+        height = 4 + rand() * 5
+      if (coast(j)) palm(j, treeD)
+      else prop('tree', p.x, p.y - 0.78, p.z, rand() * 3, height * 0.5, height, 1, 0.79)
     }
   }
   for (let j = start; j < end; j += 16) {
@@ -354,7 +377,7 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
             : i < 7
               ? -10 - rand() * 3
               : offset + (i % 2 ? -edge : 3.4) + (rand() - 0.5) * 1.1
-        if(d<offset&&driveAt(a)||Math.abs(local(a)-15680)<560&&d>-30)continue
+        if ((d < offset && driveAt(a)) || (Math.abs(local(a) - 15680) < 560 && d > -30)) continue
         const p = road(a, d),
           y = terrainHeight(p.x, p.z)
         if (i < 7) {
@@ -380,9 +403,9 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
           if (rand() < 0.23) post('hedge', 1.11, 0.33, 0, 1.43, 1.5, 1.33)
         }
       }
-      if (j % 32 === 0 && !nearby(s,32)&& !driveAt(s)&& !driveAt(s-12)&& !driveAt(s+12))
+      if (j % 32 === 0 && !nearby(s, 32) && !driveAt(s) && !driveAt(s - 12) && !driveAt(s + 12))
         home(s, c - 7.6, 1, Math.floor(local(s) / 32) % entries.length, true)
-      if (j % 48 === 0 && Math.abs(c) > 36 && j % 144 !== 0 && Math.abs(local(j)-15680)>560)
+      if (j % 48 === 0 && Math.abs(c) > 36 && j % 144 !== 0 && Math.abs(local(j) - 15680) > 560)
         home(s + 6, lane(s + 6) + 12, -1, Math.floor(local(s) / 48) % entries.length, true)
     }
     if (overlooks.some(([u]) => local(j) === u)) {
@@ -399,7 +422,7 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
       }
     }
     if (coast(j)) {
-      if (j % 32 === 0 && !turnout(j) && Math.abs(local(j) - 20960) > 130)
+      if (j % 32 === 0 && !beachAccess(j) && !turnout(j) && Math.abs(local(j) - 20960) > 130)
         palm(j + rand() * 14, 8.4 + rand() * 4)
       if (Math.abs(local(j) - 19680) < 176 && j % 32 === 0) {
         const p = frame(j, 18, 1, 0, true)

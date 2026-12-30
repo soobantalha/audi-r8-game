@@ -77,6 +77,8 @@ export function architecture() {
   skin('setts', '#b1b1b2', 'cobblestone_floor_01', 0)
   skin('pavers', '#dac9ac', 'medieval_blocks_05', 3.1)
   skin('parkingLot', '#898c92', 'asphalt_02', 0)
+  skin('beachRoad', '#f6e1c2', 'coast_sand_01', 0)
+  skin('ruts', '#cdb692', 'coast_sand_01', 0)
   skin('gravel', '#9c9382', 'asphalt_floor', 0)
   skin('plaster', '#f2e4cb', 'coast_sand_01', 5.4)
   for (const [key, color] of Object.entries({
@@ -99,8 +101,20 @@ export function architecture() {
     pool[key] = mat(color)
   // World-space procedural noise and weathering on flat building materials.
   for (const key of [
-    'trim', 'iron', 'brass', 'curb', 'pearl', 'red', 'linen', 'shutter', 'awning',
-    'palmBark', 'lacquer', 'rubber', 'tyre', 'hedge',
+    'trim',
+    'iron',
+    'brass',
+    'curb',
+    'pearl',
+    'red',
+    'linen',
+    'shutter',
+    'awning',
+    'palmBark',
+    'lacquer',
+    'rubber',
+    'tyre',
+    'hedge',
   ]) {
     const m = pool[key]
     m.customProgramCacheKey = () => 'plain-' + key
@@ -171,11 +185,15 @@ export function architecture() {
       emissive: '#78664e',
     })
   }
-  for(const [id,label] of Object.entries({
-    aigles:'↖  BRETELLE     /     RIVIÈRE  ↑',tollAhead:'↑     PÉAGE     ·     475 m',
-    pont:'↖  PONT NEUF     /     MER  ↑',port:'↖  PORT LUMIÈRE     /     SUD  ↑',
-    plage:'↖  ANSE DORÉE     /     PLAGE  ↑',trailTurn:'↖    PISTE FORESTIÈRE'
-  }))pool[id]=plaque(label)
+  for (const [id, label] of Object.entries({
+    aigles: '↖  BRETELLE     /     RIVIÈRE  ↑',
+    tollAhead: '↑     PÉAGE     ·     475 m',
+    pont: '↖  PONT NEUF     /     MER  ↑',
+    port: '↖  PORT LUMIÈRE     /     SUD  ↑',
+    plage: '↖  ANSE DORÉE     /     PLAGE  ↑',
+    trailTurn: '↖    PISTE FORESTIÈRE',
+  }))
+    pool[id] = plaque(label)
   pool.parking = plaque('P', true)
   entries.forEach(([, label], i) => {
     pool['sign' + i] = plaque(label)
@@ -307,15 +325,21 @@ export class Riviera extends T.Group {
     this.photo.wrapS = T.RepeatWrapping
     this.current = water(false, this.photo, normal)
     this.ocean = new T.Mesh(
-      new T.PlaneGeometry(1500, 1500, preset().rank > 2 ? 258 : 135, preset().rank>2?225:118),
+      new T.PlaneGeometry(1500, 1500, preset().rank > 2 ? 258 : 135, preset().rank > 2 ? 225 : 118),
       water(true, this.photo, normal),
     )
     this.ocean.rotation.x = -Math.PI / 2
     this.backdrop = new T.Mesh(
       new T.SphereGeometry(788, 60, 40),
-      new T.MeshBasicMaterial({ map: this.photo, side: T.BackSide, fog: false, toneMapped: false,depthWrite:false }),
+      new T.MeshBasicMaterial({
+        map: this.photo,
+        side: T.BackSide,
+        fog: false,
+        toneMapped: false,
+        depthWrite: false,
+      }),
     )
-    this.backdrop.renderOrder=-2
+    this.backdrop.renderOrder = -2
     this.backdrop.rotation.y = 0.68
     this.backdrop.scale.y = 0.54
     const evening = { value: 0 }

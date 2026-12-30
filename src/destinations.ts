@@ -1,14 +1,14 @@
 import { createElement as h, useState } from 'react'
 import { createRoot, Root } from 'react-dom/client'
 import { locations, local } from './route'
-import { entries,homeAt,coast,river,district } from './places'
+import { entries, homeAt, coast, river, district } from './places'
 import { data } from './state'
 
 const sites = [
   ...locations.map(([s, name, kind], i) => ({ s, name, kind, id: 'loc-' + i })),
   ...entries.map(([s, name, kind], i) => ({ s, name, kind, id: 'site-' + i })),
 ].sort((a, b) => a.s - b.s)
-const homeFor=(p:typeof sites[number])=>p.id.startsWith('site')?homeAt(p.s):undefined
+const homeFor = (p: (typeof sites)[number]) => (p.id.startsWith('site') ? homeAt(p.s) : undefined)
 const fold = (s: string) =>
   s
     .normalize('NFD')
@@ -19,7 +19,23 @@ function Directory({ here }: { here: number }) {
   const [query, search] = useState('')
   const [chosen, select] = useState('')
   const list = sites.filter((p) =>
-    fold([p.name,p.kind,district(p.s)?.[1],homeFor(p)?'home house driveway':'',homeFor(p)?.summit?'summit mountain':'',coast(p.s)?'seaside coast beach':'',river(p.s)?'river':'',p.id.startsWith('site')?' parking':'',p.kind==='Interchange'||p.kind==='Expressway'||p.kind==='Ramp'?'highway overpass motorway':p.kind==='Trail'?'dirt gravel offroad forest':''].join(' ')).includes(fold(query)),
+    fold(
+      [
+        p.name,
+        p.kind,
+        district(p.s)?.[1],
+        homeFor(p) ? 'home house driveway' : '',
+        homeFor(p)?.summit ? 'summit mountain' : '',
+        coast(p.s) ? 'seaside coast beach' : '',
+        river(p.s) ? 'river' : '',
+        p.id.startsWith('site') ? ' parking' : '',
+        p.kind === 'Interchange' || p.kind === 'Expressway' || p.kind === 'Ramp'
+          ? 'highway overpass motorway'
+          : p.kind === 'Trail'
+            ? 'dirt gravel offroad forest'
+            : '',
+      ].join(' '),
+    ).includes(fold(query)),
   )
   return h(
     'div',
@@ -47,17 +63,26 @@ function Directory({ here }: { here: number }) {
               h(
                 'span',
                 { className: 'poi' },
-                homeFor(p)?'⌂':p.id.startsWith('site')
-                  ? 'P'
-                  : data.discovered.includes(locations.findIndex((l) => l[0] === p.s))
-                    ? '✓'
-                    : '◆',
+                homeFor(p)
+                  ? '⌂'
+                  : p.id.startsWith('site')
+                    ? 'P'
+                    : data.discovered.includes(locations.findIndex((l) => l[0] === p.s))
+                      ? '✓'
+                      : '◆',
               ),
               h(
                 'span',
                 null,
                 p.name,
-                h('small', null, (homeFor(p)?.summit?'Summit · ':'') + p.kind + '  ·  ' + distance(Math.abs(p.s - local(here)))),
+                h(
+                  'small',
+                  null,
+                  (homeFor(p)?.summit ? 'Summit · ' : '') +
+                    p.kind +
+                    '  ·  ' +
+                    distance(Math.abs(p.s - local(here))),
+                ),
               ),
             ),
           )

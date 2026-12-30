@@ -213,7 +213,7 @@ export class Simulation {
   private shotSide = 1
   clouds = new Clouds(this.sky.material)
   night = new T.Color('#192945')
-  day = new T.Color('#bad1e3')
+  day = new T.Color('#93b4c9')
   fog = new T.FogExp2('#cbdced', 0.0029)
   garage?: T.Group
   photo = { ...photoDefault }
@@ -332,7 +332,6 @@ export class Simulation {
       this.car.load(),
       this.world.loadFleet(),
       this.world.loadRocks().catch(() => {}),
-
     ])
     panorama.wrapS = T.MirroredRepeatWrapping
     panorama.repeat.x = 2
@@ -385,7 +384,7 @@ export class Simulation {
     }
     hdr.mapping = T.EquirectangularReflectionMapping
     this.scene.environment = hdr
-    this.world.stream(data.run.s,data.run.d)
+    this.world.stream(data.run.s, data.run.d)
   }
   configure() {
     const { rank } = preset()
@@ -465,7 +464,7 @@ export class Simulation {
     fx.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize()
     fx.sunColor.value.copy(this.sun.color)
     fx.sunPower.value = clamp(this.sun.intensity * 0.3, 0, 1.25)
-    this.ambient.intensity = garage ? 0.79 : cover ? 0.22 : 1.52 * sun * cloud + 0.15 + flash
+    this.ambient.intensity = garage ? 0.79 : cover ? 0.41 : 1.52 * sun * cloud + 0.15 + flash
     this.scene.environmentIntensity = garage ? 0.48 : cover ? 0.06 : 0.035 + 0.44 * sun * cloud
     this.scene.environmentRotation.y = 1.3 + this.time * 0.002
     this.r.toneMappingExposure = mix(
@@ -487,8 +486,10 @@ export class Simulation {
     this.fog.color.copy(this.night).lerp(this.day, sun * cloud)
     const density =
       [0.0036, 0.005, 0.007, 0.011, 0.014, 0.031, 0.008, 0.014, 0.036, 0.003, 0.016][w] || 0.003
-    this.fog.density = garage ? 0.004 : cover ? 0.026 : Math.max(density, 0.009 / preset().radius)
-    fx.mist.value = garage ? 0 : clamp((this.fog.density - 0.007) / 0.022 + this.wet * 0.35 + this.snow * 0.3, 0, 1)
+    this.fog.density = garage ? 0.004 : cover ? 0.018 : Math.max(density, 0.009 / preset().radius)
+    fx.mist.value = garage
+      ? 0
+      : clamp((this.fog.density - 0.007) / 0.022 + this.wet * 0.35 + this.snow * 0.3, 0, 1)
     this.foothills.visible = !garage && !cover && !coast(v.s)
     if (this.foothills.visible) this.foothills.update(this.camera.position, sun * cloud, this.fog)
     this.sky.visible = !cover && (!coast(v.s) || garage)
@@ -514,21 +515,36 @@ export class Simulation {
     }
     pos.needsUpdate = true
     const smoke = this.smoke.getAttribute('position'),
-      loose=v.surface==='gravel'||v.surface==='dirt',
-      snowy=v.surface==='snow'||this.snow>.35,
-      wet=this.wet>.32,
-      sliding=v.slip>.16||v.slipRatio>.19
-    this.spray.color.set(snowy?'#eff8ff':wet?'#ddecff':loose?(v.surface==='gravel'?'#bcae98':'#947357'):'#dbdbe0')
-    this.spray.size=loose?.045:wet?.055:.095
-    const count=garage||Math.abs(v.speed)<3||!(loose||snowy||wet||sliding)?0:Math.round(clamp((Math.abs(v.speed)-3)*3,0,sliding?84:48))
+      loose = v.surface === 'sand' || v.surface === 'gravel' || v.surface === 'dirt',
+      snowy = !cover && this.snow > 0.35,
+      wet = !cover && this.wet > 0.32,
+      sliding = v.slip > 0.16 || (!data.tc && v.slipRatio > 0.19)
+    this.spray.color.set(
+      snowy
+        ? '#eff8ff'
+        : wet
+          ? '#ddecff'
+          : loose
+            ? v.surface === 'sand'
+              ? '#dcc296'
+              : v.surface === 'gravel'
+                ? '#bcae98'
+                : '#947357'
+            : '#dbdbe0',
+    )
+    this.spray.size = loose ? 0.045 : wet ? 0.055 : 0.095
+    const count =
+      garage || Math.abs(v.speed) < 3 || !(loose || snowy || wet || sliding)
+        ? 0
+        : Math.round(clamp((Math.abs(v.speed) - 3) * 3, 0, sliding ? 84 : 48))
     this.smoke.setDrawRange(0, count)
     for (let i = 0; i < count; i++) {
       const t = (this.time * 2.5 + rand()) % 1
       smoke.setXYZ(
         i,
-        (i % 2 ? 1 : -1) * ((v.suv?.76:.819) + t * (rand() - 0.5)),
-        0.05 + t * rand() * (loose?.23:.52),
-        (v.suv?1.33:1.43) + Math.sign(v.speed)*(.13+t*(.6+Math.abs(v.speed)*.14)),
+        (i % 2 ? 1 : -1) * ((v.suv ? 0.76 : 0.819) + t * (rand() - 0.5)),
+        0.05 + t * rand() * (loose ? 0.23 : 0.52),
+        (v.suv ? 1.33 : 1.43) + Math.sign(v.speed) * (0.13 + t * (0.6 + Math.abs(v.speed) * 0.14)),
       )
     }
     smoke.needsUpdate = true
@@ -539,29 +555,29 @@ export class Simulation {
       h = innerHeight
     c.clearRect(0, 0, w, h)
     if (!active) return
-    if(!v.suv){
-    const k = Math.min(w * 0.46, h * 0.65),
-      x = w * 0.5,
-      y = h * 0.95
-    c.save()
-    c.translate(x, y)
-    c.scale(k, k)
-    c.fillStyle = '#0b1016'
-    c.beginPath()
-    c.roundRect(-0.44, -0.32, 0.88, 0.4, 0.13)
-    c.fill()
-    c.textAlign = 'center'
-    c.fillStyle = '#d4ff36'
-    c.font = 'italic bold .115px Arial'
-    c.scale(0.001, 0.001)
-    c.font = 'italic bold 112px Arial'
-    c.fillText(String(Math.round(Math.abs(v.speed) * 3.6)), 0, -132)
-    c.fillStyle = 'white'
-    c.font = 'bold 43px Arial'
-    c.fillText((v.speed < -0.2 ? 'R' : v.gear) + '   /   KM/H', 0, -65)
-    c.fillStyle = '#c2ed3d'
-    c.fillRect(-280, -260, (560 * v.rpm) / (v.suv?4600:8650), 11)
-    c.restore()
+    if (!v.suv) {
+      const k = Math.min(w * 0.46, h * 0.65),
+        x = w * 0.5,
+        y = h * 0.95
+      c.save()
+      c.translate(x, y)
+      c.scale(k, k)
+      c.fillStyle = '#0b1016'
+      c.beginPath()
+      c.roundRect(-0.44, -0.32, 0.88, 0.4, 0.13)
+      c.fill()
+      c.textAlign = 'center'
+      c.fillStyle = '#d4ff36'
+      c.font = 'italic bold .115px Arial'
+      c.scale(0.001, 0.001)
+      c.font = 'italic bold 112px Arial'
+      c.fillText(String(Math.round(Math.abs(v.speed) * 3.6)), 0, -132)
+      c.fillStyle = 'white'
+      c.font = 'bold 43px Arial'
+      c.fillText((v.speed < -0.2 ? 'R' : v.gear) + '   /   KM/H', 0, -65)
+      c.fillStyle = '#c2ed3d'
+      c.fillRect(-280, -260, (560 * v.rpm) / (v.suv ? 4600 : 8650), 11)
+      c.restore()
     }
     if (!this.rain || tunnel(v.s)) return
     const r = random(4),
@@ -636,8 +652,8 @@ export class Simulation {
       pos.add(
         new T.Vector3(
           c === 2 ? 0.337 : 0,
-          data.car.model ? (c===2?1.415:1.44) : c === 2 ? 0.966 : 1.01,
-          c === 2 ? (data.car.model?-.035:-.19) : -1.08,
+          data.car.model ? (c === 2 ? 1.415 : 1.44) : c === 2 ? 0.966 : 1.01,
+          c === 2 ? (data.car.model ? -0.035 : -0.19) : -1.08,
         ).applyAxisAngle(up, -angle),
       )
       target
@@ -675,18 +691,18 @@ export class Simulation {
         tilt = 0.66 + this.elevation
         dist = 14 * this.zoom
       }
-      target.y += data.car.model?1.48:1.12
+      target.y += data.car.model ? 1.48 : 1.12
       target.x += Math.sin(angle) * 3.1
       target.z -= Math.cos(angle) * 3.1
-      if (c === 4 || c === 5 || c === 6) target.copy(origin).y += data.car.model?.94:.62
+      if (c === 4 || c === 5 || c === 6) target.copy(origin).y += data.car.model ? 0.94 : 0.62
       if (c === 5) target.y += shot === 2 ? 0.63 : 0.25
       if (garage || photo) {
         const a = garage ? this.orbit : p.angle
         az = angle + Math.PI + a
         tilt = garage ? this.tilt : p.tilt
-        dist = garage ? this.distance * (data.car.model?1.27:1.1) : p.distance
+        dist = garage ? this.distance * (data.car.model ? 1.27 : 1.1) : p.distance
         target.copy(origin)
-        target.y += garage ? (data.car.model?.86:.57) : p.height
+        target.y += garage ? (data.car.model ? 0.86 : 0.57) : p.height
         if (garage && this.view === 7) target.add(new T.Vector3(-0.86, -0.2, -1.21))
         if (photo) target.add(new T.Vector3(p.pan, 0, 0).applyAxisAngle(up, -angle))
         fov = garage ? 33 : T.MathUtils.radToDeg(2 * Math.atan(18 / p.lens))
@@ -705,8 +721,8 @@ export class Simulation {
         }
       } else {
         dist *= Math.max(1, 1.06 / aspect)
-        tilt -= v.pitch * Math.cos(az-angle)
-        if(data.car.model&&c<2)tilt+=.065
+        tilt -= v.pitch * Math.cos(az - angle)
+        if (data.car.model && c < 2) tilt += 0.065
       }
       const anchor = garage || photo ? target : origin
       pos
@@ -720,7 +736,7 @@ export class Simulation {
         )
       if (c === 5 && !this.look && (shot === 1 || shot === 3)) {
         const q = project(pos.x, pos.z, v.s)
-        const center = onLane(v.s, v.d) ? localRoad(q.s,v.d) : 0
+        const center = onLane(v.s, v.d) ? localRoad(q.s, v.d) : 0
         const limit = center ? 2.1 : 4.1
         const adjusted = road(q.s, center + clamp(q.d - center, -limit, limit))
         pos.x = adjusted.x
@@ -777,7 +793,10 @@ export class Simulation {
       )
       const sunOn = sunNdc.z < 1 && sunNdc.z > -1 && Math.abs(sunNdc.x) < 1.2 && Math.abs(sunNdc.y) < 1.2
       const rayStrength = sunOn
-        ? facing * facing * clamp(fx.sunDir.value.y * 1.7 + 0.1) * clamp(this.sun.intensity / 2.4) *
+        ? facing *
+          facing *
+          clamp(fx.sunDir.value.y * 1.7 + 0.1) *
+          clamp(this.sun.intensity / 2.4) *
           (1 - clamp(this.wet * 1.2 + this.snow * 0.6))
         : 0
       this.lens.draw(
@@ -802,15 +821,10 @@ export class Simulation {
                 exposure: 1,
               },
         {
-          motion: photo
-            ? 0
-            : Math.min(movie ? 0.04 : 0.034, (Math.abs(v.speed) / 90) * 0.036),
+          motion: photo ? 0 : Math.min(movie ? 0.04 : 0.034, (Math.abs(v.speed) / 90) * 0.036),
           ssao: photo ? 0 : movie ? 0.85 : 1,
           rays: photo ? 0 : rayStrength,
-          sunPos: new T.Vector2(
-            clamp(sunNdc.x * 0.5 + 0.5),
-            clamp(sunNdc.y * 0.5 + 0.5),
-          ),
+          sunPos: new T.Vector2(clamp(sunNdc.x * 0.5 + 0.5), clamp(sunNdc.y * 0.5 + 0.5)),
         },
       )
     } else this.r.render(this.scene, cam)

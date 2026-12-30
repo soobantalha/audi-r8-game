@@ -1,6 +1,6 @@
-import {spawnDriver,trafficStep} from './traffic'
-import {Obstacles} from './ground'
-import { tracks,junction,deckY,deckZ,ramp } from './network'
+import { spawnDriver, trafficStep } from './traffic'
+import { Obstacles } from './ground'
+import { tracks, junction, deckY, deckZ, ramp } from './network'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { architecture, Riviera } from './riviera'
 import * as T from 'three'
@@ -14,7 +14,7 @@ import { buildSection, size, Section } from './land'
 import { clamp, road, tunnel, local, gates, width, isSnow, mod } from './route'
 import { span } from './places'
 import { tex, mat, box, canvasMap } from './car'
-import { data, preset,mobile } from './state'
+import { data, preset, mobile } from './state'
 import { Vehicle } from './vehicle'
 import { buildTraffic, TrafficData } from './fleet'
 import { SIGNALS, TOLL, signalPhase } from './highway'
@@ -56,7 +56,7 @@ export class World {
   group = new T.Group()
   buildings = architecture()
   riviera: Riviera
-  obstacles=new Obstacles()
+  obstacles = new Obstacles()
   tiles = new Map<number, T.Group>()
   outcrop = rock as T.BufferGeometry
   async loadRocks() {
@@ -156,8 +156,8 @@ export class World {
     this.terrain.set(key, mesh)
     this.group.add(mesh)
   }
-  private streamTerrain(s: number,d=0) {
-    const { x, z } = road(s,d)
+  private streamTerrain(s: number, d = 0) {
+    const { x, z } = road(s, d)
     const a = Math.floor(x / tileSize),
       b = Math.floor(z / tileSize),
       center = a + ',' + b
@@ -205,23 +205,23 @@ export class World {
   water = mat('#154764', 0.76, 0.19)
   lakeReflector?: InstanceType<typeof Reflector>
   city?: T.Group
-  private loadingCity=false
-  private trailMaps:{name:string,t:T.Texture}[]=[]
-  private trailTier=-1
-  private upgradeTrails(s:number){
-    const near=tracks.some(([a,b])=>local(s)>a-430&&local(s)<b+430)
-    const tier=near&&preset().rank>1?(!mobile&&preset().rank>3?2:1):0
-    if(tier===this.trailTier)return
-    const first=this.trailTier===-1
-    this.trailTier=tier
-    if(first&&!tier)return
-    for(const {name,t} of this.trailMaps){
-      const suffix=tier===2?'_4k':tier===1?'':'_s'
-      tex.load('./'+name+suffix+'.webp',m=>{
-        if(this.trailTier!==tier)return
+  private loadingCity = false
+  private trailMaps: { name: string; t: T.Texture }[] = []
+  private trailTier = -1
+  private upgradeTrails(s: number) {
+    const near = tracks.some(([a, b]) => local(s) > a - 430 && local(s) < b + 430)
+    const tier = near && preset().rank > 1 ? (!mobile && preset().rank > 3 ? 2 : 1) : 0
+    if (tier === this.trailTier) return
+    const first = this.trailTier === -1
+    this.trailTier = tier
+    if (first && !tier) return
+    for (const { name, t } of this.trailMaps) {
+      const suffix = tier === 2 ? '_4k' : tier === 1 ? '' : '_s'
+      tex.load('./' + name + suffix + '.webp', (m) => {
+        if (this.trailTier !== tier) return
         t.dispose()
-        t.image=m.image
-        t.needsUpdate=true
+        t.image = m.image
+        t.needsUpdate = true
       })
     }
   }
@@ -445,38 +445,42 @@ export class World {
     }
     this.riviera = new Riviera(grain)
     this.group.add(this.riviera)
-    const markings=mat('#eee9dc',0,.78)
-    markings.map=aggregate
-    markings.onBeforeCompile=s=>{
-      s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+    const markings = mat('#eee9dc', 0, 0.78)
+    markings.map = aggregate
+    markings.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
         float abrasions=texture2D(map,vMapUv*3.9).r;
         float wear=texture2D(map,vMapUv*.43).g;
         diffuseColor.rgb*=.67+.38*smoothstep(.12,.31,abrasions)-.21*wear;
         if(abrasions<.043&&wear<.25)discard;
-      `)
+      `,
+      )
     }
     const metal = mat('#a3a7aa', 0.64, 0.38)
-    const trailMaterial=(id:string)=>{
-      const m=mat('#dedcda',0,.96)
-      const detail=(map:string)=>{
-        const name=id+'_'+map
-        const t=tex.load('./'+name+'_s.webp')
-        t.colorSpace=map==='Diffuse'?T.SRGBColorSpace:T.NoColorSpace
-        t.wrapS=t.wrapT=T.RepeatWrapping
-        t.anisotropy=preset().rank>=3?8:3
-        this.trailMaps.push({name,t})
+    const trailMaterial = (id: string) => {
+      const m = mat('#dedcda', 0, 0.96)
+      const detail = (map: string) => {
+        const name = id + '_' + map
+        const t = tex.load('./' + name + '_s.webp')
+        t.colorSpace = map === 'Diffuse' ? T.SRGBColorSpace : T.NoColorSpace
+        t.wrapS = t.wrapT = T.RepeatWrapping
+        t.anisotropy = preset().rank >= 3 ? 8 : 3
+        this.trailMaps.push({ name, t })
         return t
       }
-      m.map=detail('Diffuse')
-      m.normalMap=detail('nor_gl')
-      m.normalScale.set(.76,.76)
-      m.roughnessMap=detail('arm')
-      m.aoMap=m.roughnessMap
-      m.aoMapIntensity=.55
+      m.map = detail('Diffuse')
+      m.normalMap = detail('nor_gl')
+      m.normalScale.set(0.76, 0.76)
+      m.roughnessMap = detail('arm')
+      m.aoMap = m.roughnessMap
+      m.aoMapIntensity = 0.55
       return m
     }
     this.mats = {
-      trail:trailMaterial('gravel_road'),forestBed:trailMaterial('forest_floor'),
+      trail: trailMaterial('gravel_road'),
+      forestBed: trailMaterial('forest_floor'),
       ...this.vegetation.materials,
       ...this.buildings.pool,
       current: this.riviera.current,
@@ -515,7 +519,7 @@ export class World {
       ctx.fillText(String(limit), 128, 134)
       return new T.MeshStandardMaterial({ map, roughness: 0.42 })
     }
-    for (const limit of [50, 60, 70, 80, 90,110]) this.mats['limit' + limit] = limitSign(limit)
+    for (const limit of [50, 60, 70, 80, 90, 110]) this.mats['limit' + limit] = limitSign(limit)
     this.mats.tollRoof = mat('#2e3a44', 0.55, 0.34)
     this.mats.tollPost = mat('#b7bcc1', 0.72, 0.28)
     this.mats.tollBooth = mat('#e7dfcf', 0.02, 0.6)
@@ -751,14 +755,23 @@ export class World {
   async loadCity() {
     const { scene } = await new GLTFLoader()
       .setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync(mobile?'./highway-mobile.glb':'./highway-city.glb')
+      .loadAsync(mobile ? './highway-mobile.glb' : './highway-city.glb')
     scene.traverse((o) => {
       if (o instanceof T.Mesh) {
         o.castShadow = false
         o.receiveShadow = false
         const m = o.material as T.MeshStandardMaterial
         if (m?.isMeshStandardMaterial) {
-          m.color.set('#c6ccd2')
+          m.color.set('#98a4ac')
+          m.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+              '#include <fog_fragment>',
+              `#ifdef USE_FOG
+          float haze=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth*.59);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.74,.83,.9),haze);
+          #endif`,
+            )
+          }
           m.roughness = 0.94
           m.metalness = 0
           m.envMapIntensity = 0.18
@@ -768,24 +781,37 @@ export class World {
     // Unpack quantized scan coordinates in world metres, then register the
     // two surveyed decks against the same station profile as the tyres.
     scene.updateMatrixWorld(true)
-    const pt=new T.Vector3(),base=road(junction)
-    scene.traverse(o=>{
-      if(!(o instanceof T.Mesh))return
-      const geo=o.geometry,a=geo.getAttribute('position')
-      const corrected=new T.BufferAttribute(new Float32Array(a.count*3),3)
-      for(let i=0;i<a.count;i++){
-        pt.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld)
-        const s=junction+pt.x*1.036,d=(pt.z-deckZ(pt.x))*.966
-        const q=road(s,d),delta=pt.y-deckY(pt.x)
-        let h=road(s).y+delta-2.5
+    const pt = new T.Vector3(),
+      base = road(junction)
+    scene.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const geo = o.geometry,
+        a = geo.getAttribute('position')
+      const corrected = new T.BufferAttribute(new Float32Array(a.count * 3), 3)
+      for (let i = 0; i < a.count; i++) {
+        pt.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld)
+        const s = junction + pt.x * 1.036,
+          d = (pt.z - deckZ(pt.x)) * 0.966
+        const q = road(s, d),
+          delta = pt.y - deckY(pt.x)
+        let h = road(s).y + delta - 2.5
         // Sink the low-resolution guard walls beneath the replacement asphalt.
-        if(Math.abs(d)<11.8||Math.abs(d-ramp(s))<12)h=Math.min(h,q.y-.84)
-        corrected.setXYZ(i,q.x-base.x,h-base.y,q.z-base.z)
+        const lateral = Math.min(Math.abs(d), Math.abs(d - ramp(s)))
+        const blend = clamp((lateral - 8) / 24)
+        h = Math.min(h, q.y - 0.94 + blend * blend * 52)
+        corrected.setXYZ(i, q.x - base.x, h - base.y, q.z - base.z)
       }
-      geo.setAttribute('position',corrected)
-      geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox()
+      geo.setAttribute('position', corrected)
+      geo.computeVertexNormals()
+      geo.computeBoundingSphere()
+      geo.computeBoundingBox()
     })
-    scene.traverse(o=>{o.position.set(0,0,0);o.quaternion.identity();o.scale.setScalar(1);o.updateMatrix()})
+    scene.traverse((o) => {
+      o.position.set(0, 0, 0)
+      o.quaternion.identity()
+      o.scale.setScalar(1)
+      o.updateMatrix()
+    })
     const city = new T.Group()
     city.name = 'highway-city'
     city.add(scene)
@@ -879,7 +905,7 @@ export class World {
   insert(section: Section) {
     const { id, parts, props, detail } = section
     this.release(id)
-    this.obstacles.add(id,props)
+    this.obstacles.add(id, props)
     const group = new T.Group()
     group.userData.detail = detail
     for (const [name, attr] of Object.entries(parts)) {
@@ -948,13 +974,17 @@ export class World {
     this.tiles.set(id, group)
     this.group.add(group)
   }
-  stream(s: number,d=0) {
-    if(!this.loadingCity&&!this.city&&Math.abs(local(s)-junction)<1360){
-      this.loadingCity=true
-      void this.loadCity().catch(e=>console.error('Interchange',e)).finally(()=>{this.loadingCity=false})
+  stream(s: number, d = 0) {
+    if (!this.loadingCity && !this.city && Math.abs(local(s) - junction) < 1360) {
+      this.loadingCity = true
+      void this.loadCity()
+        .catch((e) => console.error('Interchange', e))
+        .finally(() => {
+          this.loadingCity = false
+        })
     }
     const center = Math.floor(s / size)
-    if (this.center === center) return this.streamTerrain(s,d)
+    if (this.center === center) return this.streamTerrain(s, d)
     this.upgradeTrails(s)
     this.center = center
     const { radius, trees } = preset()
@@ -970,7 +1000,7 @@ export class World {
           this.worker.postMessage({ id, density, detail, version: this.version })
         }
       }
-    this.streamTerrain(s,d)
+    this.streamTerrain(s, d)
   }
   update(
     v: Vehicle,
@@ -981,7 +1011,7 @@ export class World {
     mode: number,
     next?: { s: number; d: number },
   ) {
-    this.stream(v.s,v.d)
+    this.stream(v.s, v.d)
     const sunlight =
       clamp(Math.sin(((data.hour - 6) * Math.PI) / 12) * 2 + 0.42, 0.055, 1) * (1 - 0.42 * wet)
     this.riviera.update(v.s, t, sunlight, clamp(1 - Math.abs(data.hour - 17.8) * 0.52))
@@ -990,7 +1020,7 @@ export class World {
     m.warmGlass.emissiveIntensity = 0.05 + 1.07 * (1 - sunlight)
     if (m.palmLeaf.userData.wind) m.palmLeaf.userData.wind.value = t
     this.wet.value = wet
-    this.snow.value = clamp(snow * 0.8 + 0.2 * isSnow(v.s))
+    this.snow.value = tunnel(v.s) ? 0 : clamp(snow * 0.8 + 0.2 * isSnow(v.s))
     this.time.value = t
     this.water.normalMap!.offset.x = t * 0.018
     this.water.normalMap!.offset.y = t * 0.005
@@ -1011,8 +1041,8 @@ export class World {
       const nearCity = Math.abs(mod(v.s - junction + span * 0.5, span) - span * 0.5) < 740
       this.city.visible = nearCity
       if (nearCity) {
-        const q=road(Math.floor(v.s/span)*span+junction)
-        this.city.position.set(q.x,q.y,q.z)
+        const q = road(Math.floor(v.s / span) * span + junction)
+        this.city.position.set(q.x, q.y, q.z)
       }
     }
     this.gate.visible = !!next && mode !== 5
@@ -1029,6 +1059,7 @@ export class World {
         (!inTunnel || Math.abs(id - this.center) <= 1) &&
         Math.hypot(v.x - mid.x, v.z - mid.z) < (preset().rank >= 3 ? 270 : 194)
     }
+    this.obstacles.moving.length = 0
     let collision = false
     const allowed = data.traffic && preset().rank >= 1 && (mode === 0 || mode === 6 || mode === 1)
     const active = Math.min(
@@ -1036,35 +1067,55 @@ export class World {
       Math.round(4 + clamp(data.density) * (preset().rank >= 3 ? 18 : 10)),
     )
     const lap = Math.floor(v.s / span) * span
-    const lit =
-      data.hour < 6.5 || data.hour >= 18.5 || (data.weather >= 2 && data.weather <= 4)
-    const drivers=this.traffic.slice(0,active).map(g=>g.userData as TrafficData)
+    const lit = data.hour < 6.5 || data.hour >= 18.5 || (data.weather >= 2 && data.weather <= 4)
+    const drivers = this.traffic.slice(0, active).map((g) => g.userData as TrafficData)
     this.traffic.forEach((g, i) => {
       g.visible = allowed && i < active
       if (!g.visible) return
       const u = g.userData as TrafficData
-      if(!u.started||Math.abs(u.s-v.s)>520&&(u.s-v.s)*u.dir>0||Math.abs(u.s-v.s)>950){
-        spawnDriver(u,i,v.s,drivers.filter(a=>a.started),!u.started)
-        u.started=true
+      if (
+        !u.started ||
+        (Math.abs(u.s - v.s) > 520 && (u.s - v.s) * u.dir > 0) ||
+        Math.abs(u.s - v.s) > 950
+      ) {
+        spawnDriver(
+          u,
+          i,
+          v.s,
+          drivers.filter((a) => a.started),
+          !u.started,
+        )
+        u.started = true
       }
-      const braking=trafficStep(u,i,drivers,v,dt,t)
-      const laneD=u.d!
-      const p=road(u.s,laneD)
-      g.visible=Math.abs(u.s-v.s)<345
-      if(!g.visible)return
-      g.position.set(p.x,p.y+(laneD< -8?.054:.012),p.z)
-      g.rotation.set(Math.atan((road(u.s+1,laneD).y-p.y)*u.dir),
-        -p.a-(u.turn??0)+(u.dir<0?Math.PI:0),-p.bank*u.dir,'YXZ')
+      const braking = trafficStep(u, i, drivers, v, dt, t)
+      const laneD = u.d!
+      const p = road(u.s, laneD)
+      g.visible = Math.abs(u.s - v.s) < 345
+      if (!g.visible) return
+      g.position.set(p.x, p.y + (laneD < -8 ? 0.054 : 0.012), p.z)
+      g.rotation.set(
+        Math.atan((road(u.s + 1, laneD).y - p.y) * u.dir),
+        -p.a - (u.turn ?? 0) + (u.dir < 0 ? Math.PI : 0),
+        -p.bank * u.dir,
+        'YXZ',
+      )
       // Headlights, brake lights and blinking indicators.
       const beam = lit || tunnel(u.s)
       u.head.color.setRGB(beam ? 1.9 : 0.55, beam ? 1.72 : 0.53, beam ? 1.32 : 0.45)
-      u.tail.color.setRGB(braking ? 2.5 : beam ? 0.95 : 0.3, braking ? 0.1 : 0.035, braking ? 0.06 : 0.022)
+      u.tail.color.setRGB(
+        braking ? 2.5 : beam ? 0.95 : 0.3,
+        braking ? 0.1 : 0.035,
+        braking ? 0.06 : 0.022,
+      )
       const bend = road(u.s + u.dir * 26).a - p.a
-      const blink = (Math.abs(bend) > 0.26||Math.abs(u.turn??0)>.18) && Math.sin(t * 6.4 + i * 1.7) > 0.15
+      const blink =
+        (Math.abs(bend) > 0.26 || Math.abs(u.turn ?? 0) > 0.18) && Math.sin(t * 6.4 + i * 1.7) > 0.15
       u.ind.color.setRGB(blink ? 2.3 : 0.2, blink ? 0.86 : 0.07, 0.02)
-      if (dt && Math.abs(v.s - u.s) < u.length * 0.5 + 2.45 && Math.abs(v.d - laneD) < 1.8) {
-        collision = v.collide() || collision
-        u.speed=0
+      if (Math.abs(v.s - u.s) < 28)
+        this.obstacles.moving.push({ s: u.s, d: laneD, half: u.length * 0.5 + 2.26 })
+      if (dt && Math.abs(v.s - u.s) < u.length * 0.5 + 2.18 && Math.abs(v.d - laneD) < 1.7) {
+        if (Math.abs(v.speed) > 1.5 || u.speed > 1.5) collision = v.collide() || collision
+        u.speed = 0
       }
     })
     // Toll barrier arms lift as the player or a traffic vehicle approaches.
@@ -1072,11 +1123,13 @@ export class World {
     this.toll.position.set(toll.x, toll.y + 0.03, toll.z)
     this.toll.rotation.y = -toll.a
     const near = (s: number) => Math.abs(mod(s - (lap + TOLL) + span * 0.5, span) - span * 0.5)
-    for(const arm of this.tollArms){
-      const tollOpen=(near(v.s)<15+Math.abs(v.speed)*1.65&&v.d*arm.dir>0)||
-        drivers.some(u=>allowed&&near(u.s)<16&&u.d!*arm.dir>0)
+    for (const arm of this.tollArms) {
+      const tollOpen =
+        (near(v.s) < 15 + Math.abs(v.speed) * 1.65 && v.d * arm.dir > 0) ||
+        drivers.some((u) => allowed && near(u.s) < 16 && u.d! * arm.dir > 0)
       arm.open += ((tollOpen ? 1 : 0) - arm.open) * (1 - Math.exp(-dt * 9))
       arm.pivot.rotation.z = arm.dir * arm.open * 1.36
+      if (arm.open < 0.56) this.obstacles.moving.push({ s: lap + TOLL, d: arm.dir * 2.46, half: 2.3 })
     }
     // Traffic signals follow the nearest village junctions.
     let slot = 0
@@ -1092,7 +1145,11 @@ export class World {
         a.group.visible = true
         a.group.position.set(p.x, p.y, p.z)
         a.group.rotation.y = -p.a + (side < 0 ? Math.PI : 0)
-        a.lamps[0].color.setRGB(phase === 0 ? 2.6 : 0.2, phase === 0 ? 0.14 : 0.02, phase === 0 ? 0.08 : 0.02)
+        a.lamps[0].color.setRGB(
+          phase === 0 ? 2.6 : 0.2,
+          phase === 0 ? 0.14 : 0.02,
+          phase === 0 ? 0.08 : 0.02,
+        )
         a.lamps[1].color.setRGB(phase === 1 ? 2.4 : 0.2, phase === 1 ? 1.15 : 0.09, 0.03)
         a.lamps[2].color.setRGB(phase === 2 ? 0.2 : 0.02, phase === 2 ? 2.2 : 0.1, 0.6)
       }
