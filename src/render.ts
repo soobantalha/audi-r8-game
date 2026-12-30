@@ -80,27 +80,36 @@ class Lens {
     grade: { value: 0 },
     contrast: { value: 1 },
     exposure: { value: 1 },
+    time: { value: 0 },
   }
   constructor() {
     const material = new T.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: 'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `
-  varying vec2 coord;uniform sampler2D frame,depth;uniform vec2 resolution;uniform float focus,aperture,grade,contrast,exposure;
+  varying vec2 coord;uniform sampler2D frame,depth;uniform vec2 resolution;uniform float focus,aperture,grade,contrast,exposure,time;
+  float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){
    float z=texture2D(depth,coord).x;
    float dist=.05*2000./(2000.-z*1999.95);
    float blur=min(1.,max(0.,abs(dist-focus)-1.85)/max(.1,dist))*aperture*12.;
-   vec3 c=texture2D(frame,coord).rgb;
-   if(blur>.3){for(int i=1;i<=20;i++){
+   vec2 radial=coord-.5;
+   float edge=dot(radial,radial);
+   vec3 c;
+   if(blur>.3){c=texture2D(frame,coord).rgb;for(int i=1;i<=20;i++){
    float n=float(i),a=n*2.39996;
    c+=texture2D(frame,coord+vec2(cos(a),sin(a))*sqrt(n*.05)*blur/resolution).rgb;
-   }c/=21.;}
+   }c/=21.;}else{
+   c.r=texture2D(frame,coord+radial*edge*.014).r;
+   c.g=texture2D(frame,coord).g;
+   c.b=texture2D(frame,coord-radial*edge*.014).b;
+   }
    c*=exposure;
    if(grade==1.)c*=vec3(1.28,1.,.74);
    if(grade==2.)c*=vec3(.79,1.02,1.25);
    if(grade==3.)c=vec3(dot(c,vec3(.21,.72,.07)));
    c*=1.-.46*dot(coord-.5,coord-.5);
+   c+=(grain(coord*resolution+fract(time)*91.7)-.5)*.022;
    gl_FragColor=vec4(max(vec3(0.),(c-.18)*contrast+.18),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
@@ -112,6 +121,7 @@ class Lens {
     const u = this.uniforms
     r.getDrawingBufferSize(u.resolution.value)
     this.target.setSize(u.resolution.value.x, u.resolution.value.y)
+    u.time.value = performance.now() * 0.001
     for (const key of ['aperture', 'grade', 'exposure', 'focus', 'contrast'] as const)
       u[key].value = p[key]
     r.setRenderTarget(this.target)

@@ -173,6 +173,7 @@ export const markers = [
   [11200, 'Chute Blanche', 'Waterfall'],
   [11840, 'Les Cascades', 'Village'],
   [13360, 'Pont de Roche', 'Bridge'],
+  [13640, 'Péage de la Rivière', 'Toll'],
   [14560, 'Pont Neuf', 'Village'],
   [15840, 'Gorges du Sud', 'River'],
   [16720, 'Route du Midi', 'Country'],

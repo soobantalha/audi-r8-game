@@ -1,5 +1,5 @@
 import { cameras, levels, data as d, level, weather, touch } from './state'
-import { icon as i, flag, mark, title, rings, Icon } from './icons'
+import { icon as i, mark, title, rings, Icon } from './icons'
 import { modes, locations, region } from './route'
 import { views, photoDefault } from './render'
 import { Vehicle } from './vehicle'
@@ -50,22 +50,34 @@ export function round(id: string, label: string, ic: Icon, css = '') {
 }
 export const brand = `<div class="brand">${mark}<span>SOOBAN TALHA<small>TECHNOLOGIES</small></span></div>`
 export function home() {
-  const rows = [
-    ['modes', tr('Modes', 'Modi'), flag],
-    ['garage', tr('Garage', 'Garage'), i('Warehouse')],
-    ['map', tr('Map', 'Karte'), i('Map')],
-    ['photo', tr('Photo', 'Foto'), i('Camera')],
-    ['settings', tr('Settings', 'Einstellungen'), i('Settings')],
+  const has = d.run.valid
+  const tiles: [string, string, Icon][] = [
+    ['modes', tr('Game Modes', 'Spielmodi'), 'Flag'],
+    ['garage', tr('Garage', 'Garage'), 'Warehouse'],
+    ['map', tr('World Map', 'Weltkarte'), 'Map'],
+    ['photo', tr('Photo Mode', 'Fotomodus'), 'Camera'],
+    ['profile', tr('Profile', 'Profil'), 'UserRound'],
+    ['settings', tr('Settings', 'Einstellungen'), 'Settings'],
   ]
   return `<section class="home salon">
+ <div class="hero-fx" aria-hidden="true"><span></span><span></span></div>
  <header>${brand}<div class="tools">
  <button class="driver" data-act="profile" aria-label="Player profile"><span class="avatar">${i('UserRound')}</span><span class="name">${escape(d.name)}<small>LVL ${two(level())}<span class="xp"><b style="width:${(d.xp % 300) / 3}%"></b></span></small></span></button>
  <span class="divider"></span>${round('mute', d.muted ? 'Enable sound' : 'Mute sound', d.muted ? 'VolumeX' : 'Volume2')}${round('fullscreen', 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'fs')}
  </div></header>
- <main>${title}<nav aria-label="Main menu">
- <button class="start" data-act="${d.run.valid ? 'continue' : 'start'}">${i('ChevronsRight')}<span>${d.run.valid ? tr('Continue', 'Weiter') : tr('Open World', 'Freie Fahrt')}</span><b></b></button>
- ${rows.map(([id, label, svg]) => `<button class="menu-row" data-act="${id}">${svg}<span>${label}</span></button>`).join('')}
- </nav></main>
+ <main><div class="hero-copy">
+ <p class="kicker">${tr('Alpine Open World', 'Alpen Open World')}</p>
+ ${title}
+ <p class="tagline">${tr('Snow peaks · River valleys · Golden coast', 'Schneegipfel · Flusstäler · Goldene Küste')}</p>
+ <nav class="${has ? 'has-save' : ''}" aria-label="Main menu">
+ <div class="hero-actions">
+ <button class="start" data-act="start">${i('Play')}<span>${tr('Start Game', 'Spiel starten')}</span></button>
+ ${has ? `<button class="continue" data-act="continue">${i('ChevronsRight')}<span>${tr('Continue', 'Weiter')}</span></button>` : ''}
+ </div>
+ <div class="menu-grid">${tiles.map(([id, label, svg]) => `<button class="tile" data-act="${id}">${i(svg)}<span>${label}</span></button>`).join('')}</div>
+ <button class="exit-btn" data-act="exit">${i('Power')}<span>${tr('Exit', 'Beenden')}</span></button>
+ </nav>
+ </div></main>
  <footer><div class="guide">${btn('controls', tr('Controls', 'Steuerung'), 'Gamepad2', 'plain')}</div>
  <div class="right-note">${btn('conditions', '<b>' + region(d.run.s)[1] + '</b>', 'MapPin', 'plain place')}<span class="divider"></span>${btn('conditions', weather[d.weather] + ' &nbsp; ' + clock(), weatherIcon(), 'plain')}</div></footer>
  </section>`
@@ -134,6 +146,7 @@ export const settings = () =>
       select('fps', 'Frame limit', ['Automatic', '30 FPS', '45 FPS', '60 FPS']) +
       toggle('shadows', 'Sun shadows') +
       toggle('traffic', 'Road traffic') +
+      range('density', 'Traffic density', 0, 1, 0.05) +
       toggle('hud', 'Detailed HUD') +
       toggle('shake', 'Camera shake') +
       toggle('contrast', 'High contrast') +
@@ -230,9 +243,17 @@ export function pause(v: Vehicle) {
   )
 }
 export function worldMap(v: Vehicle) {
+  const legend: [string, string][] = [
+    ['gold', 'Villages & sights'],
+    ['amber', 'Food & hotels'],
+    ['orange', 'Fuel'],
+    ['blue', 'Parking'],
+    ['cyan', 'Viewpoints'],
+    ['violet', 'Toll'],
+  ]
   return panel(
     'World Map',
-    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore">${btn('site-0','Chalet')}${btn('site-8','Summit')}${btn('loc-'+locations.findIndex(v=>v[0]===19680),'Seaside')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
+    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore">${btn('site-0','Chalet')}${btn('site-8','Summit')}${btn('loc-'+locations.findIndex(v=>v[0]===19680),'Seaside')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
     'map-panel',
     '32 km &nbsp; / &nbsp; ' + region(v.s)[1],
   )
@@ -298,15 +319,28 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
  <section class="studio-tools"><div class="scroll"><img class="studioLogo" alt="AURÉVOLT DRIVE" src="./aurevolt.svg">${photo ? camera : paint}</div><div class="actions">${photo ? round('hide', 'Hide interface', 'EyeOff') + btn('capture', 'Capture', 'Camera', 'primary') : btn('inspect', 'Inspect', 'Scan') + btn('drive', 'Drive', 'ChevronsRight', 'primary')}</div></section><div class="studio-hint">${i('Move')} Drag to orbit &nbsp; ${i('ZoomIn')} Pinch or scroll</div></div>`
 }
 export function hud() {
-  const run = d.run
-  return `<section class="hud ${touch() ? 'touch' : ''} ${d.hud ? '' : 'minimal'}">
+  const run = d.run,
+    pads = touch()
+  return `<section class="hud ${pads ? 'touch' : ''} ${d.hud ? '' : 'minimal'}">
  <div class="hud-title"><small>${modes[run.mode].name}</small><b id="region"></b></div>
  <div class="objective" id="mission"></div>
- <div class="tools hud-tools">${round('lights', 'Headlights', 'Lightbulb')}${round('reset', 'Reset vehicle', 'RotateCcw')}${round('camera', 'Change camera', 'Camera')}${round('pause', 'Pause', 'Pause')}</div>
- <button class="minimap" data-act="map" aria-label="Navigation map"><canvas id="mini"></canvas></button>
- <div class="dash"><div class="meters"><span id="gear"></span><strong id="speed">000</strong><small>${d.mph ? 'MPH' : 'KM/H'}</small></div><div class="rev"><b></b></div><div id="telemetry"></div><div id="weather"></div></div><div id="count"></div>
+ <div class="tools hud-tools">${round('lights', 'Headlights', 'Lightbulb')}${round('camera', 'Change camera', 'Camera')}${round('reset', 'Reset vehicle', 'RotateCcw')}${round('pause', 'Pause', 'Pause')}</div>
+ <button class="minimap" data-act="map" aria-label="Open world map"><canvas id="mini"></canvas><span class="map-chip">${i('Map')}${tr('Map', 'Karte')}</span></button>
+ <div class="gauge" aria-label="Speedometer">
+ <svg class="dial" viewBox="0 0 200 200" aria-hidden="true">
+ <defs><linearGradient id="gaugeGold" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#d9b57c"/><stop offset="1" stop-color="#fff3d6"/></linearGradient></defs>
+ <circle class="track" cx="100" cy="100" r="86" pathLength="100"/>
+ <circle id="speedArc" class="speed-arc" cx="100" cy="100" r="86" pathLength="100"/>
+ <circle class="track inner" cx="100" cy="100" r="72" pathLength="100"/>
+ <circle id="rpmArc" class="rpm-arc" cx="100" cy="100" r="72" pathLength="100"/>
+ </svg>
+ <div class="gauge-core"><span id="gear">1</span><strong id="speed">000</strong><small>${d.mph ? 'MPH' : 'KM/H'}</small></div>
+ <div class="rev" aria-hidden="true"><b></b></div>
+ </div>
+ <div class="dash-info"><div id="telemetry"></div><div id="weather"></div></div>
+ <div id="count"></div>
  ${
-   touch()
+   pads
      ? `<div class="signals">${round('leftSignal', 'Left indicator', 'ChevronLeft')}${round('rightSignal', 'Right indicator', 'ChevronRight')}</div><div id="wheel" aria-label="Steering wheel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="#10161a77" stroke="#f0f2f4bd" stroke-width="10"/><path d="M8 50 44 55 55 73 58 111 64 111 65 73 76 55 112 50" fill="none" stroke="#f5f6f8be" stroke-width="9"/><path d="M60 2v12" stroke="var(--accent)" stroke-width="7"/></svg>${mark}</div>
  <div class="pedals"><div><button data-pedal="reverse" aria-label="Reverse">R</button><button data-pedal="hand" aria-label="Handbrake">H/B</button></div><button data-pedal="brake">BRAKE</button><button data-pedal="gas">GAS</button></div>
  ${d.manual ? '<div class="shift">' + round('down', 'Shift down', 'Minus') + round('up', 'Shift up', 'Plus') + '</div>' : ''}`

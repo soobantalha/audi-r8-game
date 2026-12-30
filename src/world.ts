@@ -6,10 +6,12 @@ import { foliage } from './foliage'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { buildSection, size, Section } from './land'
-import { clamp, road, tunnel, local, gates, width, isSnow } from './route'
+import { clamp, road, tunnel, local, gates, width, isSnow, mod, span } from './route'
 import { tex, mat, box, canvasMap } from './car'
 import { data, preset } from './state'
 import { Vehicle } from './vehicle'
+import { buildTraffic, TrafficData } from './fleet'
+import { SIGNALS, TOLL, limitAt, signalPhase } from './highway'
 const cube = new T.BoxGeometry(),
   rock = new T.IcosahedronGeometry(1, 2)
 const corners = rock.getAttribute('position')
@@ -188,6 +190,9 @@ export class World {
   vegetation = foliage(this.time, this.snow)
   mats: Record<string, T.Material> = {}
   traffic: T.Group[] = []
+  toll = new T.Group()
+  tollArms: { pivot: T.Group; dir: number; open: number }[] = []
+  signals: { group: T.Group; lamps: T.MeshBasicMaterial[] }[] = []
   gate = new T.Group()
   cones = new T.Group()
   water = mat('#154764', 0.76, 0.19)
@@ -414,6 +419,63 @@ export class World {
       roof: mat('#292729'),
       window: mat('#263d51', 0.52, 0.19),
     }
+    const limitSign = (limit: number) => {
+      const { ctx, map } = canvasMap(256, 256)
+      ctx.fillStyle = '#f6f3ea'
+      ctx.beginPath()
+      ctx.arc(128, 128, 118, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.lineWidth = 34
+      ctx.strokeStyle = '#d21f1a'
+      ctx.beginPath()
+      ctx.arc(128, 128, 98, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.fillStyle = '#14171a'
+      ctx.font = 'bold 122px Arial'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(String(limit), 128, 134)
+      return new T.MeshStandardMaterial({ map, roughness: 0.42 })
+    }
+    for (const limit of [50, 60, 70, 80, 90]) this.mats['limit' + limit] = limitSign(limit)
+    this.mats.tollRoof = mat('#2e3a44', 0.55, 0.34)
+    this.mats.tollPost = mat('#b7bcc1', 0.72, 0.28)
+    this.mats.tollBooth = mat('#e7dfcf', 0.02, 0.6)
+    const board = canvasMap(768, 128),
+      bc = board.ctx
+    bc.fillStyle = '#12325c'
+    bc.fillRect(0, 0, 768, 128)
+    bc.strokeStyle = '#e3c79e'
+    bc.lineWidth = 6
+    bc.strokeRect(5, 5, 758, 118)
+    bc.fillStyle = '#ffffff'
+    bc.font = 'bold 82px Arial'
+    bc.textAlign = 'center'
+    bc.textBaseline = 'middle'
+    bc.fillText('PÉAGE', 384, 70)
+    this.mats.tollSign = new T.MeshStandardMaterial({
+      map: board.map,
+      roughness: 0.5,
+      emissive: '#4a6da0',
+      emissiveMap: board.map,
+      emissiveIntensity: 0.42,
+    })
+    const tele = canvasMap(128, 128),
+      tc = tele.ctx
+    tc.fillStyle = '#08090b'
+    tc.fillRect(0, 0, 128, 128)
+    tc.fillStyle = '#ff8a1e'
+    tc.font = 'bold 108px Arial'
+    tc.textAlign = 'center'
+    tc.textBaseline = 'middle'
+    tc.fillText('t', 64, 70)
+    this.mats.tollT = new T.MeshStandardMaterial({
+      map: tele.map,
+      roughness: 0.5,
+      emissive: '#ff7a12',
+      emissiveMap: tele.map,
+      emissiveIntensity: 0.9,
+    })
     for (const key of ['rightTurn', 'leftTurn']) {
       const sign = canvasMap(128, 128),
         c = sign.ctx
@@ -522,11 +584,38 @@ export class World {
       this.pending.delete(d.id)
       if (Math.abs(d.id - this.center) <= preset().radius) this.insert(d)
     }
-    for (let j = 0; j < 4; j++) {
+    // Animated toll barriers: the canopy, booths and signs come from the road sections.
+    const armWhite = mat('#f3f1ea', 0.1, 0.45),
+      armStripe = unlit('#d7201a')
+    for (const side of [-1, 1]) {
+      const pivot = new T.Group()
+      pivot.position.set(side * 0.86, 1.22, 0)
+      box(pivot, this.mats.tollPost, 0.34, 0.5, 0.4, 0, -0.55, 0)
+      const tip = new T.Group()
+      tip.position.x = side * 1.55
+      box(tip, armWhite, 3.0, 0.15, 0.11, 0, 0, 0).castShadow = true
+      for (const x of [-1.0, 0, 1.0]) box(tip, armStripe, 0.36, 0.16, 0.12, x, 0, 0)
+      pivot.add(tip)
+      this.toll.add(pivot)
+      this.tollArms.push({ pivot, dir: side, open: 0 })
+    }
+    this.group.add(this.toll)
+    // Traffic signal heads: a small pool follows the nearest village junctions.
+    for (let i = 0; i < 6; i++) {
       const g = new T.Group()
-      g.userData = { s: 0, dir: j % 2 ? -1 : 1 }
+      box(g, this.mats.iron, 0.18, 5.5, 0.18, 0, 2.75, 0)
+      box(g, this.mats.iron, 4.1, 0.15, 0.15, -2.0, 5.38, 0)
+      box(g, this.mats.iron, 0.52, 1.42, 0.34, -3.95, 4.72, 0)
+      const lamps = [0, 1, 2].map((n) => {
+        const m = new T.MeshBasicMaterial({ color: '#111111', toneMapped: false })
+        const lens = new T.Mesh(new T.CircleGeometry(0.155, 18), m)
+        lens.position.set(-3.95, 5.16 - n * 0.44, 0.18)
+        g.add(lens)
+        return m
+      })
+      g.visible = false
       this.group.add(g)
-      this.traffic.push(g)
+      this.signals.push({ group: g, lamps })
     }
   }
   private roadTier = -1
@@ -556,9 +645,11 @@ export class World {
           obj.material.color.set(color)
         }
       })
-      this.traffic[i].add(model)
       return model
     })
+    // Traffic uses its own copies so parked cars keep their colours and shadows.
+    this.traffic = buildTraffic(scene)
+    for (const g of this.traffic) this.group.add(g)
   }
   private roadRequest = 0
   setRoadQuality(rank: number) {
@@ -738,24 +829,53 @@ export class World {
         Math.hypot(v.x - mid.x, v.z - mid.z) < (preset().rank >= 3 ? 270 : 194)
     }
     let collision = false
+    const allowed = data.traffic && preset().rank >= 2 && (mode === 0 || mode === 6 || mode === 1)
+    const active = Math.min(
+      this.traffic.length,
+      Math.round(4 + clamp(data.density) * (preset().rank >= 3 ? 18 : 10)),
+    )
+    const lap = Math.floor(v.s / span) * span
+    const lit =
+      data.hour < 6.5 || data.hour >= 18.5 || (data.weather >= 2 && data.weather <= 4)
     this.traffic.forEach((g, i) => {
-      g.visible = data.traffic && preset().rank >= 2 && (mode === 0 || mode === 6 || mode === 1)
+      g.visible = allowed && i < active
       if (!g.visible) return
-      const u = g.userData
-      if (!u.started || Math.abs(u.s - v.s) > 300) {
-        u.s = v.s + 100 + i * 55
+      const u = g.userData as TrafficData
+      if (!u.started || Math.abs(u.s - v.s) > 380) {
+        u.s = v.s + u.dir * (72 + i * 46)
+        u.speed = limitAt(u.s) * u.pace
         u.started = true
       }
-      const lane = u.dir * width(u.s) * 0.48
-      if (dt > 0)
-        u.s +=
-          u.dir *
-          dt *
-          (12 + i * 0.85) *
-          (u.s < v.s && v.s - u.s < 14 && Math.abs(v.d - lane) < 1.85 && u.dir > 0
-            ? clamp((v.s - u.s - 4) / 10)
-            : 1)
-      const p = road(u.s, lane)
+      const station = local(u.s)
+      let target = limitAt(u.s) * u.pace
+      // Slow for the toll plaza and stop for red or amber signals.
+      if (mod((TOLL - station) * u.dir, span) < 74) target = Math.min(target, 5.4)
+      for (let k = 0; k < SIGNALS.length; k++) {
+        const ahead = mod((SIGNALS[k] - station) * u.dir, span)
+        if (ahead < 44 && signalPhase(k, t) !== 2)
+          target = Math.min(target, Math.max(0, (ahead - 6.5) * 0.52))
+      }
+      const laneD = u.dir * width(u.s) * 0.47
+      // Follow the vehicle ahead in the same lane.
+      for (const o of this.traffic) {
+        if (o === g || !o.visible) continue
+        const other = o.userData as TrafficData
+        if (other.dir !== u.dir) continue
+        const gap = (other.s - u.s) * u.dir
+        if (gap > 0 && gap < (u.length + other.length) * 0.5 + 7)
+          target = Math.min(target, Math.max(0, other.speed - 0.5))
+      }
+      // Leave room behind the player's car.
+      const gap = (v.s - u.s) * u.dir
+      if (gap > 0 && gap < 24 && Math.abs(v.d - laneD) < 2.05)
+        target = Math.min(target, Math.max(0, Math.abs(v.speed) - 0.8))
+      const dv = target - u.speed
+      if (dt > 0) {
+        const accel = u.kind === 'truck' || u.kind === 'bus' ? 1.5 : u.kind === 'moto' ? 3.4 : 2.6
+        u.speed = Math.max(0, u.speed + clamp(dv, -dt * 7.2, dt * accel))
+        u.s += u.dir * dt * u.speed
+      }
+      const p = road(u.s, laneD)
       g.position.set(p.x, p.y + 0.02, p.z)
       g.rotation.set(
         (road(u.s + 1).y - p.y) * u.dir,
@@ -763,11 +883,58 @@ export class World {
         -p.bank * u.dir,
         'YXZ',
       )
-      if (dt && Math.abs(v.s - u.s) < 3.9 && Math.abs(v.d - lane) < 1.75) {
+      // Headlights, brake lights and blinking indicators.
+      const braking = dv < -0.06 || (u.speed < 0.35 && target < 1)
+      const beam = lit || tunnel(u.s)
+      u.head.color.setRGB(beam ? 1.9 : 0.55, beam ? 1.72 : 0.53, beam ? 1.32 : 0.45)
+      u.tail.color.setRGB(braking ? 2.5 : beam ? 0.95 : 0.3, braking ? 0.1 : 0.035, braking ? 0.06 : 0.022)
+      const bend = road(u.s + u.dir * 26).a - p.a
+      const blink = Math.abs(bend) > 0.26 && Math.sin(t * 6.4 + i * 1.7) > 0.15
+      u.ind.color.setRGB(blink ? 2.3 : 0.2, blink ? 0.86 : 0.07, 0.02)
+      if (dt && Math.abs(v.s - u.s) < u.length * 0.5 + 2.45 && Math.abs(v.d - laneD) < 1.8) {
         collision = v.collide() || collision
-        u.s += u.dir * 45
+        u.s += u.dir * (u.length * 0.5 + 4)
+        u.speed *= 0.45
       }
     })
+    // Toll barrier arms lift as the player or a traffic vehicle approaches.
+    const toll = road(lap + TOLL)
+    this.toll.position.set(toll.x, toll.y + 0.03, toll.z)
+    this.toll.rotation.y = -toll.a
+    const near = (s: number) => Math.abs(mod(s - (lap + TOLL) + span * 0.5, span) - span * 0.5)
+    let tollOpen = near(v.s) < 15 + Math.abs(v.speed) * 2
+    if (!tollOpen)
+      for (const g of this.traffic) {
+        if (!g.visible) continue
+        if (near(g.userData.s) < 17) {
+          tollOpen = true
+          break
+        }
+      }
+    for (const arm of this.tollArms) {
+      arm.open += ((tollOpen ? 1 : 0) - arm.open) * (1 - Math.exp(-dt * 9))
+      arm.pivot.rotation.z = arm.dir * arm.open * 1.36
+    }
+    // Traffic signals follow the nearest village junctions.
+    let slot = 0
+    for (let k = 0; k < SIGNALS.length; k++) {
+      const ws = lap + SIGNALS[k]
+      if (Math.abs(ws - v.s) > 230) continue
+      const phase = signalPhase(k, t)
+      for (const side of [1, -1]) {
+        const a = this.signals[slot]
+        if (!a) break
+        slot++
+        const p = road(ws, side * (width(ws) + 1.9))
+        a.group.visible = true
+        a.group.position.set(p.x, p.y, p.z)
+        a.group.rotation.y = -p.a + (side < 0 ? Math.PI : 0)
+        a.lamps[0].color.setRGB(phase === 0 ? 2.6 : 0.2, phase === 0 ? 0.14 : 0.02, phase === 0 ? 0.08 : 0.02)
+        a.lamps[1].color.setRGB(phase === 1 ? 2.4 : 0.2, phase === 1 ? 1.15 : 0.09, 0.03)
+        a.lamps[2].color.setRGB(phase === 2 ? 0.2 : 0.02, phase === 2 ? 2.2 : 0.1, 0.6)
+      }
+    }
+    for (; slot < this.signals.length; slot++) this.signals[slot].group.visible = false
     return collision
   }
 }

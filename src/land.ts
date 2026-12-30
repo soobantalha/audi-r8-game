@@ -1,5 +1,6 @@
 import { populate } from './settlement'
 import { extendRoads } from './roads'
+import { highwayProps } from './highway'
 import { turnout, lane, district, river, coast } from './places'
 import { terrainHeight, noise } from './terrain'
 import { road, width, bridge, tunnel, local, isSnow, random, mix, spur } from './route'
@@ -298,6 +299,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
   }
   extendRoads(geo, first, end)
   populate(first, end, detail, prop)
+  highwayProps(prop, first, end)
   const parts: Record<string, Attr> = {}
   for (const [k, v] of Object.entries(geo))
     parts[k] = {

@@ -99,6 +99,7 @@ const defaults = {
   adaptive: true,
   shadows: true,
   traffic: true,
+  density: 0.55,
   cycle: true,
   dynamic: false,
   weather: 0,
@@ -143,7 +144,7 @@ export function parse(raw: string) {
     const max = { camera: 6, quality: 11, weather: 10, lang: 1, control: 2, fps: 3 }[k]
     v[k] = Math.round(clamp(v[k], 0, max))
   }
-  for (const k of ['ui', 'master', 'environment', 'engine', 'music', 'deadzone'] as const)
+  for (const k of ['ui', 'master', 'environment', 'engine', 'music', 'deadzone', 'density'] as const)
     v[k] = clamp(v[k])
   v.scale = clamp(v.scale, 0.8, 1.2)
   v.res = clamp(v.res, 0.5, 1.35)

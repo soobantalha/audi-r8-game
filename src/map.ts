@@ -1,7 +1,28 @@
-import { road, length, locations, clamp, spur } from './route'
+import type { Object3D } from 'three'
+import { road, length, locations, clamp, spur, width } from './route'
 import { activeHome, homeAt, residences, driveway, overlooks, districts, lane, bay, onLane, entries, district, wrap } from './places'
 import { data } from './state'
 import { Vehicle } from './vehicle'
+const poiTone = (kind: string) => {
+  if (kind === 'Petrol') return '#ff9a3c'
+  if (kind === 'Toll') return '#b58cff'
+  if (['Café', 'Restaurant', 'Hotel', 'Resort'].includes(kind)) return '#f2c879'
+  if (['Viewpoint', 'Beach', 'Park', 'Square', 'Lake', 'Waterfall'].includes(kind)) return '#6fd0e6'
+  if (['Chalet', 'House', 'Cottage', 'Villa', 'Mansion', 'Cabin'].includes(kind)) return '#e7d3a8'
+  return '#d9bd8c'
+}
+const poiMark = (kind: string) =>
+  kind === 'Petrol'
+    ? 'F'
+    : ['Café', 'Restaurant'].includes(kind)
+      ? 'R'
+      : ['Hotel', 'Resort'].includes(kind)
+        ? 'H'
+        : ['Viewpoint', 'Beach'].includes(kind)
+          ? '★'
+          : kind === 'Toll'
+            ? '€'
+            : ''
 export class Atlas {
   houses:{x:number;y:number;index:number;s:number}[]=[]
   zoom = 1
@@ -88,7 +109,7 @@ export class Atlas {
     this.dy = 0
     this.zoom = 1
   }
-  draw(canvas: HTMLCanvasElement, v: Vehicle, mini: boolean, check?: number) {
+  draw(canvas: HTMLCanvasElement, v: Vehicle, mini: boolean, check?: number, traffic: Object3D[] = []) {
     const c = canvas.getContext('2d')!,
       w = canvas.clientWidth,
       h = canvas.clientHeight
@@ -178,7 +199,7 @@ export class Atlas {
         c.fillText(name, p.x + 10, p.y + 4)
       }
     }
-    for (const [a, name] of entries) {
+    for (const [index, [a, name, kind]] of entries.entries()) {
       if (mini ? Math.abs(wrap(v.s) - a) > 140 : this.zoom < 6) continue
       const home=homeAt(a),p=project(base+a,home?.top??bay(a))
       if(p.x< -60||p.y<0||p.x>w+60||p.y>h)continue
@@ -188,9 +209,15 @@ export class Atlas {
         c.beginPath();c.moveTo(p.x-7,p.y);c.lineTo(p.x,p.y-7);c.lineTo(p.x+7,p.y);c.fill()
         c.fillRect(p.x-5,p.y-1,10,7)
         c.fillStyle='#2b241d';c.fillRect(p.x-1.5,p.y+1,3,5)
+      }else if(!mini){
+        c.fillStyle=poiTone(kind)
+        c.beginPath();c.moveTo(p.x,p.y-8);c.lineTo(p.x+8,p.y);c.lineTo(p.x,p.y+8);c.lineTo(p.x-8,p.y);c.closePath();c.fill()
+        c.strokeStyle='#10191d';c.lineWidth=1.6;c.stroke()
+        const mark=poiMark(kind)
+        if(mark){c.fillStyle='#12171c';c.textAlign='center';c.font='bold 10px Inter,Arial';c.fillText(mark,p.x,p.y+3.6)}
       }else{
-        c.fillStyle='#669cbb';c.fillRect(p.x-6,p.y-6,12,12)
-        c.textAlign='center';c.font='bold 9px Inter,Arial';c.fillStyle='white';c.fillText('P',p.x,p.y+3.5)
+        c.fillStyle=poiTone(kind);c.fillRect(p.x-5,p.y-5,10,10)
+        c.fillStyle='white';c.textAlign='center';c.font='bold 8px Inter,Arial';c.fillText(poiMark(kind)||'P',p.x,p.y+3)
       }
       c.fillStyle='white'
       if (!mini && this.zoom >= 16) {
@@ -215,9 +242,12 @@ export class Atlas {
         if (category.endsWith('parking')) continue
         const p = project(base + s)
         c.beginPath()
-        c.arc(p.x, p.y, 5, 0, Math.PI * 2)
-        c.fillStyle = '#e0ba82'
+        c.arc(p.x, p.y, category === 'Village' || category === 'Toll' ? 6 : 4.5, 0, Math.PI * 2)
+        c.fillStyle = poiTone(category)
         c.fill()
+        c.strokeStyle = '#10191d'
+        c.lineWidth = 1.4
+        c.stroke()
         if (Math.abs(p.y - prev) < 15) continue
         prev = p.y
         c.font = 'bold 11px Inter,Arial'
@@ -265,6 +295,18 @@ export class Atlas {
       c.fillStyle = '#ff8a4a'
       c.fill()
     }
+    // Live traffic dots in their lane colours.
+    for (const g of traffic) {
+      if (!g.visible) continue
+      const u = g.userData as { s: number; dir: number }
+      const rel = Math.abs(u.s - v.s)
+      if (mini ? rel > 280 : rel > 1600) continue
+      const tp = project(u.s, u.dir * width(u.s) * 0.47)
+      c.fillStyle = u.dir > 0 ? '#ffe2b0' : '#9ed9ff'
+      c.beginPath()
+      c.arc(tp.x, tp.y, mini ? 2.2 : 3, 0, Math.PI * 2)
+      c.fill()
+    }
     const p = project(v.s, v.d)
     c.save()
     c.translate(p.x, p.y)
@@ -281,6 +323,44 @@ export class Atlas {
     c.stroke()
     c.fill()
     c.restore()
+    if (!mini) {
+      c.save()
+      c.translate(w - 32, 34)
+      c.fillStyle = '#e3c79e'
+      c.beginPath()
+      c.moveTo(0, -13)
+      c.lineTo(7, 9)
+      c.lineTo(0, 4)
+      c.lineTo(-7, 9)
+      c.closePath()
+      c.fill()
+      c.fillStyle = '#fff'
+      c.font = 'bold 10px Inter,Arial'
+      c.textAlign = 'center'
+      c.fillText('N', 0, 24)
+      c.restore()
+      const options = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
+      let meters = options[0]
+      for (const m of options) if (m * k <= 130) meters = m
+      c.save()
+      c.translate(20, h - 68)
+      c.strokeStyle = '#ffffffc9'
+      c.lineWidth = 1.6
+      const span = meters * k
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.lineTo(span, 0)
+      c.moveTo(0, -5)
+      c.lineTo(0, 5)
+      c.moveTo(span, -5)
+      c.lineTo(span, 5)
+      c.stroke()
+      c.fillStyle = '#fff'
+      c.font = 'bold 10px Inter,Arial'
+      c.textAlign = 'left'
+      c.fillText(meters >= 1000 ? meters / 1000 + ' km' : meters + ' m', 0, -8)
+      c.restore()
+    }
   }
   set(x: number, y: number) {
     let best = Infinity

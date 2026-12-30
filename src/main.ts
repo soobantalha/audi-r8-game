@@ -16,7 +16,8 @@ import {
   bindings,
   preset,
 } from './state'
-import { modes, road, local, locations, gates, region, onSpur, clamp, mod } from './route'
+import { modes, road, local, locations, gates, region, onSpur, clamp, mod, length } from './route'
+import { CAMERAS, limitAt } from './highway'
 import { Vehicle, Inputs } from './vehicle'
 import { Simulation, photoDefault } from './render'
 import { Sound } from './audio'
@@ -169,6 +170,22 @@ function render() {
           '</div>',
       )
       break
+    case 'exit':
+      ui.innerHTML = UI.panel(
+        UI.tr('Exit game', 'Spiel beenden'),
+        '<p class="required">' +
+          UI.tr(
+            'Close AURÉVOLT DRIVE? Your progress is saved on this device.',
+            'AURÉVOLT DRIVE schließen? Dein Fortschritt bleibt gespeichert.',
+          ) +
+          '</p><div class="actions">' +
+          UI.btn('back', UI.tr('Cancel', 'Abbrechen'), 'ArrowLeft') +
+          UI.btn('quit', UI.tr('Exit', 'Beenden'), 'Power', 'primary') +
+          '</div>',
+        '',
+        'AURÉVOLT DRIVE',
+      )
+      break
     case 'title':
       ui.innerHTML = UI.panel(
         'AURÉVOLT DRIVE',
@@ -204,7 +221,7 @@ async function loadGallery() {
 }
 function drawMap() {
   if (screen !== 'map') return
-  atlas.draw($('#atlas'), car, false)
+  atlas.draw($('#atlas'), car, false, undefined, sim?.world.traffic)
   $('#mapActions').innerHTML =
     atlas.waypoint !== null
       ? UI.btn('clear', 'Clear pin') +
@@ -479,6 +496,19 @@ function act(action: string) {
       void gallery('clear').catch(() => {})
       reapply()
       break
+    case 'exit':
+      show('exit')
+      break
+    case 'quit':
+      record()
+      audio.music.pause()
+      void audio.ctx?.suspend()
+      window.close()
+      setTimeout(
+        () => setNotice('Your browser blocked window closing. Close this tab to exit.'),
+        240,
+      )
+      break
   }
 }
 function begin(action: string) {
@@ -646,12 +676,23 @@ function step(h: number) {
     countdown = Math.max(0, countdown - h)
     return
   }
-  const before = car.travel
+  const s0 = car.s,
+    before = car.travel
   if (car.step(h, driveInput, d, sim.wet, sim.snow)) crash()
   run().time += h
   d.distance += car.travel - before
   clean += car.travel - before
   d.high = Math.max(d.high, Math.abs(car.speed) * 3.6)
+  for (const cam of CAMERAS) {
+    const station = Math.floor(car.s / length) * length + cam
+    if (s0 < station && car.s >= station && Math.abs(car.d) < 7) {
+      const kmh = Math.round(Math.abs(car.speed) * 3.6)
+      if (kmh > limitAt(cam) + 6) {
+        setNotice('Speed camera  ·  ' + kmh + ' km/h  ·  limit ' + limitAt(cam))
+        audio.fx(1400, 0.4, 0.2)
+      } else setNotice('Speed camera  ·  ' + kmh + ' km/h')
+    }
+  }
   if (d.cycle) d.hour = mod(d.hour + h / 110, 24)
   if (d.dynamic && Math.floor(run().time / 135) !== Math.floor((run().time - h) / 135))
     d.weather = Math.floor(Math.random() * weather.length)
@@ -700,6 +741,14 @@ function updateHUD() {
   $('#speed').textContent = String(speed).padStart(3, '0')
   $('#gear').textContent = car.speed < -0.12 ? 'R' : String(car.gear)
   $('.rev b').style.width = car.rpm / 86.5 + '%'
+  const speedArc = document.querySelector<SVGCircleElement>('#speedArc')
+  if (speedArc)
+    speedArc.style.strokeDashoffset = String(100 - clamp((Math.abs(car.speed) * 3.6) / 300) * 100)
+  const rpmArc = document.querySelector<SVGCircleElement>('#rpmArc')
+  if (rpmArc) {
+    rpmArc.style.strokeDashoffset = String(100 - clamp(car.rpm / 8650) * 100)
+    rpmArc.classList.toggle('red', car.rpm > 7000)
+  }
   $('#region').textContent = onSpur(car.s, car.d)
     ? 'Serein Scenic Spur'
     : (activeHome(car.s,car.d)?.name ?? district(car.s)?.[1] ?? region(car.s)[1])
@@ -729,7 +778,7 @@ function updateHUD() {
         : sim.indicator === 2
           ? '→'
           : ''
-  atlas.draw($('#mini'), car, true, next?.s)
+  atlas.draw($('#mini'), car, true, next?.s, sim?.world.traffic)
 }
 function menuNav(delta: number) {
   const list = Array.from(ui.querySelectorAll<HTMLButtonElement>('button')).filter(
