@@ -4,6 +4,7 @@ import {MOUNTAIN_BRANCHES, sampleBranchSD, GAS_STATIONS} from '../src/mountainNe
 import {branchGrade} from '../src/grading'
 import {buildSection,size} from '../src/land'
 import {fixedBarrier, heightAt, Obstacles} from '../src/ground'
+import {ramp,trail,sandRoute} from '../src/network'
 import {terrainHeight} from '../src/terrain'
 import {road, clamp} from '../src/route'
 import {Vehicle} from '../src/vehicle'
@@ -18,7 +19,34 @@ test('Each climbing lane has terrain under its centre, consistent contacts and n
     assert.ok(!fixedBarrier(s,d,d-.03)&&!fixedBarrier(s,d,d+.03),b.id+' blocked '+s)
   }
 })
-test('All highway lanes clear solid props over one 32 km circuit',()=>{
+test('Bypass, trail and beach road edges sit on the terrain',()=>{
+  for(const path of [ramp,trail,sandRoute])for(let s=0;s<32000;s++){
+    const d=path(s)
+    if(!d)continue
+    for(const offset of [-2,0,2]){
+      const p=road(s,d+offset)
+      const gap=p.y-terrainHeight(p.x,p.z)
+      assert.ok(gap>0 && gap<.5,path.name+' at '+s+' gap '+gap)
+    }
+  }
+})
+test('Leave the asphalt, cross grass and return without hitting a hidden guardrail',()=>{
+ for(const s of [6060,28125,30100]){
+   const v=new Vehicle(), block=new Obstacles()
+   const id=Math.floor(s/size)
+   block.add(id,buildSection(id,true,.72).props)
+   for(const dir of [-1,1]){
+     v.reset(s,dir===1?1.85:30,dir*Math.PI/2)
+     let contact=false
+     for(let i=0;i<1300&& (dir===1?v.d<28:v.d>2.8);i++){
+       const hit=v.step(1/120,{gas:v.speed<5?1:0,brake:0,reverse:false,hand:false,steer:0,boost:false},opts,0,0,block)
+       contact ||= hit
+     }
+     assert.ok(!contact && (dir===1?v.d>=28:v.d<=2.8),'meadow '+s+' stopped at '+v.d)
+   }
+ }
+})
+test('Both main lanes clear solid props over one 32 km circuit',()=>{
  const blocks=new Obstacles()
  const missed=new Set<number>()
  for(let id=0;id<32000/size;id++){
