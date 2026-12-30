@@ -377,6 +377,17 @@
   letter-spacing: 0.1em;
   margin-top: 4px;
 }
+.dash-info #limit {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: #f4f1e9;
+  color: #14171a;
+  border: 3px solid #cf241c;
+  font: 800 11px/1 Inter, Arial, sans-serif;
+  letter-spacing: 0.08em;
+}
 .hud .objective {
   background: rgba(10, 14, 19, 0.72);
   border: 1px solid rgba(227, 199, 158, 0.38);

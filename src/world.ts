@@ -637,7 +637,7 @@ export class World {
     plane.position.y = 0.05
     scene.add(plane)
     const paint = ['#973222', '#49657e', '#e5e4df', '#202429']
-    this.fleet = paint.map((color, i) => {
+    this.fleet = paint.map((color) => {
       const model = scene.clone()
       model.traverse((obj) => {
         if (!(obj instanceof T.Mesh) || obj.material.transparent) return
@@ -843,8 +843,9 @@ export class World {
       g.visible = allowed && i < active
       if (!g.visible) return
       const u = g.userData as TrafficData
-      if (!u.started || Math.abs(u.s - v.s) > 380) {
-        u.s = v.s + u.dir * (72 + i * 46)
+      if (!u.started || Math.abs(u.s - v.s) > 340) {
+        // Both directions start ahead of the player: oncoming vehicles approach and pass.
+        u.s = v.s + 48 + i * 34
         u.speed = limitAt(u.s) * u.pace
         u.started = true
       }

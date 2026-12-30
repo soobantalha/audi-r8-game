@@ -7,13 +7,14 @@ import { buildSection, size } from '../src/land'
 
 test('posted limits follow the route zones and every sign sits on a transition', () => {
   assert.equal(limitAt(6400), 50)
-  assert.equal(limitAt(19680), 90)
+  assert.equal(limitAt(18500), 90)
   assert.equal(limitAt(3310), 60)
   assert.equal(limitAt(300), 80)
   assert.ok(speedSigns.length >= 10)
   for (const sign of speedSigns) {
     assert.ok(sign.s >= 0 && sign.s < 32000)
-    assert.ok(limitAt(sign.s) === sign.limit || sign.limit !== limitAt(sign.s - 20))
+    assert.equal(limitAt(sign.s), sign.limit, 'sign at ' + sign.s)
+    assert.notEqual(limitAt(sign.s - 20), sign.limit, 'transition at ' + sign.s)
   }
   assert.ok(speedSigns.some((s) => s.limit === 50))
   assert.ok(speedSigns.some((s) => s.limit === 90))

@@ -763,6 +763,8 @@ function updateHUD() {
   $('[data-act=lights]').classList.toggle('on', sim.light)
   $('#weather').textContent =
     weather[d.weather] + '   ' + UI.clock() + '   ·   ' + (car.travel / 1000).toFixed(1) + ' km'
+  const limit = document.querySelector('#limit')
+  if (limit) limit.textContent = 'LIMIT ' + limitAt(car.s)
   $('#count').textContent = countdown ? String(Math.ceil(countdown)) : ''
   document.querySelector('[data-act=leftSignal]')?.classList.toggle('active', sim.indicator === 1)
   document.querySelector('[data-act=rightSignal]')?.classList.toggle('active', sim.indicator === 2)

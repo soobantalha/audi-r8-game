@@ -6,7 +6,9 @@ Drive the Audi R8 on a 32 km route through the Alps, Rivière Claire, the coast 
 
 **Open World** starts on the village road in Val Fleuri. Follow the first uphill fork to Chalet Lumière or follow the village street back onto the highway. Keep driving for the high pass, river valley and seaside. The 22 named houses each have a climbing driveway, a level courtyard and another exit onto the village road. Pull over anywhere in the courtyard and drive off whenever you like. Buildings are exteriors.
 
-In **Map**, the Chalet, Summit and Seaside shortcuts select destinations in this same world. **Navigate** highlights the route. **Fast travel** puts you before the driveway entrance or at the selected landmark. Follow the gold branches to the houses. Blue P icons indicate public parking, including eight river and coastal pull-offs.
+Every lap also has **Péage de la Rivière**, a working toll plaza just past the Pont de Roche viaduct. Its barrier arms lift as you approach. Village junctions have cycling traffic signals, posted speed limit signs stand where the limit changes, and four speed cameras report your speed as you pass. AI traffic mixes cars, SUVs, vans, trucks, coaches and motorcycles. Vehicles keep their lane, follow the posted limit, keep distance from the car ahead, stop for red and amber signals, slow through the toll, and show headlights, brake lights and turn indicators. Set traffic density in Settings.
+
+In **Map**, the Chalet, Summit and Seaside shortcuts select destinations in this same world. **Navigate** highlights the route. **Fast travel** puts you before the driveway entrance or at the selected landmark. Follow the gold branches to the houses. Blue P icons indicate public parking, including eight river and coastal pull-offs. Coloured markers show fuel, food, hotels, viewpoints and the toll plaza, with a legend, north arrow, scale bar and live traffic dots.
 
 ## Running locally
 
@@ -53,15 +55,16 @@ In **Garage**, select an angle or drag to orbit. Change body colour and finish, 
 - Versioned localStorage saves contain the current run, stats, best times, settings, controls and customisation. Autosave runs during play and on pause. Use the profile to export or import JSON. Photos stay in a separate IndexedDB album on that device. Download them individually before clearing browser storage.
 - Phones can use Battery Saver or Mobile Performance, Medium, High, Ultra or Cinematic. The game caps frame rate on low battery if the browser exposes battery state. Dynamic resolution adapts to measured frame rate.
 - Three.js WebGL 2 uses ACES tone mapping, HDR lighting, PBR surfaces and custom GLSL. A worker attempts a WebGPU compute pass for the cloud volume on supported devices. A CPU worker supplies a smaller volume otherwise. Low presets skip the volume. WebGPU is limited to this compute task.
-- The car uses a fixed 120 Hz tire and body simulation with four analytic surface contacts. The model approximates an R8 and has no manufacturer calibration. Traffic, dashboard and collisions are simplified. The playable area follows the roads and shoulders.
+- The car uses a fixed 120 Hz tire and body simulation with four analytic surface contacts. The model approximates an R8 and has no manufacturer calibration. Traffic, dashboard and collisions are simplified. AI vehicles are not a full traffic simulation: they obey lane, distance, signal and toll rules rather than individual steering. The playable area follows the roads and shoulders.
 - A worker builds 160 m road sections and 96 m ground tiles. The carriageway, props and camera sample one terrain surface through the hairpins. Adjacent tiles share boundary heights and normals. Compatible devices transcode KTX2 textures through Basis Universal. WebP remains available. Ultra and Cinematic load a 4K asphalt image. Other textures use smaller resolutions.
-- The foreground uses real-time 3D with instanced trees, grass, scanned rocks, and layered terrain materials. The distant ranges use two photographic backdrops at different visual depths. These are scenic approximations of Switzerland. The route is fictional. The lake reflects the mountain panorama with animated ripples. Higher presets use a planar garage reflection. On desktop High, the camera and photo modes can use a local reflection probe and depth of field. Very High and above also enable the probe during regular driving. Dynamic resolution and battery conditions can turn these effects off. There is no hardware ray tracing, full global illumination, screen-space reflection pass, temporal upscaling, full erosion simulation or direct thermal monitoring. German localisation covers the main menu. Physical Android and iOS testing is still needed.
+- The foreground uses real-time 3D with instanced trees, grass, scanned rocks, and layered terrain materials. The distant ranges use two photographic backdrops at different visual depths. These are scenic approximations of Switzerland. The route is fictional. The lake reflects the mountain panorama with animated ripples. Higher presets use a planar garage reflection. On desktop High, the camera and photo modes can use a local reflection probe and depth of field, with chromatic aberration and film grain in the photo and cinematic lens pass. Very High and above also enable the probe during regular driving. Dynamic resolution and battery conditions can turn these effects off. There is no hardware ray tracing, full global illumination, screen-space reflection pass, temporal upscaling, full erosion simulation or direct thermal monitoring. German localisation covers the main menu. Physical Android and iOS testing is still needed.
 
 ## Source and assets
 
 | Files | Purpose |
 | --- | --- |
-| src/main.ts, src/ui.ts, src/style.css | Screens, input, scoring and controls |
+| src/main.ts, src/ui.ts, src/style.css, src/salon.css, src/premium.css | Screens, input, scoring, controls and the premium HUD and landing style |
+| src/highway.ts, src/fleet.ts | Toll plaza, signals, speed limit signs, speed cameras and the mixed traffic fleet |
 | src/car.ts, src/vehicle.ts | Vehicle rig, materials and dynamics |
 | src/route.ts, src/map.ts, src/land.ts, src/world.ts, src/terrain.ts, src/foliage.ts | Road coordinates, map, terrain, scenery and traffic |
 | src/render.ts, src/clouds.ts, src/foothills.ts, src/reflections.ts, worker modules | Cameras, garage, lighting, clouds, weather and photo effects |
@@ -86,6 +89,8 @@ npm run smoke -- mobile
 node tools/views.mjs
 node tools/gameplay.mjs
 ~~~
+
+`npm test` also checks the posted limits, sign placement, toll furniture, camera and signal stations and the signal cycle.
 
 These checks use isolated profiles. Mobile tests emulate touch and phone dimensions in Chromium. The gameplay test imports final-checkpoint fixtures to verify scoring. The physics tests drive two complete stretches and both directions of the spur.
 

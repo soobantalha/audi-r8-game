@@ -21,13 +21,14 @@ export type SpeedSign = { s: number; limit: number }
 // A sign pair is placed wherever the posted limit changes.
 export const speedSigns: SpeedSign[] = (() => {
   const out: SpeedSign[] = []
-  let previous = limitAt(0)
+  let previous = limitAt(50)
   for (let u = 0; u < span; u += 4) {
     const limit = limitAt(u)
-    if (limit !== previous) {
-      out.push({ s: (u + 14) % span, limit })
-      previous = limit
-    }
+    if (limit === previous) continue
+    // Skip short overlaps between a village limit and the mountain or coast limit.
+    if (limitAt(u + 70) !== limit) continue
+    out.push({ s: (u + 14) % span, limit })
+    previous = limit
   }
   return out
 })()

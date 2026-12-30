@@ -337,7 +337,7 @@ export function hud() {
  <div class="gauge-core"><span id="gear">1</span><strong id="speed">000</strong><small>${d.mph ? 'MPH' : 'KM/H'}</small></div>
  <div class="rev" aria-hidden="true"><b></b></div>
  </div>
- <div class="dash-info"><div id="telemetry"></div><div id="weather"></div></div>
+ <div class="dash-info"><div id="telemetry"></div><div id="weather"></div><div id="limit"></div></div>
  <div id="count"></div>
  ${
    pads
