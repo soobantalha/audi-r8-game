@@ -8,7 +8,7 @@
   font-display: swap;
 }
 :root {
-  --accent: #d1ff33;
+  --accent: #dfc598;
   --panel: #11161bf5;
   --muted: #a6b1bc;
   --line: #ffffff24;
@@ -101,7 +101,7 @@ body.live #art {
   display: none;
 }
 #art {
-  background: url('/velocity.webp') center center / 100% 100% no-repeat;
+  background: url('/grand-tour.webp') center center / 100% 100% no-repeat;
   animation: pan 24s ease-in-out infinite alternate;
 }
 #art:after,

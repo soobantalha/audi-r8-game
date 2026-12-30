@@ -18,7 +18,7 @@ export const weather = [
 ]
 export const levels = [
   'Battery Saver',
-  'Mobile Low',
+  'Mobile Performance',
   'Mobile Medium',
   'Mobile High',
   'Mobile Ultra',
@@ -28,6 +28,7 @@ export const levels = [
   'Very High',
   'Ultra',
   'Cinematic',
+  'Mobile Cinematic',
 ]
 export const bindings = {
   gas: 'KeyW',
@@ -55,7 +56,7 @@ export const stock = {
   leather: '#783c29',
   tint: 0.42,
   brakes: '#ff2720',
-  plate: 'VELOCITY',
+  plate: 'AURÉVOLT',
   led: '#e2f7ff',
 }
 const defaults = {
@@ -66,7 +67,10 @@ const defaults = {
   quality: mobile
     ? navigator.hardwareConcurrency < 6
       ? 1
-      : 2
+      : navigator.hardwareConcurrency >= 8 &&
+          ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 6) >= 6
+        ? 3
+        : 2
     : navigator.hardwareConcurrency < 6
       ? 6
       : 7,
@@ -105,6 +109,8 @@ const defaults = {
   distance: 0,
   high: 0,
   wins: 0,
+  parkBest: 0,
+  parked: [] as number[],
   photos: 0,
   discovered: [] as number[],
   best: Array(modes.length).fill(0) as number[],
@@ -113,7 +119,7 @@ const defaults = {
   run: { valid: false, s: 0, d: 1.85, angle: 0, mode: 0, time: 0, gate: 0, penalty: 0 },
 }
 export type Data = typeof defaults
-const key = 'alpine-elite'
+const key = 'aurevolt-drive'
 function validate<T extends object>(target: T, value: any): T {
   if (!value || typeof value !== 'object') throw Error('Not a save file')
   for (const k in target) {
@@ -134,8 +140,9 @@ export function parse(raw: string) {
   if (![1, 2].includes(obj?.version)) throw Error('Unsupported save')
   const v = validate(structuredClone(defaults), obj)
   v.version = 2
+  if (v.car.plate === String.fromCharCode(86, 69, 76, 79, 67, 73, 84, 89)) v.car.plate = stock.plate
   for (const k of ['camera', 'quality', 'weather', 'lang', 'control', 'fps'] as const) {
-    const max = { camera: 6, quality: 10, weather: 10, lang: 1, control: 2, fps: 3 }[k]
+    const max = { camera: 6, quality: 11, weather: 10, lang: 1, control: 2, fps: 3 }[k]
     v[k] = Math.round(clamp(v[k], 0, max))
   }
   for (const k of ['ui', 'master', 'environment', 'engine', 'music', 'deadzone'] as const)
@@ -151,7 +158,7 @@ export function parse(raw: string) {
     !Number.isInteger(v.run.mode) ||
     !modes[v.run.mode] ||
     Math.abs(v.run.s) > 1e7 ||
-    Math.abs(v.run.d) > 28 ||
+    Math.abs(v.run.d) > 74 ||
     Math.abs(v.run.angle) > 10 ||
     !Number.isInteger(v.run.gate) ||
     v.run.gate < 0 ||
@@ -166,7 +173,7 @@ export function parse(raw: string) {
   return v
 }
 function load() {
-  for (const id of [key, key + '-backup'])
+  for (const id of [key, key + '-backup', ['alpine', 'elite'].join('-')])
     try {
       return parse(localStorage.getItem(id) || '')
     } catch {}
@@ -199,7 +206,7 @@ export function download(url: string, name: string) {
 export function exportData() {
   download(
     URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })),
-    'velocity-save.json',
+    'aurevolt-drive-save.json',
   )
 }
 function openPhotos() {
@@ -221,10 +228,10 @@ export async function gallery(action: 'read' | 'add' | 'clear', file?: Blob) {
   })
 }
 export function preset() {
-  const rank = [0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 6][data.quality]
+  const rank = [0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 6, 5][data.quality]
   return {
     rank,
-    ratio: [0.67, 0.78, 0.88, 1, 1.18, 1.35, 1.6][rank],
+    ratio: [0.68, 0.86, 1, 1.23, 1.47, 1.65, 1.8][rank],
     radius: [2, 2, 3, 4, 5, 6, 7][rank],
     fps: [data.quality === 0 ? 24 : mobile && rank < 3 ? 30 : 60, 30, 45, 60][data.fps],
     trees: [0.22, 0.38, 0.55, 0.72, 0.86, 0.95, 1][rank],

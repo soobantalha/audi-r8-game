@@ -1,3 +1,4 @@
+import { span, overlooks, turnout, district, lane, pad, villageWidth, bayHeight, markers } from './places'
 export const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export function random(seed: number) {
@@ -7,7 +8,7 @@ export function random(seed: number) {
   }
 }
 export const mod = (a: number, b: number) => ((a % b) + b) % b
-export const length = 5600,
+export const length = span,
   local = (s: number) => mod(s, length)
 export const locations = [
   [0, 'Alpine Valley', 'Garage'],
@@ -23,11 +24,14 @@ export const locations = [
   [4180, 'Falcon Ridge', 'Descent'],
   [4820, 'Pine Hollow', 'Forest'],
   [5280, 'Valley Run', 'Meadow'],
+  ...markers,
+  ...overlooks,
 ] as const
+const regions = locations.slice(0, locations.length - overlooks.length)
 export const region = (s: number) =>
   local(s) > length - 60
     ? locations[0]
-    : locations.reduce(
+    : regions.reduce(
         (a, v) => (local(s) >= v[0] - 60 ? v : a),
         locations[0] as (typeof locations)[number],
       )
@@ -73,6 +77,86 @@ const keys = [
   [5350, -40, 7],
   [5460, 12, 2],
   [5600, 0, 0],
+  [5750, 29, 12],
+  [5950, -9, 34],
+  [6400, -4, 72],
+  [6820, 4, 95],
+  [7100, 43, 109],
+  [7330, 57, 103],
+  [7540, -35, 98],
+  [7780, -21, 105],
+  [8200, -16, 124],
+  [8530, -11, 125],
+  [8890, -14, 112],
+  [9130, 36, 102],
+  [9360, -36, 89],
+  [9610, -47, 77],
+  [9870, 22, 66],
+  [10100, 8, 56],
+  [10460, -23, 55],
+  [10740, 21, 53],
+  [11060, 12, 49],
+  [11320, -6, 47],
+  [11840, -2, 44],
+  [12300, 6, 41],
+  [12650, 25, 38],
+  [12950, -27, 36],
+  [13260, -9, 34],
+  [13460, -9, 32],
+  [13700, 20, 31],
+  [14050, 4, 27],
+  [14560, 7, 24],
+  [15000, 2, 21],
+  [15300, -33, 20],
+  [15580, 0, 18],
+  [15910, 25, 17],
+  [16340, -32, 16],
+  [16640, -45, 20],
+  [16940, -10, 18],
+  [17440, 2, 10],
+  [17950, 6, 9],
+  [18210, 35, 5],
+  [18400, 25, 3],
+  [18700, -14, 3],
+  [19100, -18, 3],
+  [19680, -11, 3],
+  [20200, -8, 3],
+  [20500, 14, 4],
+  [20840, 16, 7],
+  [21080, 16, 7],
+  [21360, -12, 4],
+  [21640, -23, 3],
+  [22240, -18, 3],
+  [22800, -10, 3],
+  [23150, 18, 4],
+  [23400, 24, 15],
+  [23680, -6, 25],
+  [24000, -18, 19],
+  [24480, 5, 4],
+  [25120, 1, 3],
+  [25680, 8, 3],
+  [26000, 22, 3],
+  [26400, 3, 6],
+  [26700, -53, 32],
+  [26950, -20, 52],
+  [27200, 50, 64],
+  [27440, 30, 71],
+  [28000, 22, 87],
+  [28560, 29, 92],
+  [28760, 7, 100],
+  [28880, -6, 110],
+  [29120, -6, 113],
+  [29280, -18, 116],
+  [29460, -55, 108],
+  [29720, -14, 91],
+  [29900, 3, 89],
+  [30400, 7, 71],
+  [30940, 3, 55],
+  [31150, -33, 34],
+  [31370, 26, 25],
+  [31600, 53, 16],
+  [31860, -10, 5],
+  [32000, 0, 0],
 ]
 function spline(s: number, j: number) {
   let i = 1
@@ -116,7 +200,7 @@ export function road(s: number, d = 0) {
   return {
     x: mix(p.x, q.x, t) + k * samples[length].x + Math.cos(a) * d,
     z: mix(p.z, q.z, t) + k * samples[length].z + Math.sin(a) * d,
-    y: mix(p.y, q.y, t) - d * bank - 0.009 * Math.abs(d),
+    y: mix(p.y, q.y, t) - d * bank - 0.009 * Math.abs(d) + (d < -7 ? bayHeight(s, d) : 0),
     a,
     bank,
   }
@@ -129,9 +213,15 @@ export function project(x: number, z: number, s: number) {
   const p = road(s)
   return { s, d: (x - p.x) * Math.cos(p.a) + (z - p.z) * Math.sin(p.a) }
 }
-export const tunnel = (s: number) => local(s) >= 3744 && local(s) < 3904
-export const bridge = (s: number) => local(s) >= 672 && local(s) <= 848
-export const width = (s: number) => 5.15 - 0.92 * clamp((road(s).y - 55) / 38)
+export const tunnel = (s: number) =>
+  (local(s) >= 3744 && local(s) < 3904) || (local(s) >= 28880 && local(s) < 29120)
+export const bridge = (s: number) =>
+  (local(s) >= 672 && local(s) <= 848) ||
+  Math.abs(local(s) - 13360) < 80 ||
+  Math.abs(local(s) - 20960) < 104
+export const width = (s: number) =>
+  (local(s) > 5600 ? (district(s) ? 4.2 : local(s) > 26500 ? 3.6 : 4.73) : 5.15) -
+  0.92 * clamp((road(s).y - 55) / 38)
 // Serein Scenic Spur runs over the water and rejoins the lakeside route.
 export function spur(s: number) {
   const u = local(s)
@@ -140,7 +230,15 @@ export function spur(s: number) {
 export function corridor(s: number, d: number) {
   const b = spur(s),
     main = limit(s)
-  if (!b) return [-main, main]
+  if (!b) {
+    const l = lane(s),
+      high = main + turnout(s)
+    if (!l) return [-main, high]
+    const side = villageWidth(s) - 0.8
+    const left = l - side - pad(s)
+    if (l > -width(s) - villageWidth(s) + 0.22) return [Math.min(left, -main), high]
+    return d < (l + side - main) * 0.5 ? [left, l + side] : [-main, high]
+  }
   if (b < 10.4) return [-main, Math.max(main, b + 3.15)]
   return d > b * 0.5 ? [b - 3.15, b + 3.15] : [-main, main]
 }
@@ -152,7 +250,7 @@ export const milestones = (s: number) =>
 export const modes = [
   {
     name: 'Free Roam',
-    desc: 'Explore the entire Alpine road at your own pace.',
+    desc: 'Alps to the sea · 32 km',
     start: 0,
     end: 0,
     gold: 0,
@@ -206,6 +304,9 @@ export const modes = [
     gold: 0,
     xp: 0,
   },
+  { name: 'Village Parking', desc: 'Val Fleuri', start: 6355, end: 0, gold: 0, xp: 120 },
+  { name: 'River Run', desc: 'Rivière Claire', start: 10240, end: 16160, gold: 0, xp: 320 },
+  { name: 'Sunset Coast', desc: 'Port Azur', start: 19080, end: 0, gold: 0, xp: 0 },
 ]
 export function gates(mode: number) {
   const m = modes[mode]

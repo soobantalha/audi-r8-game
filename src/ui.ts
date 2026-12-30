@@ -1,6 +1,6 @@
 import { cameras, levels, data as d, level, weather, touch } from './state'
 import { icon as i, flag, mark, title, rings, Icon } from './icons'
-import { modes, locations, local, region } from './route'
+import { modes, locations, region } from './route'
 import { views, photoDefault } from './render'
 import { Vehicle } from './vehicle'
 export const escape = (s: string) =>
@@ -51,32 +51,27 @@ export function round(id: string, label: string, ic: Icon, css = '') {
 export const brand = `<div class="brand">${mark}<span>SOOBAN TALHA<small>TECHNOLOGIES</small></span></div>`
 export function home() {
   const rows = [
-    ['modes', tr('Game Modes', 'Spielmodi'), flag],
+    ['modes', tr('Modes', 'Modi'), flag],
     ['garage', tr('Garage', 'Garage'), i('Warehouse')],
-    ['map', tr('World Map', 'Weltkarte'), i('Map')],
-    ['photo', tr('Photo Mode', 'Fotomodus'), i('Camera')],
+    ['map', tr('Map', 'Karte'), i('Map')],
+    ['photo', tr('Photo', 'Foto'), i('Camera')],
     ['settings', tr('Settings', 'Einstellungen'), i('Settings')],
   ]
-  return `<section class="home">
+  return `<section class="home salon">
  <header>${brand}<div class="tools">
  <button class="driver" data-act="profile" aria-label="Player profile"><span class="avatar">${i('UserRound')}</span><span class="name">${escape(d.name)}<small>LVL ${two(level())}<span class="xp"><b style="width:${(d.xp % 300) / 3}%"></b></span></small></span></button>
  <span class="divider"></span>${round('mute', d.muted ? 'Enable sound' : 'Mute sound', d.muted ? 'VolumeX' : 'Volume2')}${round('fullscreen', 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'fs')}
  </div></header>
  <main>${title}<nav aria-label="Main menu">
- <button class="start" data-act="${d.run.valid ? 'continue' : 'start'}">${i('ChevronsRight')}<span>${d.run.valid ? tr('Continue Drive', 'Weiterfahren') : tr('Start Drive', 'Fahrt starten')}</span><b></b></button>
+ <button class="start" data-act="${d.run.valid ? 'continue' : 'start'}">${i('ChevronsRight')}<span>${d.run.valid ? tr('Continue', 'Weiter') : tr('Drive', 'Fahren')}</span><b></b></button>
  ${rows.map(([id, label, svg]) => `<button class="menu-row" data-act="${id}">${svg}<span>${label}</span></button>`).join('')}
  </nav></main>
- <footer><div class="guide"><span><kbd>↑</kbd><kbd>↓</kbd> ${tr('Navigate', 'Navigation')}</span><span><kbd>Enter</kbd>${tr('Select', 'Bestätigen')}</span>${btn('controls', tr('Controls', 'Steuerung'), 'Gamepad2', 'plain')}</div>
+ <footer><div class="guide">${btn('controls', tr('Controls', 'Steuerung'), 'Gamepad2', 'plain')}</div>
  <div class="right-note">${btn('conditions', '<b>' + region(d.run.s)[1] + '</b>', 'MapPin', 'plain place')}<span class="divider"></span>${btn('conditions', weather[d.weather] + ' &nbsp; ' + clock(), weatherIcon(), 'plain')}</div></footer>
  </section>`
 }
-export function panel(
-  label: string,
-  body: string,
-  cls = '',
-  sub = 'Velocity &nbsp; / &nbsp; Alpine Elite',
-) {
-  return `<div class="shade"><section role="dialog" aria-label="${label}" class="panel ${cls}"><div class="panel-title">${round('back', 'Back', 'ArrowLeft')}<div><small>${sub}</small><h2>${label}</h2></div></div><div class="scroll">${body}</div></section></div>`
+export function panel(label: string, body: string, cls = '', sub = 'AURÉVOLT DRIVE') {
+  return `<div class="shade"><section role="dialog" aria-label="${label}" class="panel ${cls}"><div class="panel-title">${mark}${round('back', 'Back', 'ArrowLeft')}<div><small>${sub}</small><h2>${label}</h2></div></div><div class="scroll">${body}</div></section></div>`
 }
 type Settings = Record<string, any>
 function row(name: string, el: string) {
@@ -195,7 +190,7 @@ export const controls = () =>
 export const credits = () =>
   panel(
     'Credits',
-    `<div class="credit">${brand}<h3>Velocity: Alpine Elite</h3><p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Audi R8 from the supplied KeyShot export. Alpine materials and HDR sky by Poly Haven (CC0). Original generated title art, spruce cutout and instrumental score.</p><p>Mountain photography adapted from Gornergrat by H. Zell (CC BY-SA 3.0) and Panorama of Brienzersee by Nicojonesgodel (CC BY-SA 4.0). <a href="./ALPINE-CREDITS.txt" target="_blank" rel="noopener">Sources and licences</a>.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
+    `<div class="credit">${brand}${title}<p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Audi R8 from the supplied KeyShot export. Alpine materials and HDR sky by Poly Haven (CC0). Original generated title art, spruce cutout and instrumental score.</p><p>Mountain photography adapted from Gornergrat by H. Zell (CC BY-SA 3.0) and Panorama of Brienzersee by Nicojonesgodel (CC BY-SA 4.0). <a href="./ALPINE-CREDITS.txt" target="_blank" rel="noopener">Sources and licences</a>.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
   )
 const modeIcons: Icon[] = [
   'Compass',
@@ -205,11 +200,14 @@ const modeIcons: Icon[] = [
   'ArrowDown',
   'Target',
   'Clapperboard',
+  'Target',
+  'Navigation',
+  'Sun',
 ]
 export const gameModes = () =>
   panel(
     tr('Game Modes', 'Spielmodi'),
-    `<div class="modes">${modes.map((m, j) => btn('mode-' + j, `<span><b>${m.name}</b><em>${m.desc}</em><small>${m.xp ? m.end - m.start + ' M &nbsp;·&nbsp; ' + m.xp + ' XP' : 'OPEN ROAD'}${d.best[j] ? ' &nbsp; PB ' + time(d.best[j]) : ''}</small></span>${i('ChevronRight')}`, modeIcons[j], 'mode')).join('')}${btn('photo', '<span><b>Photo Mode</b><em>Compose a shot with a free orbit camera.</em><small>PHOTO STUDIO</small></span>' + i('ChevronRight'), 'Camera', 'mode')}</div>`,
+    `<div class="modes">${modes.map((m, j) => btn('mode-' + j, `<span><b>${m.name}</b><em>${m.desc}</em><small>${j === 7 ? '65%  ·  120 XP' : m.xp ? m.end - m.start + ' M &nbsp;·&nbsp; ' + m.xp + ' XP' : 'OPEN ROAD'}${d.best[j] ? ' &nbsp; PB ' + time(d.best[j]) : ''}</small></span>${i('ChevronRight')}`, modeIcons[j], 'mode')).join('')}${btn('photo', '<span><b>Photo Mode</b><em>Compose a shot with a free orbit camera.</em><small>PHOTO STUDIO</small></span>' + i('ChevronRight'), 'Camera', 'mode')}</div>`,
     'wide-panel',
   )
 export const missions = [
@@ -219,12 +217,13 @@ export const missions = [
   'Take a photograph',
   'Win a gold medal',
   'Drive 500 metres without contact',
+  'Park with 65% accuracy',
 ]
 export const profile = () =>
   panel(
     'Player profile',
     nameField() +
-      `<div class="stats"><b>LVL ${two(level())}<small>${d.xp} XP</small></b><b>${(d.distance / 1000).toFixed(1)} km<small>Driven</small></b><b>${d.wins}<small>Finishes</small></b><b>${d.discovered.length}/${locations.length}<small>Landmarks</small></b></div><h3>Missions</h3>${missions.map((label, j) => row(label, d.achieved.includes(j) ? i('Check') : '50 XP')).join('')}<p>Reach level 2 for polished chrome paint. Every 300 XP adds a level.</p><div class="actions">${btn('gallery', 'Photos · ' + d.photos, 'Image')}${btn('save', 'Save', 'Save')}${btn('export', 'Export', 'Download')}${btn('import', 'Import', 'Upload')}${btn('resetSave', 'Reset', 'Trash2')}</div><input id="file" hidden type="file" accept=".json"></input>`,
+      `<div class="stats"><b>LVL ${two(level())}<small>${d.xp} XP</small></b><b>${(d.distance / 1000).toFixed(1)} km<small>Driven</small></b><b>${d.wins}<small>Finishes</small></b><b>${d.discovered.length}/${locations.length}<small>Landmarks</small></b></div><h3>Missions</h3><div>Parking · ${d.parked.length}/50 · ${d.parkBest}%</div>${missions.map((label, j) => row(label, d.achieved.includes(j) ? i('Check') : '50 XP')).join('')}<p>Reach level 2 for polished chrome paint. Every 300 XP adds a level.</p><div class="actions">${btn('gallery', 'Photos · ' + d.photos, 'Image')}${btn('save', 'Save', 'Save')}${btn('export', 'Export', 'Download')}${btn('import', 'Import', 'Upload')}${btn('resetSave', 'Reset', 'Trash2')}</div><input id="file" hidden type="file" accept=".json"></input>`,
   )
 export function pause(v: Vehicle) {
   return panel(
@@ -237,9 +236,9 @@ export function pause(v: Vehicle) {
 export function worldMap(v: Vehicle) {
   return panel(
     'World Map',
-    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div></div><div class="places"><p>Drag to pan. Tap a road to set a waypoint.</p>${locations.map(([s, n, type], j) => btn('loc-' + j, '<span>' + n + '<small>' + type + ' · ' + Math.abs(Math.round(s - local(v.s))) + ' m</small></span>', d.discovered.includes(j) ? 'Check' : 'MapPin')).join('')}</div></div><div class="actions" id="mapActions"></div>`,
+    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
     'map-panel',
-    'Alpine region &nbsp; / &nbsp; ' + region(v.s)[1],
+    '32 km &nbsp; / &nbsp; ' + region(v.s)[1],
   )
 }
 const colors = {
@@ -300,7 +299,7 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
     conditions() +
     btn('photoReset', 'Reset camera', 'RotateCcw', 'wide')
   return `<div class="studio"><div class="studio-bar">${round('back', 'Back', 'ArrowLeft')}<h2>${photo ? 'Photo Mode' : 'Garage'}</h2></div>
- <section class="studio-tools"><div class="scroll">${photo ? camera : paint}</div><div class="actions">${photo ? round('hide', 'Hide interface', 'EyeOff') + btn('capture', 'Capture', 'Camera', 'primary') : btn('inspect', 'Inspect', 'Scan') + btn('drive', 'Drive', 'ChevronsRight', 'primary')}</div></section><div class="studio-hint">${i('Move')} Drag to orbit &nbsp; ${i('ZoomIn')} Pinch or scroll</div></div>`
+ <section class="studio-tools"><div class="scroll"><img class="studioLogo" alt="AURÉVOLT DRIVE" src="./aurevolt.svg">${photo ? camera : paint}</div><div class="actions">${photo ? round('hide', 'Hide interface', 'EyeOff') + btn('capture', 'Capture', 'Camera', 'primary') : btn('inspect', 'Inspect', 'Scan') + btn('drive', 'Drive', 'ChevronsRight', 'primary')}</div></section><div class="studio-hint">${i('Move')} Drag to orbit &nbsp; ${i('ZoomIn')} Pinch or scroll</div></div>`
 }
 export function hud() {
   const run = d.run
@@ -312,7 +311,7 @@ export function hud() {
  <div class="dash"><div class="meters"><span id="gear"></span><strong id="speed">000</strong><small>${d.mph ? 'MPH' : 'KM/H'}</small></div><div class="rev"><b></b></div><div id="telemetry"></div><div id="weather"></div></div><div id="count"></div>
  ${
    touch()
-     ? `<div id="wheel" aria-label="Steering wheel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="#10161a77" stroke="#f0f2f4bd" stroke-width="10"/><path d="M8 50 44 55 55 73 58 111 64 111 65 73 76 55 112 50" fill="none" stroke="#f5f6f8be" stroke-width="9"/><path d="M60 2v12" stroke="var(--accent)" stroke-width="7"/></svg>${mark}</div>
+     ? `<div class="signals">${round('leftSignal', 'Left indicator', 'ChevronLeft')}${round('rightSignal', 'Right indicator', 'ChevronRight')}</div><div id="wheel" aria-label="Steering wheel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="#10161a77" stroke="#f0f2f4bd" stroke-width="10"/><path d="M8 50 44 55 55 73 58 111 64 111 65 73 76 55 112 50" fill="none" stroke="#f5f6f8be" stroke-width="9"/><path d="M60 2v12" stroke="var(--accent)" stroke-width="7"/></svg>${mark}</div>
  <div class="pedals"><div><button data-pedal="reverse" aria-label="Reverse">R</button><button data-pedal="hand" aria-label="Handbrake">H/B</button></div><button data-pedal="brake">BRAKE</button><button data-pedal="gas">GAS</button></div>
  ${d.manual ? '<div class="shift">' + round('down', 'Shift down', 'Minus') + round('up', 'Shift up', 'Plus') + '</div>' : ''}`
      : ''

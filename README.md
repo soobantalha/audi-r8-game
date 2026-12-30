@@ -1,8 +1,12 @@
-# VELOCITY: ALPINE ELITE
+# AURÉVOLT DRIVE
 
 **SOOBAN TALHA TECHNOLOGIES** · [Play in your browser](https://audi-r8-game.vercel.app)
 
-Drive the supplied Audi R8 across a 5.6 km mountain route. The road continues past both ends with the same route profile and new roadside scenery. Take the right fork over Lake Serein for a second crossing. Use the map to navigate or fast travel.
+Drive the Audi R8 on a 32 km route through the Alps, Rivière Claire, the coast and the forest. The road continues at either end with a repeating route profile. Each of the ten hillside villages has a connecting road about 1.1 km long. Take the right fork over Lake Serein for a second crossing.
+
+Open **Map** to search by name or type. **Navigate** marks the route from your current position. **Fast travel** puts you on the approach to a property or at the selected landmark. The 50 destinations with a blue P have marked bays. Eight more waterfront and cliff pull-offs are listed under parking. Buildings are exteriors. Driving is confined to the connected roads, driveways and lots.
+
+Choose **Modes → Village Parking** to start in Val Fleuri. Pull into the empty marked bay on the left at Café des Fleurs. Position, angle and distance determine your score. Hold still above 65% for a moment to finish. **River Run** follows the water for 5.92 km. **Sunset Coast** starts near the beach in golden light.
 
 ## Running locally
 
@@ -22,9 +26,9 @@ npm run preview -- --host 127.0.0.1 --port 4896 --strictPort
 
 ## Playing
 
-Select **Start Drive** to configure the local driver or skip setup. **Continue Drive** restores the saved location with the car stopped. **Game Modes** starts a different route. Drive through six marker pairs on a scored route. In Precision Driving, weave through the cones and stop inside the parking box. Contact and resets add time. Free Roam and Cinematic Cruise are open-ended.
+Select **Drive** to configure the local driver or skip setup. **Continue** restores the saved location with the car stopped. **Modes** starts a different route. Drive through six marker pairs on a scored route. In Precision Driving, weave through the cones and stop inside the parking box. Contact and resets add time. Free Roam and Cinematic Cruise are open-ended.
 
-Select **Game Modes → Cinematic Cruise** for a golden-hour drive at Lake Serein. The camera cycles through a rear three-quarter tracking shot, a front tracking shot, a rising wide shot and a long-lens follow. You still control the car. Press **C** or use the camera button to switch views at any time.
+Select **Modes → Cinematic Cruise** for a golden-hour drive at Lake Serein. The camera cycles through a rear three-quarter tracking shot, a front tracking shot, a rising wide shot and a long-lens follow. You still control the car. Press **C** or use the camera button to switch views at any time.
 
 | Action | Desktop | Mobile |
 | --- | --- | --- |
@@ -47,7 +51,7 @@ In **Garage**, select an angle or drag to orbit. Change body colour and finish, 
 ## Data and performance
 
 - Versioned localStorage saves contain the current run, stats, best times, settings, controls and customisation. Autosave runs during play and on pause. Use the profile to export or import JSON. Photos stay in a separate IndexedDB album on that device. Download them individually before clearing browser storage.
-- Phones can use Battery Saver or Mobile Low through Mobile Ultra. The game caps frame rate on low battery if the browser exposes battery state. Dynamic resolution adapts to measured frame rate.
+- Phones can use Battery Saver or Mobile Performance, Medium, High, Ultra or Cinematic. The game caps frame rate on low battery if the browser exposes battery state. Dynamic resolution adapts to measured frame rate.
 - Three.js WebGL 2 uses ACES tone mapping, HDR lighting, PBR surfaces and custom GLSL. A worker attempts a WebGPU compute pass for the cloud volume on supported devices. A CPU worker supplies a smaller volume otherwise. Low presets skip the volume. WebGPU is limited to this compute task.
 - The car uses a fixed 120 Hz tire and body simulation with four analytic surface contacts. The model approximates an R8 and has no manufacturer calibration. Traffic, dashboard and collisions are simplified. The playable area follows the roads and shoulders.
 - A worker builds 160 m road sections and 96 m ground tiles. The carriageway, props and camera sample one terrain surface through the hairpins. Adjacent tiles share boundary heights and normals. Compatible devices transcode KTX2 textures through Basis Universal. WebP remains available. Ultra and Cinematic load a 4K asphalt image. Other textures use smaller resolutions.
@@ -64,7 +68,7 @@ In **Garage**, select an angle or drag to orbit. Change body colour and finish, 
 | src/audio.ts, src/state.ts | Web Audio, settings, saves and photo album |
 | public/car/r8.glb | Meshopt-compressed R8 derived from the supplied KeyShot OBJ |
 
-The playable vehicle is included. Rebuild from the matching 167-group source with `npm run car -- "path/to/r8.obj"`. Keep the grille, trim and aluminium images in public/car/r8.textures. The converter assigns material groups and pivots using that specific hierarchy. Other exports require rig mapping. The game does not import arbitrary FBX, Blender or OBJ files at runtime.
+Run `node tools/traffic.mjs` to regenerate the smaller shared vehicle model for parked cars and traffic from the playable car. The playable vehicle is included. Rebuild from the matching 167-group source with `npm run car -- "path/to/r8.obj"`. Keep the grille, trim and aluminium images in public/car/r8.textures. The converter assigns material groups and pivots using that specific hierarchy. Other exports require rig mapping. The game does not import arbitrary FBX, Blender or OBJ files at runtime.
 
 The [Poly Haven CC0 assets](https://polyhaven.com/license) are [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Snow 02](https://polyhaven.com/a/snow_02) and [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky). To refresh these prepared files, run `node tools/assets.mjs`, then `node tools/compress.mjs`. The latter also copies the Three.js Basis decoder. See [third-party notices](public/NOTICE.txt).
 
@@ -84,6 +88,8 @@ node tools/gameplay.mjs
 ~~~
 
 These checks use isolated profiles. Mobile tests emulate touch and phone dimensions in Chromium. The gameplay test imports final-checkpoint fixtures to verify scoring. The physics tests drive two complete stretches and both directions of the spur.
+
+Run `node --import tsx tools/tour.mjs` to drive from saved positions across several regions, or `node --import tsx tools/parking.mjs` for touch search, travel, navigation and a near-complete parking fixture. The physics tests also steer through each village and into all 50 property bays and eight pull-offs.
 
 ## Deployment
 

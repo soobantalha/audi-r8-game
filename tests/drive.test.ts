@@ -94,7 +94,7 @@ test('fixed-step test driver traverses two full mountain routes', () => {
   const v = new Vehicle()
   v.reset(0)
   let hits = 0
-  for (let i = 0; i < 120 * 1100 && v.s < length * 2; i++) {
+  for (let i = 0; i < 120 * 6500 && v.s < length * 2; i++) {
     const target = road(v.s + 9, 1)
     const diff = Math.atan2(target.x - v.x, v.z - target.z) - v.heading
     const steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(diff), Math.cos(diff)) * 1.9))

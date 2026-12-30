@@ -24,7 +24,7 @@ try {
   p.on('pageerror', console.log)
   await p.addInitScript(() =>
     localStorage.setItem(
-      'alpine-elite',
+      'aurevolt-drive',
       JSON.stringify({ version: 2, setup: true, quality: 7, adaptive: false }),
     ),
   )

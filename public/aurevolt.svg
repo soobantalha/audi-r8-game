@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 772 151" role="img" aria-label="AURÉVOLT DRIVE">
+<defs><linearGradient id="metal" x2="0" y2="1"><stop stop-color="#b3bac4"/><stop offset=".18" stop-color="#fff"/><stop offset=".49" stop-color="#f5f7f9"/><stop offset=".54" stop-color="#bfc5cb"/><stop offset=".86" stop-color="#f4f5f7"/><stop offset="1" stop-color="#949ca8"/></linearGradient></defs>
+<g fill="url(#metal)" fill-rule="evenodd" stroke="#eee" stroke-width=".55">
+<path d="M1 99 43 23H57L99 99H82L50 38 18 99ZM34 82 40 71H61L67 82Z"/>
+<path d="M110 24H125V65Q125 88 151 88T177 65V24H192V67Q192 101 151 101T110 67Z"/>
+<path d="M216 99V24H267Q298 24 298 48Q298 66 277 71L303 99H282L250 62H267Q283 62 283 49T267 36H231V99Z"/>
+<path d="M323 99V24H394L390 36H338V55H384V66H338V87H396L392 99Z"/>
+<path d="M406 24H423L455 85 487 24H504L462 100H448Z"/>
+<path d="M514 61Q514 22 560 22T606 61 560 101 514 61M530 61Q530 89 560 89T590 61 560 34 530 61Z"/>
+<path d="M626 24H641V87H695L690 99H626ZM687 24H771V36H736V99H721V36H687Z"/>
+</g>
+<path fill="#e2c699" d="M353 16 370 1H389L364 16Z"/>
+<g stroke="#e1e4e7" fill="none" stroke-width="3.6">
+<path d="M257 125H266Q282 125 282 136T266 147H257ZM318 149V125H333Q341 125 341 131T333 137H321M330 137 342 148M380 123V149M415 124 428 147H430L443 124M504 125H481V147H504M481 136H501"/></g>
+<path d="M12 137H211M550 137H760" stroke="#d6bb92" stroke-width="1.4"/>
+</svg>

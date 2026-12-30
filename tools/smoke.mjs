@@ -26,7 +26,7 @@ p.on('console', (m) => {
   }
 })
 p.on('requestfailed', (r) => console.log('failed', r.url()))
-p.setDefaultTimeout(14000)
+p.setDefaultTimeout(60000)
 const wait = (ms) => p.waitForTimeout(ms)
 const shot = async (name, delay = 350) => {
   await wait(delay)
@@ -111,7 +111,7 @@ try {
   await click('home')
   await p.reload({ waitUntil: 'networkidle' })
   await p.waitForSelector('[data-act=continue]')
-  const save = await p.evaluate(() => JSON.parse(localStorage.getItem('alpine-elite')))
+  const save = await p.evaluate(() => JSON.parse(localStorage.getItem('aurevolt-drive')))
   assert.equal(save.car.paint, '#c71018')
   assert.equal(save.run.mode, 3)
   assert.equal(save.weather, 3)

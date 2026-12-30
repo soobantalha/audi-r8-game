@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises'
 import sharp from 'sharp'
 async function get(url) {
-  const r = await fetch(url, { headers: { 'User-Agent': 'Velocity Alpine Elite asset preparation' } })
+  const r = await fetch(url, { headers: { 'User-Agent': 'Aurevolt Drive asset preparation' } })
   if (!r.ok) throw Error(r.status + ' ' + url)
   return r
 }

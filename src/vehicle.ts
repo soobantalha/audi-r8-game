@@ -1,3 +1,4 @@
+import { onLane, nearby, bay, wrap, entries, turnout } from './places'
 import { clamp, road, project, width, isSnow, mix, corridor, spur } from './route'
 export type Inputs = {
   gas: number
@@ -54,10 +55,10 @@ export class Vehicle {
       s,
       d,
       x: p.x,
-      y: p.y,
+      y: p.y + (onLane(s, d) ? 0.046 : 0),
       z: p.z,
       heading: p.a + angle,
-      roll: -p.bank,
+      roll: Math.atan((road(s, d + 0.8).y - road(s, d - 0.8).y) / 1.6),
       pitch: Math.atan((road(s + 1).y - road(s - 1).y) / 2),
     })
   }
@@ -82,7 +83,10 @@ export class Vehicle {
     const v = this.speed,
       b = Math.abs(v),
       r = road(this.s),
-      off = Math.abs(this.d) > width(this.s) && Math.abs(this.d - spur(this.s)) > 3.68,
+      off =
+        !onLane(this.s, this.d) &&
+        Math.abs(this.d) > width(this.s) + turnout(this.s) &&
+        Math.abs(this.d - spur(this.s)) > 3.68,
       ice = isSnow(this.s)
     this.grip = clamp(1.23 - 0.44 * wet - 0.54 * snow - 0.26 * ice - (off ? 0.43 : 0), 0.28, 1.23)
     this.hit = Math.max(0, this.hit - h)
@@ -143,6 +147,7 @@ export class Vehicle {
       this.yaw = 0
       this.ax = 0
     }
+    const previous = { s: this.s, d: this.d, x: this.x, z: this.z }
     const sin = Math.sin(this.heading),
       cos = Math.cos(this.heading)
     this.x += h * (sin * this.speed + cos * this.side)
@@ -152,6 +157,18 @@ export class Vehicle {
     this.d = pos.d
     let crash = false
     const [low, high] = corridor(this.s, this.d)
+    const place = nearby(this.s, 12)
+    if (place && onLane(this.s, this.d) && Math.abs(this.d - bay(this.s)) < 2.05) {
+      const along = wrap(this.s) - place[0]
+      if (
+        (entries.indexOf(place) % 3 !== 1 && Math.abs(along - 8.8) < 4.42) ||
+        Math.abs(along - 3.15) < 1.8
+      ) {
+        Object.assign(this, previous)
+        crash = this.collide()
+        this.speed = this.side = this.yaw = 0
+      }
+    }
     if (this.d < low || this.d > high) {
       const rebound = this.d < low ? -1 : 1
       this.d = clamp(this.d, low, high)
@@ -170,10 +187,9 @@ export class Vehicle {
     for (let i = 0; i < 4; i++) {
       const dx = i % 2 ? 0.819 : -0.819,
         dz = i < 2 ? 1.217 : -1.426
-      const ground = road(
-        this.s + dz * Math.cos(a) - dx * Math.sin(a),
-        this.d + dx * Math.cos(a) + dz * Math.sin(a),
-      ).y
+      const ground =
+        (onLane(this.s, this.d) ? 0.046 : 0) +
+        road(this.s + dz * Math.cos(a) - dx * Math.sin(a), this.d + dx * Math.cos(a) + dz * Math.sin(a)).y
       this.contacts[i] = ground + (off ? 0.031 : 0.0025) * Math.sin(this.s * 3 + i)
       const deflection = clamp(
         (this.ax - braking / mass) * dz * 0.0025 + this.ay * dx * 0.003,

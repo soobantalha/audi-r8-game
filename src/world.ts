@@ -1,3 +1,5 @@
+import { MeshoptDecoder } from 'meshoptimizer'
+import { architecture, Riviera } from './riviera'
 import * as T from 'three'
 import { buildTerrain, tileSize } from './terrain'
 import { foliage } from './foliage'
@@ -44,6 +46,8 @@ function stream(name: string, color = true) {
 const unlit = (color: string) => new T.MeshBasicMaterial({ color, toneMapped: false })
 export class World {
   group = new T.Group()
+  buildings = architecture()
+  riviera: Riviera
   tiles = new Map<number, T.Group>()
   outcrop = rock as T.BufferGeometry
   async loadRocks() {
@@ -222,6 +226,7 @@ export class World {
             `
    vec2 uv=vMapUv;
    vec2 fine=uv*2.68;
+   float patchBand=smoothstep(.14,.17,fract(uv.y*.132))*(1.-smoothstep(.23,.258,fract(uv.y*.132)));
    float patches=texture2D(displacementMapWet,uv*vec2(.38,.135)).r;
    float band=texture2D(displacementMapWet,uv*vec2(.87,.046)).r;
    float wear=smoothstep(.36,.64,band);
@@ -233,6 +238,7 @@ export class World {
    float grit=dot(texture2D(aggregate,fine).rgb,vec3(.27,.61,.12));
    vec3 asphalt=mix(vec3(.32,.355,.394)*grit,baseRoad,.08+.45*wear);
    diffuseColor.rgb*=asphalt*(.87+.23*patches-.11*track+.11*shoulder);
+   diffuseColor.rgb*=1.-.19*patchBand*smoothstep(.27,.36,band)*smoothstep(.1,.26,uv.x);
    diffuseColor.rgb+=vec3(.022,.016,.011)*shoulder*wear;
    float rain=wet*smoothstep(.16,.57,1.-patches);
    diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.6*rain),vec3(.72,.79,.83),snow*(1.-.83*track)*smoothstep(.32,.88,patches));`,
@@ -264,6 +270,7 @@ export class World {
       grassNormal = stream('leafy_grass_nor_gl', false),
       grass = stream('grass_path_2_Diffuse'),
       ice = stream('snow_02_Diffuse')
+    const sand = stream('coast_sand_01_Diffuse')
     const rockTexture = { value: stone }
     const strata = stream('rock_face_04_Diffuse')
     const strataNormal = stream('rock_face_04_nor_gl', false)
@@ -275,6 +282,7 @@ export class World {
     ground.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, {
         rocks: rockTexture,
+        sand: { value: sand },
         strata: { value: strata },
         strataNormal: { value: strataNormal },
         cliff: { value: cliff },
@@ -292,7 +300,7 @@ export class World {
           '#include <begin_vertex>\nvPos=position;vSlope=normal;',
         )
       s.fragmentShader =
-        'varying vec3 vPos;varying vec3 vSlope;uniform sampler2D rocks,ice,cliff,meadow,stoneNormal,grassNormal,strata,strataNormal;uniform float snow,t;\n' +
+        'varying vec3 vPos;varying vec3 vSlope;uniform sampler2D rocks,sand,ice,cliff,meadow,stoneNormal,grassNormal,strata,strataNormal;uniform float snow,t;\n' +
         s.fragmentShader
           .replace(
             '#include <map_fragment>',
@@ -313,6 +321,11 @@ export class World {
     float exposure=1.-smoothstep(.63,.91,N.y+.26*(vColor.b-.5));
     float alpine=smoothstep(.03,.98,vColor.g+snow+.24*(vColor.r-.5));
     vec3 base=mix(meadowColor,rock,exposure);
+    float beach=smoothstep(.06,.93,-vColor.g);
+    vec3 beachTex=texture2D(sand,groundUV/5.).rgb;
+    float moisture=1.-smoothstep(-.32,.68,vPos.y+sin(vPos.z*.65+t*.92)*.135);
+    base=mix(base,beachTex*vec3(1.27,1.08,.83)*(1.-.56*moisture),beach*(1.-exposure));
+    base+=vec3(.32)*beach*(1.-smoothstep(.01,.15,abs(vPos.y+.34+.1*sin(vPos.z*.58+t*1.4))));
     float cloud=.84+.14*sin(vPos.z*.027+t*.07+sin(vPos.x*.04));
     vec3 snowColor=texture2D(ice,groundUV/6.).rgb*(.84+.22*vColor.r);
     diffuseColor.rgb=cloud*mix(base,snowColor,alpine*smoothstep(.29,.8,N.y+.19*(vColor.b-.5)));`,
@@ -377,9 +390,13 @@ export class World {
           '#include <begin_vertex>\ntransformed.x+=uv.y*uv.y*.012*sin(t*1.3+instanceMatrix[3].x);',
         )
     }
+    this.riviera = new Riviera(grain)
+    this.group.add(this.riviera)
     const metal = mat('#a3a7aa', 0.64, 0.38)
     this.mats = {
       ...this.vegetation.materials,
+      ...this.buildings.pool,
+      current: this.riviera.current,
       road: asphalt,
       bypass: asphalt,
       stripe: mat('#eeeeea'),
@@ -469,7 +486,7 @@ export class World {
     water.rotation.x = -Math.PI / 2
     this.group.add(water)
     water.name = 'lake'
-    const lime = unlit('#d3ff3f')
+    const lime = unlit('#f0c577')
     for (const sign of [-1, 1]) {
       box(this.gate, lime, 0.14, 3, 0.14, sign * 4.35, 1.5, 0)
       box(this.gate, unlit('#151c1e'), 0.38, 2, 0.08, sign * 4.35, 1.65, 0)
@@ -478,7 +495,7 @@ export class World {
     }
     box(
       this.gate,
-      new T.MeshBasicMaterial({ color: '#caff36', transparent: true, opacity: 0.52 }),
+      new T.MeshBasicMaterial({ color: '#ffd293', transparent: true, opacity: 0.52 }),
       8.7,
       0.04,
       0.26,
@@ -511,23 +528,43 @@ export class World {
       if (Math.abs(d.id - this.center) <= preset().radius) this.insert(d)
     }
     for (let j = 0; j < 4; j++) {
-      const g = new T.Group(),
-        paint = mat(['#692721', '#535d6e', '#eaeae7', '#292c31'][j], 0.61, 0.27)
-      box(g, paint, 1.79, 0.7, 4.2, 0, 0.58, 0)
-      box(g, mat('#17232b', 0.4, 0.15), 1.54, 0.54, 2.39, 0, 1.16, 0.18)
-      box(g, paint, 1.57, 0.07, 2.45, 0, 1.45, 0.18)
-      for (const side of [-1, 1]) {
-        box(g, unlit('#f53023'), 0.41, 0.13, 0.08, side * 0.62, 0.7, 2.1)
-        box(g, unlit('#fff9e3'), 0.44, 0.12, 0.08, side * 0.62, 0.7, -2.1)
-        for (const wheel of [-1, 1])
-          box(g, mat('#141414'), 0.21, 0.53, 0.61, side * 0.828, 0.27, 1.34 * wheel)
-      }
+      const g = new T.Group()
       g.userData = { s: 0, dir: j % 2 ? -1 : 1 }
       this.group.add(g)
       this.traffic.push(g)
     }
   }
   private roadTier = -1
+  fleet: T.Group[] = []
+  async loadFleet() {
+    const { scene } = await new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .loadAsync('./car/tourer.glb')
+    const shadow = canvasMap(64, 128)
+    shadow.ctx.filter = 'blur(5px)'
+    shadow.ctx.fillRect(11, 11, 42, 106)
+    const plane = new T.Mesh(
+      new T.PlaneGeometry(2.96, 5.66),
+      new T.MeshBasicMaterial({ map: shadow.map, transparent: true, opacity: 0.75, depthWrite: false }),
+    )
+    plane.rotation.x = -Math.PI / 2
+    plane.position.y = 0.05
+    scene.add(plane)
+    const paint = ['#973222', '#49657e', '#e5e4df', '#202429']
+    this.fleet = paint.map((color, i) => {
+      const model = scene.clone()
+      model.traverse((obj) => {
+        if (!(obj instanceof T.Mesh) || obj.material.transparent) return
+        obj.castShadow = obj.receiveShadow = true
+        if (obj.material.name === 'body') {
+          obj.material = obj.material.clone()
+          obj.material.color.set(color)
+        }
+      })
+      this.traffic[i].add(model)
+      return model
+    })
+  }
   private roadRequest = 0
   setRoadQuality(rank: number) {
     const tier = rank >= 5 ? 2 : rank >= 2 ? 1 : 0
@@ -594,16 +631,27 @@ export class World {
     }
     const tmp = new T.Object3D()
     for (const [key, rows] of Object.entries(props)) {
+      if (key === 'tourer') {
+        if (this.fleet.length)
+          for (const [x, y, z, a, , , , pitch, roll] of rows) {
+            const vehicle = this.fleet[Math.floor(Math.abs(z)) % this.fleet.length].clone()
+            vehicle.position.set(x, y, z)
+            vehicle.rotation.set(pitch, a, roll, 'YXZ')
+            group.add(vehicle)
+          }
+        continue
+      }
       const scanned = detail && key === 'rock' && !!this.mats.crag
       const mesh = new T.InstancedMesh(
-        this.vegetation.geometry[key] ??
+        this.buildings.shapes[key] ??
+          this.vegetation.geometry[key] ??
           (key === 'tree' ? cross : scanned ? this.outcrop : key === 'rock' ? rock : cube),
         scanned ? this.mats.crag : this.mats[key],
         rows.length,
       )
-      rows.forEach(([x, y, z, a, w, h, d, k], i) => {
+      rows.forEach(([x, y, z, a, w, h, d, k, roll], i) => {
         tmp.position.set(x, y, z)
-        tmp.rotation.y = a
+        tmp.rotation.set(key === 'tree' ? 0 : k || 0, a, roll || 0, 'YXZ')
         tmp.scale.set(w, h, key === 'tree' ? w : d)
         tmp.updateMatrix()
         mesh.setMatrixAt(i, tmp.matrix)
@@ -611,7 +659,24 @@ export class World {
           mesh.setColorAt(i, new T.Color(k, k, k).lerp(new T.Color(1, 0.99, 1), isSnow(id * size) * 0.9))
       })
       mesh.castShadow =
-        detail && ['tree', 'spruce', 'rock', 'wall', 'lodge', 'post', 'rail'].includes(key)
+        detail &&
+        [
+          'tree',
+          'spruce',
+          'timber',
+          'brick',
+          'masonry',
+          'plaster',
+          'tile',
+          'pearl',
+          'palmLeaf',
+          'hedge',
+          'rock',
+          'wall',
+          'lodge',
+          'post',
+          'rail',
+        ].includes(key)
       mesh.receiveShadow = detail
       group.add(mesh)
     }
@@ -647,15 +712,22 @@ export class World {
     next?: { s: number; d: number },
   ) {
     this.stream(v.s)
+    const sunlight =
+      clamp(Math.sin(((data.hour - 6) * Math.PI) / 12) * 2 + 0.42, 0.055, 1) * (1 - 0.42 * wet)
+    this.riviera.update(v.s, t, sunlight, clamp(1 - Math.abs(data.hour - 17.8) * 0.52))
+    const m = this.buildings.pool
+    m.lightbox.emissiveIntensity = 0.59 + 3 * (1 - sunlight)
+    m.warmGlass.emissiveIntensity = 0.05 + 1.07 * (1 - sunlight)
+    if (m.palmLeaf.userData.wind) m.palmLeaf.userData.wind.value = t
     this.wet.value = wet
     this.snow.value = clamp(snow * 0.8 + 0.2 * isSnow(v.s))
     this.time.value = t
     this.water.normalMap!.offset.x = t * 0.018
     this.water.normalMap!.offset.y = t * 0.005
     const lake = this.group.getObjectByName('lake')!,
-      p = road(v.s - local(v.s) + (local(v.s) > 5490 ? 5600 : 0) + 650, 450)
+      p = road(v.s - local(v.s) + (local(v.s) > 31890 ? 32000 : 0) + 650, 450)
     lake.position.set(p.x, -5, p.z)
-    lake.visible = local(v.s) < 1300 || local(v.s) > 5490
+    lake.visible = local(v.s) < 1300 || local(v.s) > 31890
     this.gate.visible = !!next && mode !== 5
     this.cones.visible = mode === 5
     if (next) {

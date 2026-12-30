@@ -1,0 +1,101 @@
+import { chromium } from 'playwright-core'
+import { mkdir } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import { lane, bearing } from '../src/places.ts'
+await mkdir('.qa', { recursive: true })
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--enable-unsafe-swiftshader'],
+})
+try {
+  const p = await browser.newPage({ viewport: { width: 1180, height: 664 } })
+  const errors = []
+  p.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.log(e.message)
+  })
+  p.on('console', (m) => {
+    if (m.type() === 'error') {
+      errors.push(m.text())
+      console.log(m.text().slice(0, 1300))
+    }
+  })
+  p.setDefaultTimeout(60000)
+  const click = (act) =>
+    p
+      .locator('[data-act="' + act + '"]')
+      .first()
+      .click()
+  const shot = async (name) => {
+    await p.screenshot({ path: '.qa/' + name + '.jpg', quality: 96 })
+    console.log(name)
+  }
+  await p.goto(process.env.TEST_URL || 'http://127.0.0.1:4896/', { waitUntil: 'networkidle' })
+  await p.locator('#boot').waitFor({ state: 'detached' })
+  await shot('ad-home')
+  const args = process.argv.slice(2)
+  for (const arg of args.length
+    ? args
+    : [
+        '6362',
+        '11085',
+        '19600',
+        '22190',
+        '8460',
+        '11640',
+        '22220-5',
+        '23800',
+        '18480',
+        '6285',
+        '30230',
+      ]) {
+    const [s, camera = 0, hour = 16.5, quality = 7, main = 0] = arg.split('-').map(Number)
+    const data = {
+      version: 2,
+      setup: true,
+      achieved: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      discovered: Array.from({ length: 45 }, (_, i) => i),
+      quality,
+      adaptive: false,
+      camera,
+      cycle: false,
+      hour,
+      traffic: false,
+      car: { paint: '#9baab7' },
+      run: {
+        mode: 0,
+        valid: true,
+        s,
+        d: (!main && lane(s)) || 1.85,
+        angle: (!main && bearing(s)) || 0,
+        gate: 0,
+        time: 1,
+      },
+    }
+    await click('profile')
+    await p
+      .locator('#file')
+      .setInputFiles({
+        name: 'tour.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(data)),
+      })
+    await p.locator('.home').waitFor()
+    await click('continue')
+    await p.locator('.hud').waitFor()
+    await p.waitForTimeout(1700)
+    await p.keyboard.down('w')
+    await p.waitForTimeout(900)
+    await p.keyboard.up('w')
+    await shot('tour' + arg)
+    await click('pause')
+    const save = await p.evaluate(() => JSON.parse(localStorage.getItem('aurevolt-drive')))
+    console.log('travelled', save.run.s - s, 'lateral position', save.run.d)
+    assert.ok(save.run.s > s, 'accelerates at ' + arg)
+    await click('home')
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}

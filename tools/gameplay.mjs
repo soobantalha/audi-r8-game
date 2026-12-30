@@ -63,7 +63,7 @@ try {
   await p.keyboard.up('w')
   await p.keyboard.press('Escape')
   await p.locator('.pause').waitFor()
-  const position = () => p.evaluate(() => JSON.parse(localStorage.getItem('alpine-elite')).run.s)
+  const position = () => p.evaluate(() => JSON.parse(localStorage.getItem('aurevolt-drive')).run.s)
   const paused = await position()
   await wait(360)
   await click('save')
@@ -75,6 +75,7 @@ try {
     [3, 3310],
     [4, 4820],
     [5, 210],
+    [8, 16160],
   ]) {
     await file({
       ...original,
@@ -82,9 +83,9 @@ try {
     })
     await click('continue')
     if (mode !== 5) await p.keyboard.down('w')
-    await p.locator('[data-act=restart]').waitFor({ timeout: 9500 })
+    await p.locator('[data-act=restart]').waitFor({ timeout: 60000 })
     await p.keyboard.up('w')
-    const save = await p.evaluate(() => JSON.parse(localStorage.getItem('alpine-elite')))
+    const save = await p.evaluate(() => JSON.parse(localStorage.getItem('aurevolt-drive')))
     assert.equal(save.wins, 1)
     assert.ok(save.best[mode] >= 67)
     assert.equal(save.run.valid, false)

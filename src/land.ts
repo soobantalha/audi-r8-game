@@ -1,3 +1,6 @@
+import { populate } from './settlement'
+import { extendRoads } from './roads'
+import { turnout, lane, district, river, coast } from './places'
 import { terrainHeight, noise } from './terrain'
 import { road, width, bridge, tunnel, local, isSnow, random, mix, spur } from './route'
 export const size = 160
@@ -92,9 +95,14 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
   strip('road', first, end, detail ? 1.25 : 4, [-1, -0.65, 0, 0.65, 1])
   for (let j = first; j < end; j += 10) strip('stripe', j, j + 4.8, 1.6, [-0.08, 0.08], 'center', 0.024)
   for (const side of [-1, 1]) {
-    if (side === -1) strip('stripe', first, end, 2, [-0.36, -0.2], 'edge', 0.027, side)
+    if (side === -1)
+      for (let a = first; a < end; a += 8)
+        if (!district(a + 4) || lane(a + 4) < -9)
+          strip('stripe', a, a + 8, 2, [-0.36, -0.2], 'edge', 0.027, side)
     strip('grit', first, end, 2, [-0.01, 1.65], 'edge', -0.012, side)
     for (let s = first; s < end; s += 8) {
+      if (side < 0 && lane(s + 4) < -0.01) continue
+      if (side === 1 && turnout(s + 4)) continue
       const b = spur(s + 4)
       if (side === 1 && (!b || b > 10.4)) strip('stripe', s, s + 8, 2, [-0.36, -0.2], 'edge', 0.027)
       if (b) {
@@ -152,6 +160,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
       const scatter = random(id * 221 + side * 83)
       for (let i = 0; i < density * 680; i++) {
         const s = first + scatter() * size
+        if ((side < 0 && district(s)) || (side > 0 && (coast(s) || river(s)))) continue
         if (bridge(s) || tunnel(s) || isSnow(s) > 0.79 || (side > 0 && spur(s))) continue
         const d = side * (width(s) + 1.79 + scatter() ** 2 * 5.2)
         const p = surface(s, d)
@@ -163,6 +172,9 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         const s = first + scatter() * size,
           d = (9.3 + scatter() * 12) * side
         if (
+          district(s) ||
+          coast(s) ||
+          (side > 0 && river(s)) ||
           tunnel(s) ||
           bridge(s) ||
           (local(s) > 1390 && local(s) < 1640) ||
@@ -183,6 +195,9 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         l = local(s),
         d = (10 + rand() ** 1.38 * 54) * side
       if (
+        (district(s) && side < 0) ||
+        coast(s) ||
+        (side > 0 && (river(s) || Math.abs(l - 7340) < 540)) ||
         Math.abs(d) > Math.min(60, reach(s, side) - 2) ||
         tunnel(s) ||
         bridge(s) ||
@@ -281,6 +296,8 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         )
       }
   }
+  extendRoads(geo, first, end)
+  populate(first, end, detail, prop)
   const parts: Record<string, Attr> = {}
   for (const [k, v] of Object.entries(geo))
     parts[k] = {

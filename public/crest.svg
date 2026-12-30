@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" fill="none" role="img" aria-label="AURÉVOLT DRIVE">
+<defs><linearGradient id="s" x2=".35" y2="1"><stop stop-color="#fff"/><stop offset=".38" stop-color="#dadfe2"/><stop offset=".55" stop-color="#879099"/><stop offset=".74" stop-color="#f5f7f9"/><stop offset="1" stop-color="#aeb7c1"/></linearGradient></defs>
+<path d="M60 4 115 28 60 96 5 28Z" fill="#101214" stroke="url(#s)" stroke-width="2"/>
+<path fill="url(#s)" d="M22 42 54 16 74 48 66 58 52 33 30 52ZM34 57 51 40 62 61 88 26 101 31 60 83 48 59 41 66Z"/>
+<path fill="#ddc297" d="m64 22 10 4-6 11-8-13Z"/>
+</svg>

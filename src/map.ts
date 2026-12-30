@@ -1,4 +1,5 @@
 import { road, length, locations, clamp, spur } from './route'
+import { overlooks, districts, lane, bay, onLane, entries, district, wrap } from './places'
 import { data } from './state'
 import { Vehicle } from './vehicle'
 export class Atlas {
@@ -6,8 +7,70 @@ export class Atlas {
   dx = 0
   dy = 0
   waypoint: number | null = null
-  points: { x: number; y: number; s: number }[] = []
+  site = -1
+  sideRoad = false
+  focus: number | null = null
+  points: { x: number; y: number; s: number; side: boolean }[] = []
+  choose(s: number, site = -1, side = false) {
+    this.site = site
+    this.sideRoad = site >= 0 || side
+    this.waypoint = s
+    this.focus = s
+    this.dx = this.dy = 0
+    this.zoom = site < 0 ? 12 : 42
+  }
+  clear() {
+    this.waypoint = null
+    this.site = -1
+    this.sideRoad = false
+  }
+  targetD(s: number) {
+    if (!this.sideRoad || this.waypoint === null || district(s) !== district(this.waypoint)) return 0
+    return this.site < 0
+      ? lane(s)
+      : lane(s) + (bay(s) - lane(s)) * clamp((21 - Math.abs(s - this.waypoint)) / 17)
+  }
+  // Drivers on opposite branches must go through one of the two junctions.
+  junction(v: Vehicle) {
+    const goal = this.waypoint,
+      zone = district(v.s)
+    if (goal === null || !zone || zone !== district(goal) || Math.abs(goal - v.s) > 1140) return null
+    if (lane(v.s) > -7 || lane(goal) > -7 || onLane(v.s, v.d) === this.sideRoad) return null
+    const mid = v.s - wrap(v.s) + zone[0]
+    return mid + ((v.s + goal) * 0.5 < mid ? -528 : 528)
+  }
+  guidance(v: Vehicle) {
+    const goal = this.waypoint
+    if (goal === null) return ''
+    const delta = goal - v.s,
+      u = wrap(v.s)
+    const distance = Math.abs(delta)
+    const forward = Math.cos(v.heading - road(v.s).a) > 0
+    const way = delta < 0 ? -1 : 1
+    const exit = this.junction(v)
+    if (exit !== null)
+      return (
+        (exit > v.s === forward ? '↑ ' : '↶ ') + 'Junction · ' + Math.round(Math.abs(exit - v.s)) + ' m'
+      )
+    let hint = forward === delta > 0 ? '↑' : '↶'
+    if (this.sideRoad && distance > 23 && !onLane(v.s, v.d)) {
+      const target = district(goal)
+      if (target && Math.abs(target[0] - u) < 710) hint = way === 1 ? '↖' : '↗'
+    }
+    const name =
+      this.site < 0
+        ? (locations.find((l) => Math.abs(l[0] - wrap(goal)) < 0.1)?.[1] ?? 'Pin')
+        : entries[this.site][1]
+    return (
+      hint +
+      ' ' +
+      name +
+      ' · ' +
+      (distance > 1000 ? (distance / 1000).toFixed(1) + ' km' : Math.ceil(distance) + ' m')
+    )
+  }
   reset() {
+    this.focus = null
     this.dx = 0
     this.dy = 0
     this.zoom = 1
@@ -24,8 +87,8 @@ export class Atlas {
     c.fillRect(0, 0, w, h)
     const base = length * Math.floor(v.s / length),
       a = mini ? v.heading : 0,
-      mid = mini ? v : road(base + length / 2)
-    const k = mini ? w / 230 : Math.min(h / 4750, w / 2400) * this.zoom
+      mid = mini ? v : road(this.focus ?? base + length / 2)
+    const k = mini ? w / 230 : Math.min(h / 30100, w / 7200) * this.zoom
     const project = (s: number, d = 0) => {
       const p = road(s, d),
         x = p.x - mid.x,
@@ -34,6 +97,7 @@ export class Atlas {
         x: w / 2 + (x * Math.cos(a) + z * Math.sin(a)) * k + (mini ? 0 : this.dx),
         y: h * (mini ? 0.64 : 0.52) + (z * Math.cos(a) - x * Math.sin(a)) * k + (mini ? 0 : this.dy),
         s,
+        side: d < -1,
       }
     }
     if (!mini) {
@@ -53,25 +117,61 @@ export class Atlas {
       }
       this.points = []
     }
-    const path = (start: number, end: number, color: string, size: number) => {
+    const path = (
+      start: number,
+      end: number,
+      color: string,
+      size: number,
+      offset: (s: number) => number = () => 0,
+    ) => {
       c.strokeStyle = color
       c.lineWidth = size
       c.lineJoin = 'round'
       c.lineCap = 'round'
       c.beginPath()
-      for (let s = start; s <= end; s += mini ? 3 : 8) {
-        const p = project(s)
-        if (!mini && size === 5) this.points.push(p)
+      for (let s = start; s <= end; s += mini || this.zoom > 18 ? 3 : 10) {
+        const p = project(s, offset(s))
+        if (!mini && (size === 5 || size === 3.25)) this.points.push(p)
         c.lineTo(p.x, p.y)
       }
       c.stroke()
     }
-    path(
-      mini ? v.s - 225 : base - 200,
-      mini ? v.s + 260 : base + length + 220,
-      '#e3ebee',
-      mini ? 5.5 : 5,
-    )
+    path(mini ? v.s - 225 : base - 200, mini ? v.s + 260 : base + length + 220, '#e3ebee', mini ? 5.5 : 5)
+    for (const [a] of districts) {
+      if (mini && Math.abs(wrap(v.s) - a) > 820) continue
+      path(base + a - 560, base + a + 560, '#aebbc9', 3.25, lane)
+    }
+    for (const [a, name] of overlooks) {
+      if (mini ? Math.abs(wrap(v.s) - a) > 132 : this.zoom < 7) continue
+      const p = project(base + a, 9)
+      c.fillStyle = '#669cbb'
+      c.fillRect(p.x - 6, p.y - 6, 12, 12)
+      c.fillStyle = 'white'
+      c.textAlign = 'center'
+      c.font = 'bold 9px Inter'
+      c.fillText('P', p.x, p.y + 3)
+      if (!mini && this.zoom >= 16) {
+        c.textAlign = 'left'
+        c.font = 'bold 11px Inter'
+        c.fillText(name, p.x + 10, p.y + 4)
+      }
+    }
+    for (const [a, name] of entries) {
+      if (mini ? Math.abs(wrap(v.s) - a) > 140 : this.zoom < 6) continue
+      const p = project(base + a, bay(a))
+      if (p.x < -60 || p.y < 0 || p.x > w + 60 || p.y > h) continue
+      c.fillStyle = '#669cbb'
+      c.fillRect(p.x - 6, p.y - 6, 12, 12)
+      c.fillStyle = 'white'
+      c.textAlign = 'center'
+      c.font = 'bold 9px Inter,Arial'
+      c.fillText('P', p.x, p.y + 3.5)
+      if (!mini && this.zoom >= 16) {
+        c.textAlign = 'right'
+        c.font = 'bold 11px Inter'
+        c.fillText(name, p.x - 10, p.y + 3)
+      }
+    }
     c.beginPath()
     for (let s = base + 480; s <= base + 912; s += 4) {
       const pt = project(s, spur(s))
@@ -83,12 +183,13 @@ export class Atlas {
     if (!mini) {
       let prev = -1000
       for (const i of data.discovered)
-        path(base + locations[i][0] - 65, base + locations[i][0] + 64, '#85b528', 5)
-      for (const [s, name] of locations) {
+        path(base + locations[i][0] - 65, base + locations[i][0] + 64, '#b99766', 5)
+      for (const [s, name, category] of locations) {
+        if (category.endsWith('parking')) continue
         const p = project(base + s)
         c.beginPath()
         c.arc(p.x, p.y, 5, 0, Math.PI * 2)
-        c.fillStyle = '#d1ff38'
+        c.fillStyle = '#e0ba82'
         c.fill()
         if (Math.abs(p.y - prev) < 15) continue
         prev = p.y
@@ -105,8 +206,29 @@ export class Atlas {
     }
     const goal = check ?? this.waypoint
     if (goal !== null) {
-      const p = project(goal)
-      path(Math.min(v.s, goal), Math.max(v.s, goal), '#d1ff33', 4)
+      const p = project(goal, this.targetD(goal))
+      const branch = onLane(v.s, v.d)
+      const current = branch ? district(v.s) : null
+      const exit = check === undefined ? this.junction(v) : null
+      const segment = (a: number, b: number, offset: (s: number) => number) => {
+        const start = Math.min(a, b),
+          end = Math.max(a, b)
+        path(
+          mini ? Math.max(v.s - 220, start) : start,
+          mini ? Math.min(v.s + 225, end) : end,
+          '#ffc677',
+          4,
+          offset,
+        )
+      }
+      if (exit !== null) {
+        segment(v.s, exit, (s) => (branch ? lane(s) : 0))
+        segment(exit, goal, (s) => this.targetD(s))
+      } else
+        segment(v.s, goal, (s) => {
+          if (current && district(s) === current && !this.targetD(s)) return lane(s)
+          return this.targetD(s)
+        })
       c.beginPath()
       c.arc(p.x, p.y, 8, 0, Math.PI * 2)
       c.fillStyle = '#ff8a4a'
@@ -116,7 +238,7 @@ export class Atlas {
     c.save()
     c.translate(p.x, p.y)
     c.rotate(v.heading - a)
-    c.fillStyle = '#d1ff33'
+    c.fillStyle = '#ffc677'
     c.strokeStyle = '#10191d'
     c.lineWidth = 2
     c.beginPath()
@@ -134,12 +256,14 @@ export class Atlas {
     for (const p of this.points) {
       const d = Math.hypot(x - p.x, y - p.y)
       if (d < best) {
+        this.site = -1
+        this.sideRoad = p.side
         this.waypoint = p.s
         best = d
       }
     }
   }
   scale(f: number) {
-    this.zoom = clamp(this.zoom * f, 0.6, 5)
+    this.zoom = clamp(this.zoom * f, 0.6, 90)
   }
 }

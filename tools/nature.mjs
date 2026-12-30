@@ -5,7 +5,7 @@ import { MeshoptSimplifier } from 'meshoptimizer'
 
 const get = async (url) => {
   const r = await fetch(url, {
-    headers: { 'User-Agent': 'Velocity Alpine Elite offline asset preparation' },
+    headers: { 'User-Agent': 'Aurevolt Drive offline asset preparation' },
   })
   if (!r.ok) throw Error(r.status + ' ' + url)
   return r

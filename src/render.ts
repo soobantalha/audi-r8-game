@@ -1,3 +1,4 @@
+import { coast, lane, onLane, turnout, surfaceKind } from './places'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -124,7 +125,7 @@ export class Simulation {
   overlay = document.querySelector<HTMLCanvasElement>('#glass')!
   r = new T.WebGLRenderer({
     canvas: this.canvas,
-    antialias: !mobile,
+    antialias: !mobile || preset().rank >= 3,
     alpha: false,
     powerPreference: mobile ? 'low-power' : 'high-performance',
   })
@@ -261,6 +262,7 @@ export class Simulation {
       ),
       new HDRLoader().loadAsync('./kloppenheim_06_puresky_hdri.hdr'),
       this.car.load(),
+      this.world.loadFleet(),
       this.world.loadRocks().catch(() => {}),
     ])
     panorama.wrapS = T.MirroredRepeatWrapping
@@ -322,6 +324,9 @@ export class Simulation {
     this.world.clear()
     this.world.setRoadQuality(rank)
     this.sun.castShadow = this.r.shadowMap.enabled = rank > 1 && data.shadows
+    const reach = rank >= 3 ? 48 : 29
+    Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
+    this.sun.shadow.camera.updateProjectionMatrix()
     const res = rank > 4 ? 3072 : rank >= 3 ? 2048 : 1024
     if (this.sun.shadow.mapSize.x !== res) {
       this.sun.shadow.mapSize.set(res, res)
@@ -411,9 +416,9 @@ export class Simulation {
     const density =
       [0.0036, 0.005, 0.007, 0.011, 0.014, 0.031, 0.008, 0.014, 0.036, 0.003, 0.016][w] || 0.003
     this.fog.density = garage ? 0.004 : cover ? 0.026 : Math.max(density, 0.009 / preset().radius)
-    this.foothills.visible = !garage && !cover
+    this.foothills.visible = !garage && !cover && !coast(v.s)
     if (this.foothills.visible) this.foothills.update(this.camera.position, sun * cloud, this.fog)
-    this.sky.visible = !cover
+    this.sky.visible = !cover && (!coast(v.s) || garage)
     this.sky.material.transparent = true
     this.sky.material.opacity = clamp(1 - (density - 0.0025) * 49)
     const drop = this.scene.getObjectByName('rain')!,
@@ -436,10 +441,11 @@ export class Simulation {
     }
     pos.needsUpdate = true
     const smoke = this.smoke.getAttribute('position'),
-      spray = this.wet > 0.3 || (Math.abs(v.d) > 5 && !onSpur(v.s, v.d)) || v.slip > 0.1
-    this.spray.color.set(
-      this.wet > 0.3 ? '#ddecff' : Math.abs(v.d) > 5 && !onSpur(v.s, v.d) ? '#947357' : '#dbdbe0',
-    )
+      unpaved = onLane(v.s, v.d)
+        ? surfaceKind(v.s) === 'gravel'
+        : Math.abs(v.d) > 5 + turnout(v.s) && !onSpur(v.s, v.d),
+      spray = this.wet > 0.3 || unpaved || v.slip > 0.1
+    this.spray.color.set(this.wet > 0.3 ? '#ddecff' : unpaved ? '#947357' : '#dbdbe0')
     const count = garage
       ? 0
       : spray && Math.abs(v.speed) > 3
@@ -545,10 +551,7 @@ export class Simulation {
     if (snap) {
       this.shotSide = v.d > 0 ? 1 : -1
       const label = ['Rear tracking', 'Front tracking', 'Aerial', 'Telephoto'][shot]
-      this.canvas.setAttribute(
-        'aria-label',
-        c === 5 ? label + ' cinematic view' : 'Alpine driving world',
-      )
+      this.canvas.setAttribute('aria-label', c === 5 ? label + ' cinematic view' : 'AURÉVOLT DRIVE')
     }
     this.initCam = false
     this.lastCam = c
@@ -646,7 +649,9 @@ export class Simulation {
         )
       if (c === 5 && !this.look && (shot === 1 || shot === 3)) {
         const q = project(pos.x, pos.z, v.s)
-        const adjusted = road(q.s, clamp(q.d, -4.1, 4.1))
+        const center = onLane(v.s, v.d) ? lane(q.s) : 0
+        const limit = center ? 2.1 : 4.1
+        const adjusted = road(q.s, center + clamp(q.d - center, -limit, limit))
         pos.x = adjusted.x
         pos.z = adjusted.z
         pos.y = adjusted.y + Math.max(0.64, 1.1 + dist * Math.sin(tilt + v.pitch * Math.cos(az - angle)))

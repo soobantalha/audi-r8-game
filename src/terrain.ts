@@ -1,3 +1,4 @@
+import { district, turnout, coast, river, riverEdge, strand, bayHeight, wrap, span } from './places'
 import { clamp, road, mix, local, length, random } from './route'
 
 // A single elevation function covers the valley and every overlapping switchback.
@@ -28,7 +29,7 @@ function sample(s: number) {
     dx = b.x - a.x,
     dz = b.z - a.z
   const l = local(s),
-    lakeside = ease((l < 2000 ? 1000 - l : l - 5420) / 88),
+    lakeside = ease((l < 2000 ? 1000 - l : l - (span - 180)) / 88),
     viaduct = ease((134 - Math.abs(l - 760)) / 46)
   const village = 1 - ease((Math.abs(l - 1520) - 96) / 53)
   return {
@@ -60,6 +61,9 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
     x = worldX - period.x * lap,
     z = worldZ - period.z * lap
   const list = bins.get(bin(Math.floor(x / 32), Math.floor(z / 32)))
+  let near = 0,
+    lateralD = 0,
+    elevation = 0
   let best = 128 * 128,
     deck = 0,
     heights = 0,
@@ -85,6 +89,9 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
     const lateral = (v * p.dx - u * p.dz) * 0.25
     if (d2 < best) {
       best = d2
+      near = p.s + 4 * t
+      lateralD = lateral
+      elevation = p.y + t * p.dy
       deck = p.y + t * p.dy - lateral * (p.bank + p.bankChange * t) - Math.abs(lateral) * 0.009 - 0.14
     }
     const k = (1 - r2 / 16384) / (r2 + 18),
@@ -99,7 +106,52 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   if (!weight) return floor
   const d = Math.sqrt(best)
   if (distances) distances[index] = d
-  if (d <= 7.8) return deck
+  const route = wrap(near)
+  const cutRiver = 1 - ease((Math.abs(route - 13360) - 38) / 42)
+  const cutSea = 1 - ease((Math.abs(route - 20960) - 54) / 48)
+  if ((cutRiver || cutSea) && lateralD > -36 && lateralD < (cutRiver ? 12 : 38)) {
+    if (distances) distances[index] = 0
+    const soften = ease((lateralD + 36) / 17)
+    return deck - (cutRiver * 5 + cutSea * 12) * ease((lateralD + 20) / 10) + (1 - soften) * 5.6 * relief
+  }
+  if (d <= 7.8 || (lateralD > 0 && d < 7.8 + turnout(route))) return deck
+  if (route > 5550) {
+    const zone = district(route)
+    if (lateralD < 0 && zone && d < 116) {
+      if (distances && d < 73) distances[index] = 0
+      const hill =
+        deck +
+        bayHeight(route, lateralD) -
+        0.07 +
+        0.085 * (relief - 0.5) +
+        Math.max(0, d - 72) * relief * 0.72
+      return mix(hill, floor, ease((d - 95) / 21))
+    }
+    if (lateralD > 0 && river(route)) {
+      const edge = riverEdge(route)
+      if (distances && d < edge + 28) distances[index] = 0
+      const channel = (1 - ease((edge - d) / 4)) * (1 - ease((d - edge - 19) / 7))
+      const cut = 1 - ease((Math.abs(route - 13360) - 40) / 48)
+      const h = elevation - 0.36 - Math.min(d - 7.8, 6) * 0.15 - channel * 3.13 - cut * 4
+      if (d < edge + 25) return h + 0.26 * (relief - 0.5)
+      return mix(h, elevation + (d - edge - 25) * 0.45 * relief, ease((d - edge - 25) / 21))
+    }
+    if (lateralD > 0 && coast(route)) {
+      const shore = strand(route)
+      if (distances) distances[index] = -1
+      return mix(
+        elevation - 0.24,
+        -0.36 + (shore - d) * 0.092 + 0.15 * (relief - 0.5),
+        ease((d - 7.8) / 7),
+      )
+    }
+    if (lateralD > 0 && Math.abs(route - 7340) < 540) {
+      if (distances) distances[index] = 0
+      return elevation - 0.25 - (d - 7.8) * 0.47
+    }
+    if (lateralD > 0 && Math.abs(route - 20960) < 138) return elevation - 0.3 - d * 0.5
+  }
+
   const u = 30 * (1 - Math.exp(-(d - 7.8) / 30))
   const carving = rise / weight
   const slope = carving * (carving < 0 ? 1.1 : 0.08 + 1.68 * relief)
@@ -163,7 +215,11 @@ export function buildTerrain(i: number, j: number) {
         grove.push(x, y - 1.3, z, rand() * Math.PI, height, 0.41 + rand() * 0.29, 0.47 + rand() * 0.38)
       }
       colors.set(
-        [noise(x * 0.036, z * 0.036), ease((y - 133 + (localNoise - 0.5) * 17) / 31), localNoise],
+        [
+          noise(x * 0.036, z * 0.036),
+          distance < 0 ? -1 : ease((y - 133 + (localNoise - 0.5) * 17) / 31),
+          localNoise,
+        ],
         3 * k,
       )
       if (a < n && b < n) {

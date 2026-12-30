@@ -1,0 +1,107 @@
+import { local, road, width } from './route'
+import {
+  overlooks,
+  turnout,
+  district,
+  lane,
+  villageWidth,
+  surfaceKind,
+  pad,
+  nearby,
+  bay,
+  river,
+  riverEdge,
+} from './places'
+
+type Shape = { p: number[]; uv: number[]; idx: number[]; colors: number[] }
+// Continuous metre-sampled road edges used at every LOD, including the joins.
+export function extendRoads(geo: Record<string, Shape>, start: number, end: number) {
+  if (local(start) < 5440) return
+  function ribbon(name: string, s: number, edges: (u: number) => number[], rise: number, water = false) {
+    const g = (geo[name] ??= { p: [], uv: [], idx: [], colors: [] })
+    for (let u = s; u <= s + 1; u++) {
+      const row = edges(u),
+        n = row.length
+      for (let j = 0; j < n; j++) {
+        const d = row[j],
+          p = road(u, d),
+          k = g.p.length / 3
+        g.p.push(p.x, water ? road(u).y + rise : p.y + rise, p.z)
+        g.uv.push(water ? j / (n - 1) : (d - lane(u)) * 0.28, u * 0.28)
+        if (j && u > s) g.idx.push(k - n - 1, k - n, k, k - n - 1, k, k - 1)
+      }
+    }
+  }
+  for (let s = start; s < end; s++) {
+    if (district(s + 0.5)) {
+      const edge = (u: number) => villageWidth(u) + 0.18
+      ribbon(
+        surfaceKind(s + 0.5),
+        s,
+        (u) => [lane(u) - edge(u), lane(u) - 1, lane(u), lane(u) + 1, lane(u) + edge(u)],
+        0.046,
+      )
+      if (lane(s) < -8) {
+        for (const side of [-1, 1]) {
+          if (side === -1 && nearby(s + 0.5, 27)) continue
+          ribbon(
+            'curb',
+            s,
+            (u) => [lane(u) + side * edge(u) - 0.13, lane(u) + side * edge(u) + 0.13],
+            0.085,
+          )
+        }
+      }
+      if (nearby(s + 0.5, 27)) {
+        ribbon('parkingLot', s, (u) => [lane(u) - edge(u) - pad(u), lane(u) - edge(u) + 0.05], 0.037)
+        const spot = nearby(s + 0.5, 13)
+        if (spot) {
+          const delta = local(s) - spot[0]
+          for (const side of [-1, 1])
+            ribbon(
+              'stripe',
+              s,
+              (u) => [bay(u) + 1.61 * side - 0.048, bay(u) + 1.61 * side + 0.048],
+              0.066,
+            )
+          if (delta === -4 || delta === 3 || delta === 12) {
+            const g = geo.stripe,
+              k = g.p.length / 3
+            for (const u of [s + 0.4, s + 0.51])
+              for (const side of [-1, 1]) {
+                const p = road(u, bay(u) + 1.62 * side)
+                g.p.push(p.x, p.y + 0.076, p.z)
+                g.uv.push(side, u)
+              }
+            g.idx.push(k, k + 1, k + 3, k, k + 3, k + 2)
+          }
+        }
+      }
+    }
+    if (turnout(s + 0.5)) {
+      ribbon('parkingLot', s, (u) => [width(u) - 0.14, width(u) + turnout(u) + 1.56], 0.014)
+      ribbon('curb', s, (u) => [width(u) + turnout(u) + 1.23, width(u) + turnout(u) + 1.54], 0.124)
+      const point = overlooks.find(([a]) => Math.abs(local(s) - a) <= 13)
+      if (point) {
+        for (const side of [2.4, 5.7])
+          ribbon('stripe', s, (u) => [width(u) + side, width(u) + side + 0.105], 0.038)
+      }
+    }
+    if (river(s + 0.5)) {
+      ribbon(
+        'current',
+        s,
+        (u) => {
+          const cut = Math.max(0, 1 - Math.max(0, Math.abs(local(u) - 13360) - 35) / 46)
+          const left = riverEdge(u) - 4 - 16 * cut,
+            right = riverEdge(u) + 25
+          return Array.from({ length: 10 }, (_, i) => left + ((right - left) * i) / 9)
+        },
+        -2.12,
+        true,
+      )
+    }
+    if (Math.abs(local(s + 0.5) - 7340) < 495)
+      ribbon('current', s, () => [11, 28, 52, 78, 107], -3.1, true)
+  }
+}

@@ -165,19 +165,8 @@ const icons = {
 }
 export type Icon = keyof typeof icons
 export const icon = (i: Icon) => createElement(icons[i]).outerHTML
-export const mark =
-  '<svg viewBox="0 0 76 38" class="mark" fill="currentColor"><path d="M0 2h17l15 22L47 2h10L33 37h-6z"/><path d="M39 37 63 2h13L50 37z"/></svg>'
-export const title =
-  `<h1 aria-label="Velocity Alpine Elite"><svg role="img" aria-label="Velocity" viewBox="0 0 584 82" fill="currentColor"><g transform="translate(18 2) skewX(-13)">
-<path d="M0 0H24L41 54 62 0H86L51 77H26Z"/>
-<path d="M91 0H159V17H113V30H153V46H113V60H159V77H91Z"/>
-<path d="M168 0H190V59H231V77H168Z"/>
-<path fill-rule="evenodd" d="M254 0H296Q314 0 314 18V59Q314 77 295 77H254Q235 77 235 59V18Q235 0 254 0 M263 17Q257 17 257 23V54Q257 60 263 60H286Q292 60 292 54V23Q292 17 286 17Z"/>
-<path d="M341 0H384Q400 0 400 18V28H378V23Q378 17 372 17H350Q344 17 344 24V53Q344 60 350 60H372Q378 60 378 54V49H400V59Q400 77 384 77H341Q322 77 322 59V18Q322 0 341 0"/>
-<path d="M409 0H431V77H409Z M439 0H507V18H484V77H462V18H439Z M510 0H535L548 28 565 0H590L558 48V77H536V48Z"/></g></svg><span>ALPINE ELITE</span></h1>`.replace(
-    '584 82',
-    '610 82',
-  )
+export const mark = '<img src="./crest.svg" class="mark" alt="AURÉVOLT DRIVE">'
+export const title = '<h1><img class="wordmark" src="./aurevolt.svg" alt="AURÉVOLT DRIVE"></h1>'
 export const flag =
   '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h1.6v19H3zM6 3h4v4H6zm8 0h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4zM6 11h4v4H6zm8 0h4v4h-4z"/><path d="M6 3h16v12H6" stroke="currentColor" stroke-width="1.25" fill="none"/></svg>'
 export const rings =

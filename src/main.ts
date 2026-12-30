@@ -1,4 +1,7 @@
+import { closeDirectory, showDirectory } from './destinations'
+import { district, bearing, entries, lane, nearby, onLane, parkingScore } from './places'
 import './style.css'
+import './salon.css'
 import {
   data as d,
   save,
@@ -12,7 +15,6 @@ import {
   weather,
   bindings,
   preset,
-  touch,
 } from './state'
 import { modes, road, local, locations, gates, region, onSpur, clamp, mod } from './route'
 import { Vehicle, Inputs } from './vehicle'
@@ -95,6 +97,7 @@ function show(name: string, replace = false) {
   render()
 }
 function render() {
+  closeDirectory()
   const visible = activeScene() || stack.includes('pause') || screen === 'pause' || screen === 'result'
   document.body.classList.toggle('live', visible && sceneReady)
   document.body.classList.toggle('playing', playing())
@@ -115,6 +118,7 @@ function render() {
       break
     case 'map':
       ui.innerHTML = UI.worldMap(car)
+      showDirectory(car.s)
       drawMap()
       break
     case 'pause':
@@ -159,7 +163,7 @@ function render() {
     case 'confirm':
       ui.innerHTML = UI.panel(
         'Reset save?',
-        '<p>This removes your local settings, photos and driving progress.</p><div class="actions">' +
+        '<p class="required">This removes your local settings, photos and driving progress.</p><div class="actions">' +
           UI.btn('back', 'Cancel') +
           UI.btn('erase', 'Reset save', 'Trash2', 'primary') +
           '</div>',
@@ -167,7 +171,7 @@ function render() {
       break
     case 'title':
       ui.innerHTML = UI.panel(
-        'Velocity: Alpine Elite',
+        'AURÉVOLT DRIVE',
         UI.brand + UI.btn('home', 'Main menu', 'Play', 'wide primary'),
       )
       break
@@ -189,7 +193,7 @@ async function loadGallery() {
       img.style.width = '100%'
       img.src = URL.createObjectURL(blob)
       img.onload = () => URL.revokeObjectURL(img.src)
-      btn.onclick = () => download(URL.createObjectURL(blob), 'Velocity.png')
+      btn.onclick = () => download(URL.createObjectURL(blob), 'Aurevolt-Drive.png')
       btn.setAttribute('aria-label', 'Download photo')
       btn.append(img)
       target.append(btn)
@@ -223,15 +227,31 @@ function back() {
   if (screen === 'result' || (!run().valid && dest === 'drive')) show('home')
   else show(dest, true)
 }
+let heldInBay = 0,
+  lastBay = -1
 function launch(j: number, s = modes[j].start, resume = false) {
   clean = 0
+  heldInBay = 0
+  lastBay = -1
   if (!resume) {
     d.run = { valid: true, mode: j, s, d: 1.85, angle: 0, time: 0, gate: 0, penalty: 0 }
+    if (j === 9) {
+      d.hour = 17.55
+      d.weather = 0
+      d.camera = 0
+    }
     if (j === 6) {
       d.camera = 5
       d.hour = 17.25
       d.weather = 0
     } else if (d.camera === 5 && j > 0) d.camera = 0
+  }
+  if (j === 7) {
+    if (!resume) {
+      run().d = lane(s)
+      run().angle = bearing(s)
+    }
+    atlas.choose(s - local(s) + 6390, 2)
   }
   checkpoints = gates(j)
   car.reset(s, run().d, run().angle)
@@ -242,8 +262,7 @@ function launch(j: number, s = modes[j].start, resume = false) {
   sim.world.stream(s)
   record()
   show('drive')
-  if (!touch() && !resume && !countdown)
-    setNotice('WASD to drive   ·   C camera   ·   M map   ·   Esc pause', 3100)
+  if (j === 7) setNotice('Park beside the café · 65%+', 2300)
 }
 function inspect(j: number) {
   const poses = [
@@ -337,7 +356,7 @@ function act(action: string) {
       else act(run().valid ? 'continue' : 'start')
       break
     case 'restart':
-      atlas.waypoint = null
+      atlas.clear()
       launch(mode())
       break
     case 'mute':
@@ -398,7 +417,8 @@ function act(action: string) {
       car.change(id === 'up' ? 1 : -1)
       break
     case 'reset':
-      car.reset(car.s)
+      if (onLane(car.s, car.d) || mode() === 7) car.reset(car.s, lane(car.s), bearing(car.s))
+      else car.reset(car.s)
       sim.initCam = true
       if (checkpoints.length) run().penalty += 3
       setNotice('Car reset' + (checkpoints.length ? '  ·  +3 s' : ''))
@@ -434,12 +454,22 @@ function act(action: string) {
       atlas.scale(id === 'plus' ? 1.3 : 0.77)
       drawMap()
       break
+    case 'site': {
+      const i = Number(arg)
+      atlas.choose(entries[i][0] + car.s - local(car.s), i)
+      drawMap()
+      break
+    }
     case 'loc':
-      atlas.waypoint = locations[Number(arg)][0] + car.s - local(car.s)
+      atlas.choose(
+        locations[Number(arg)][0] + car.s - local(car.s),
+        -1,
+        locations[Number(arg)][2] === 'Village',
+      )
       drawMap()
       break
     case 'clear':
-      atlas.waypoint = null
+      atlas.clear()
       drawMap()
       break
     case 'save':
@@ -466,18 +496,29 @@ function begin(action: string) {
   const [id, arg] = action.split('-')
   if (id === 'travel') {
     const s = atlas.waypoint ?? 0
-    atlas.waypoint = null
+    const village = atlas.sideRoad
+    atlas.clear()
     launch(0, s)
+    if (village) {
+      const approach = s - 27
+      car.reset(approach, lane(approach), bearing(approach))
+      sim.initCam = true
+      record()
+    }
   } else if (id === 'navigate') {
     if (run().valid && mode() === 0) launch(0, car.s, true)
     else launch(0, car.s)
-    if (atlas.waypoint !== null && car.s > atlas.waypoint) {
-      car.reset(car.s, -1.85, Math.PI)
+    if (atlas.waypoint !== null && car.s > (atlas.junction(car) ?? atlas.waypoint)) {
+      car.reset(
+        car.s,
+        onLane(car.s, car.d) ? lane(car.s) : -1.85,
+        Math.PI + (onLane(car.s, car.d) ? bearing(car.s) : 0),
+      )
       sim.initCam = true
     }
   } else if (id === 'continue') launch(mode(), run().s, true)
   else {
-    atlas.waypoint = null
+    atlas.clear()
     launch(Number(arg))
   }
 }
@@ -501,7 +542,7 @@ function capture() {
   }
   sim.canvas.toBlob(async (blob) => {
     if (!blob) return setNotice('Capture unavailable')
-    download(URL.createObjectURL(blob), 'Velocity-' + Date.now() + '.png')
+    download(URL.createObjectURL(blob), 'Aurevolt-Drive-' + Date.now() + '.png')
     try {
       await gallery('add', blob)
       d.photos++
@@ -569,6 +610,7 @@ function checkMissions(gold = false) {
     d.photos > 0,
     gold,
     clean >= 500,
+    d.parkBest >= 65,
   ]
   met.forEach((yes, i) => {
     if (yes && !d.achieved.includes(i)) {
@@ -593,7 +635,8 @@ function finish() {
   score =
     '<h2>' +
     m.name +
-    '</h2><p>' +
+    '</h2><p class="required">' +
+    (mode() === 7 ? parkingScore(car.s, car.d, car.heading - road(car.s).a) + '% · ' : '') +
     UI.time(t) +
     ' · ' +
     run().penalty +
@@ -603,6 +646,7 @@ function finish() {
     (pb ? 'New personal best' : 'Best · ' + UI.time(d.best[mode()])) +
     '</h3>'
   audio.fx(1300, 0.48, 0.3)
+  setNotice('')
   show('result')
 }
 function crash() {
@@ -657,14 +701,42 @@ function step(h: number) {
       return
     }
   }
-  if (atlas.waypoint !== null && Math.abs(car.s - atlas.waypoint) < 10) {
-    atlas.waypoint = null
+  const lot = nearby(car.s, 4)
+  const accuracy = lot ? parkingScore(car.s, car.d, car.heading - road(car.s).a) : 0
+  if (!lot) lastBay = -1
+  if (lot && accuracy >= 65 && Math.abs(car.speed) < 0.32 && lastBay !== lot[0]) {
+    heldInBay += h
+    if (heldInBay > 0.63) {
+      lastBay = lot[0]
+      d.parkBest = Math.max(d.parkBest, accuracy)
+      if (!d.parked.includes(lot[0])) {
+        d.parked.push(lot[0])
+        d.xp += 25
+      }
+      if (atlas.site >= 0 && entries[atlas.site][0] === lot[0]) atlas.clear()
+      setNotice('Parked · ' + accuracy + '%')
+      navigator.vibrate?.([12, 55, 12])
+      if (mode() === 7 && lot[0] === 6390) {
+        finish()
+        return
+      }
+      record()
+    }
+  } else heldInBay = 0
+  if (
+    atlas.waypoint !== null &&
+    atlas.site < 0 &&
+    Math.abs(car.s - atlas.waypoint) < 10 &&
+    (!atlas.sideRoad || onLane(car.s, car.d))
+  ) {
+    atlas.clear()
     setNotice('Waypoint reached')
     audio.fx(950, 0.35)
   }
-  const zone = region(car.s),
-    index = locations.indexOf(zone)
-  if (!d.discovered.includes(index) && Math.abs(local(car.s) - zone[0]) < 45) {
+  const progress = local(car.s)
+  const index = locations.findIndex(([s], i) => Math.abs(s - progress) < 45 && !d.discovered.includes(i))
+  if (index >= 0) {
+    const zone = locations[index]
     d.discovered.push(index)
     d.xp += 25
     if (index > 0) setNotice(zone[1] + ' discovered  ·  +25 XP')
@@ -672,13 +744,15 @@ function step(h: number) {
 }
 function updateHUD() {
   if (!playing()) return
-  $('.hud').classList.toggle('film',d.camera===5)
+  $('.hud').classList.toggle('film', d.camera === 5)
   const speed = Math.round(Math.abs(car.speed) * (d.mph ? 2.237 : 3.6)),
     next = checkpoints[run().gate]
   $('#speed').textContent = String(speed).padStart(3, '0')
   $('#gear').textContent = car.speed < -0.12 ? 'R' : String(car.gear)
   $('.rev b').style.width = car.rpm / 86.5 + '%'
-  $('#region').textContent = onSpur(car.s, car.d) ? 'Serein Scenic Spur' : region(car.s)[1]
+  $('#region').textContent = onSpur(car.s, car.d)
+    ? 'Serein Scenic Spur'
+    : (district(car.s)?.[1] ?? region(car.s)[1])
   $('#telemetry').textContent =
     Math.round(car.rpm) +
     ' RPM  ·  ' +
@@ -690,14 +764,24 @@ function updateHUD() {
   $('#weather').textContent =
     weather[d.weather] + '   ' + UI.clock() + '   ·   ' + (car.travel / 1000).toFixed(1) + ' km'
   $('#count').textContent = countdown ? String(Math.ceil(countdown)) : ''
+  document.querySelector('[data-act=leftSignal]')?.classList.toggle('active', sim.indicator === 1)
+  document.querySelector('[data-act=rightSignal]')?.classList.toggle('active', sim.indicator === 2)
+  const lot = onLane(car.s, car.d) ? nearby(car.s, 24) : undefined
+  const quality = parkingScore(car.s, car.d, car.heading - road(car.s).a)
+  const hint =
+    lot && (atlas.waypoint === null || entries[atlas.site] === lot)
+      ? quality > 0
+        ? 'P  ' + quality + '%  ·  ' + (quality >= 65 ? 'Hold' : 'Align')
+        : 'P  ' + lot[1] + '  ·  ' + Math.ceil(Math.abs(local(car.s) - lot[0])) + ' m'
+      : ''
   $('#mission').textContent = next
     ? (mode() === 5 && run().gate === 5 ? 'Park' : run().gate + 1 + ' / 6') +
       '  ·  ' +
       Math.ceil(Math.max(0, next.s - car.s)) +
       ' m  ·  ' +
       UI.time(run().time + run().penalty)
-    : atlas.waypoint !== null
-      ? 'Waypoint  ·  ' + Math.ceil(Math.abs(atlas.waypoint - car.s)) + ' m'
+    : hint || atlas.waypoint !== null
+      ? hint || atlas.guidance(car)
       : sim.indicator === 1
         ? '←'
         : sim.indicator === 2
@@ -776,6 +860,7 @@ document.addEventListener('pointerdown', (e) => {
   const el = e.target as HTMLElement,
     btn = el.closest<HTMLElement>('[data-pedal],#wheel')
   if (btn && playing()) {
+    navigator.vibrate?.(9)
     e.preventDefault()
     btn.setPointerCapture(e.pointerId)
     if (btn.dataset.pedal) {
@@ -999,7 +1084,7 @@ async function start() {
     progress.value = n
     $('#boot small').textContent = label
   }
-  status(26, 'Preparing Alpine environment')
+  status(26, 'Roads')
   const dismiss = () => {
     boot.style.opacity = '0'
     setTimeout(() => boot.remove(), 380)
@@ -1008,10 +1093,10 @@ async function start() {
   try {
     await new Promise((r) => requestAnimationFrame(r))
     sim = new Simulation()
-    status(54, 'Loading vehicle and lighting')
+    status(54, 'R8')
     await sim.load()
     sceneReady = true
-    if (boot.isConnected) status(100, 'Ready to drive')
+    if (boot.isConnected) status(100, 'Ready')
     if (pending) {
       const a = pending
       pending = ''
@@ -1024,6 +1109,6 @@ async function start() {
     setNotice('3D loading failed. Check WebGL 2 and reload.', 6500)
   }
   clearTimeout(timeout)
-  setTimeout(dismiss, 280)
+  setTimeout(dismiss, Math.max(360, 1550 - performance.now()))
 }
 void start()

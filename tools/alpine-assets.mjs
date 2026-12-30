@@ -3,7 +3,7 @@ import sharp from 'sharp'
 import fs from 'node:fs/promises'
 const get = async (url) => {
   const r = await fetch(url, {
-    headers: { 'User-Agent': 'Velocity Alpine Elite offline texture preparation' },
+    headers: { 'User-Agent': 'Aurevolt Drive offline texture preparation' },
   })
   if (!r.ok) throw Error(r.status + ' ' + url)
   return r
@@ -27,9 +27,7 @@ for (const asset of process.argv.slice(2)) {
         ? '.qa/brienz.jpg'
         : Buffer.from(
             await (
-              await get(
-                'https://upload.wikimedia.org/wikipedia/commons/b/be/Panorama_of_Brienzersee.jpg',
-              )
+              await get('https://upload.wikimedia.org/wikipedia/commons/b/be/Panorama_of_Brienzersee.jpg')
             ).arrayBuffer(),
           )
     await sharp(input)

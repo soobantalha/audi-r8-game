@@ -1,0 +1,681 @@
+:root {
+  --panel: #15181df5;
+  --accent: #e3c79e;
+  --line: #ffffff21;
+  --font: Inter, Arial, sans-serif;
+}
+#boot {
+  background: radial-gradient(ellipse at 50% 18%, #303842, #0c0f13 55%, #06080b);
+  justify-items: center;
+  gap: 16px;
+}
+#boot .insignia {
+  width: clamp(66px, 11vw, 134px);
+  animation: badge 1.35s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+#boot .reveal {
+  width: min(67vw, 460px);
+  animation: reveal 1.27s 0.18s both;
+}
+#boot span {
+  font: 500 clamp(9px, 1vw, 12px) var(--font);
+  letter-spacing: 0.33em;
+  color: #c3b39d;
+}
+#boot progress {
+  width: min(38vw, 230px);
+  height: 3px;
+}
+@keyframes badge {
+  from {
+    transform: scale(0.74) translateY(10px);
+    opacity: 0;
+    filter: blur(8px);
+  }
+  70% {
+    filter: brightness(1.42);
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes reveal {
+  from {
+    clip-path: inset(0 50%);
+    opacity: 0;
+  }
+  to {
+    clip-path: inset(0);
+    opacity: 1;
+  }
+}
+#art {
+  background-size: cover;
+  background-position: 64% 52%;
+  filter: saturate(0.82);
+}
+#art:after {
+  background:
+    linear-gradient(90deg, #070a10de, #10121559 34%, transparent 62%),
+    linear-gradient(0deg, #06090ff0 0%, transparent 32%, transparent 77%, #070b13a1);
+}
+.wordmark {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mark {
+  height: 3.3em;
+  width: 3.9em;
+  object-fit: contain;
+}
+.brand {
+  font-weight: 600;
+  letter-spacing: 0.15em;
+}
+.brand small {
+  font-weight: 400;
+  letter-spacing: 0.36em;
+}
+.home.salon main {
+  left: var(--side);
+  top: 47%;
+  width: min(37vw, 69dvh);
+  transform: translateY(-50%);
+}
+.salon h1 {
+  margin-bottom: clamp(32px, 6.3dvh, 78px);
+}
+.salon nav {
+  width: 65%;
+  gap: 3px;
+}
+.salon nav button {
+  font: 550 clamp(14px, min(1.26vw, 2.2dvh), 20px) var(--font);
+  letter-spacing: 0.015em;
+  text-transform: none;
+  gap: 1.06em;
+  height: clamp(39px, 5.8dvh, 66px);
+  border-radius: 5px;
+  transition: 0.22s;
+}
+.salon nav .start,
+.actions .primary,
+button.primary {
+  background: linear-gradient(120deg, #fff, #c7ced5 68%, #f5f6fa);
+  color: #0b1015;
+  clip-path: none;
+  text-shadow: none;
+}
+.salon nav .start {
+  height: clamp(49px, 7.5dvh, 79px);
+  padding-left: 1.28em;
+  letter-spacing: 0.11em;
+  font-weight: 700;
+  text-transform: uppercase;
+  box-shadow: 0 9px 34px #0004;
+}
+.salon nav .start:hover,
+.actions .primary:hover {
+  background: #fff;
+}
+.salon nav .start b {
+  display: none;
+}
+.salon nav .menu-row {
+  background: linear-gradient(90deg, #141a209c, transparent);
+  border-bottom: 1px solid #ffffff18;
+  padding-left: 1.32em;
+}
+.salon nav .menu-row svg {
+  color: #e7d2b1;
+  width: 1.2em;
+  height: 1.2em;
+}
+.salon nav .menu-row:is(:hover, :focus-visible) {
+  background: linear-gradient(90deg, #ffffff26, transparent);
+  transform: translateX(6px);
+  color: white;
+}
+.salon .avatar {
+  background: #dce0e5;
+  color: #242931;
+}
+.salon footer .guide {
+  display: flex;
+}
+.panel,
+.studio-tools {
+  background: linear-gradient(120deg, #1b1f24fa, #101318fb);
+  border-color: #c1cbd13b;
+  animation: panelSlide 0.28s ease-out;
+}
+.panel h2,
+.studio h2,
+.panel h3 {
+  font-family: var(--font);
+  font-weight: 550;
+  letter-spacing: -0.025em;
+  text-transform: none;
+}
+.panel h2 {
+  font-size: clamp(22px, 2.8vw, 36px);
+}
+.panel-title > .mark {
+  order: 3;
+  margin-left: auto;
+  width: 44px;
+  height: 39px;
+}
+.panel-title small {
+  font: 500 10px var(--font);
+  letter-spacing: 0.18em;
+}
+.studioLogo {
+  width: 134px;
+  margin-bottom: 14px;
+}
+.credit h1 {
+  width: 230px;
+  margin: 22px 0;
+}
+.credit a {
+  color: var(--accent);
+}
+.mode em,
+.studio-hint {
+  display: none;
+}
+.mode {
+  min-height: 72px;
+}
+.mode b {
+  font-family: var(--font);
+  font-size: 17px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+@keyframes panelSlide {
+  from {
+    opacity: 0.4;
+    transform: translateY(10px);
+  }
+}
+.signals {
+  display: flex;
+  position: absolute;
+  pointer-events: auto;
+  gap: 8px;
+  left: max(3vw, env(safe-area-inset-left));
+  bottom: calc(clamp(116px, min(24vw, 40dvh), 216px) + max(4dvh, env(safe-area-inset-bottom)) + 7px);
+}
+.signals .round.active {
+  background: var(--accent);
+  color: #111;
+}
+.touch button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.touch .round,
+.signals .round {
+  height: 44px;
+  width: 44px;
+}
+.touch .pedals > button {
+  border-radius: 20px;
+  background: linear-gradient(165deg, #363c43cf, #0c1018e3);
+  font: 650 12px var(--font);
+  letter-spacing: 0.08em;
+}
+.touch .pedals > button:last-child {
+  background: linear-gradient(150deg, #fffffff2, #afbac7d9);
+  color: #17202c;
+  border-color: white;
+}
+.touch .pedals button.held {
+  background: #e4c799;
+  color: #111;
+}
+#gear {
+  border-color: var(--accent);
+}
+@media (pointer: coarse), (max-width: 900px), (max-height: 550px) {
+  :root {
+    --pad: clamp(14px, 3.7vw, 36px);
+    --top: max(10px, env(safe-area-inset-top));
+    --bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .salon header {
+    top: var(--top);
+  }
+  .salon header .round,
+  .panel .round,
+  .studio .round {
+    width: 44px;
+    height: 44px;
+  }
+  .salon header .driver {
+    min-height: 44px;
+  }
+  .salon .brand {
+    display: flex;
+    font-size: 9px;
+    gap: 8px;
+  }
+  .salon .brand .mark {
+    width: 40px;
+    height: 38px;
+  }
+  .salon .tools {
+    gap: 8px;
+  }
+  .salon footer,
+  .home.salon:before {
+    display: none;
+  }
+  .home.salon main {
+    position: absolute;
+    inset: 0;
+    transform: none;
+    width: 100%;
+    pointer-events: none;
+  }
+  .salon main h1 {
+    position: absolute;
+    top: clamp(60px, 24dvh, 34dvh);
+    width: min(39vw, 78dvh);
+    left: var(--side);
+    margin: 0;
+  }
+  .salon nav {
+    position: absolute;
+    display: grid;
+    width: auto;
+    bottom: var(--bottom);
+    left: var(--side);
+    right: var(--right);
+    grid-template-columns: 1.38fr repeat(5, 1fr);
+    gap: 6px;
+    pointer-events: auto;
+    border: 1px solid #ffffff30;
+    background: #0a0c11d9;
+    backdrop-filter: blur(16px);
+    padding: 6px;
+    border-radius: 17px;
+  }
+  .salon nav button,
+  .salon nav .start,
+  .salon nav .menu-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    flex-direction: column;
+    background: none;
+    gap: 6px;
+    margin: 0;
+    height: clamp(49px, 14dvh, 72px);
+    min-height: 44px;
+    padding: 0;
+    font: 530 clamp(10px, 1.6vw, 14px) var(--font);
+    letter-spacing: 0.015em;
+    text-transform: none;
+    border: 0;
+    border-radius: 12px;
+  }
+  .salon nav .start {
+    background: linear-gradient(145deg, #fff, #adb8c1);
+    font-weight: 750;
+    box-shadow: none;
+  }
+  .salon nav .menu-row svg,
+  .salon nav .start svg {
+    width: 20px;
+    height: 20px;
+  }
+  .salon nav .menu-row:is(:hover, :focus-visible) {
+    transform: none;
+  }
+  .shade {
+    padding: var(--top) var(--right) var(--bottom) var(--side);
+  }
+  .panel,
+  .studio-tools {
+    --p: 14px;
+    border-radius: 18px;
+  }
+  .panel {
+    max-height: 100%;
+    width: min(100%, 820px);
+  }
+  .panel-title {
+    padding: 9px 14px;
+    gap: 12px;
+  }
+  .panel-title small,
+  .panel-title + .scroll > p:first-child:not(.required),
+  .mode small,
+  .touch #telemetry,
+  .touch #weather {
+    display: none;
+  }
+  .studioLogo {
+    width: 116px;
+    margin-bottom: 6px;
+  }
+  .panel.credit p,
+  .credit p,
+  .panel .credit p {
+    display: block;
+  }
+  .pause {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .panel .pause button,
+  .panel .mode,
+  .panel .actions button,
+  .studio-tools .actions button,
+  .panel select,
+  .field select {
+    min-height: 44px;
+    text-transform: none;
+    font: 550 14px var(--font);
+    letter-spacing: 0;
+    border-radius: 11px;
+  }
+  .panel .mode {
+    min-height: 60px;
+    gap: 10px;
+    padding: 10px;
+  }
+  .mode b {
+    font-size: 14px;
+  }
+  .field {
+    min-height: 49px;
+    gap: 14px;
+  }
+  .touch .objective {
+    font: 600 12px var(--font);
+    top: var(--top);
+    max-width: 36vw;
+    white-space: normal;
+    text-align: center;
+    padding: 9px;
+  }
+  .touch .dash {
+    bottom: var(--bottom);
+  }
+  .touch .hud-tools {
+    right: max(12px, env(safe-area-inset-right));
+    gap: 6px;
+  }
+  .touch .minimap {
+    border-radius: 18px;
+  }
+  .touch .shift {
+    right: max(12px, env(safe-area-inset-right));
+    top: calc(var(--top) + 49px);
+  }
+  .touch .rev {
+    min-width: 100px;
+  }
+  .touch #speed {
+    font-size: 38px;
+  }
+}
+@media (max-height: 410px) and (orientation: landscape) {
+  .signals {
+    left: calc(max(3vw, env(safe-area-inset-left)) + clamp(82px, 22dvh, 144px) + 8px);
+    top: var(--top);
+    bottom: auto;
+    gap: 4px;
+  }
+  .touch .objective {
+    top: calc(var(--top) + 45px);
+    max-width: 49vw;
+  }
+  .panel-title {
+    padding-block: 5px;
+  }
+  .panel .scroll {
+    padding: 10px 14px;
+  }
+  .studio-tools {
+    width: 36vw;
+  }
+  .studio .actions {
+    padding: 6px;
+  }
+}
+@media (orientation: portrait) and (max-width: 1000px) {
+  #art {
+    background-size: auto 74%;
+    background-position: 83% 47%;
+    background-color: #090d14;
+  }
+  #art:after {
+    background: linear-gradient(#080c13 11%, transparent 32%, transparent 57%, #090d14 84%);
+  }
+  .salon .name,
+  .salon .divider {
+    display: none;
+  }
+  .salon main h1 {
+    top: 15%;
+    width: 80%;
+    left: 10%;
+    transform: none;
+  }
+  .salon nav {
+    grid-template-columns: repeat(5, 1fr);
+    padding: 9px;
+    gap: 6px;
+    border-radius: 22px;
+    bottom: max(4dvh, env(safe-area-inset-bottom));
+  }
+  .salon nav .start {
+    grid-column: 1/-1;
+    height: 54px;
+    flex-direction: row;
+    font-size: 17px;
+  }
+  .salon nav .menu-row,
+  .salon nav .menu-row:last-child {
+    height: 64px;
+    font-size: 11px;
+    grid-column: auto;
+  }
+  .map-panel .mapbox {
+    min-height: 0;
+  }
+  .map-panel .atlas {
+    display: grid;
+  }
+  .pause {
+    grid-template-columns: 1fr 1fr;
+  }
+  .panel .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .panel .actions button {
+    padding: 9px;
+    flex: auto;
+  }
+  .studio-tools {
+    max-height: 45dvh;
+    bottom: var(--bottom);
+  }
+  .touch .objective {
+    top: calc(var(--top) + 62px);
+    left: auto;
+    right: 12px;
+    transform: none;
+    max-width: 58vw;
+  }
+  .touch .dash {
+    bottom: calc(168px + var(--bottom));
+  }
+  .touch .pedals {
+    right: 12px;
+    gap: 5px;
+  }
+  .touch .pedals button {
+    width: clamp(46px, 14.5vw, 70px);
+  }
+  .touch #wheel {
+    left: 10px;
+    width: min(34vw, 152px);
+  }
+  .signals {
+    bottom: calc(min(34vw, 152px) + max(4dvh, env(safe-area-inset-bottom)) + 9px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.places {
+  overflow: hidden;
+}
+.directory {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  height: 100%;
+}
+.directory input {
+  width: 100%;
+  font: 500 15px var(--font);
+  background: #0003;
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+  border-radius: 12px;
+  min-height: 44px;
+}
+.stops {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+.stops button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 11px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.3;
+}
+.stops button:hover,
+.stops [aria-pressed='true'] {
+  background: #ffffff12;
+}
+.poi {
+  font: 600 13px var(--font);
+  color: var(--accent);
+  width: 22px;
+  text-align: center;
+}
+#mapActions {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .map-panel .scroll {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+  .map-panel {
+    height: 100%;
+  }
+  .map-panel .atlas {
+    min-height: 105px;
+    flex: 1;
+    height: auto;
+    grid-template-columns: 1fr minmax(180px, 35%);
+  }
+  .map-panel .zoom {
+    flex-direction: row;
+    top: auto;
+    bottom: 6px;
+    left: 6px;
+    right: auto;
+  }
+  .map-panel .zoom .round {
+    width: 42px;
+    height: 42px;
+  }
+  #mapActions {
+    margin-top: 6px;
+  }
+}
+@media (orientation: portrait) {
+  .map-panel .atlas {
+    grid-template-columns: 1fr;
+    grid-template-rows: 55% 45%;
+    height: 62dvh;
+    gap: 8px;
+  }
+  #mapActions {
+    margin-top: 20px;
+    gap: 4px;
+  }
+  #mapActions button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .map-panel .zoom {
+    flex-direction: row;
+    bottom: 8px;
+    top: auto;
+  }
+  .directory input {
+    font-size: 16px;
+  }
+}
+
+@media (pointer: coarse), (max-width: 940px) {
+  body:has(#notice:not(:empty)) .touch .objective {
+    visibility: hidden;
+  }
+  body:has(.touch) #notice {
+    width: max-content;
+    max-width: 54vw;
+    top: calc(var(--top) + 48px);
+    font-size: 12px;
+    padding: 8px;
+  }
+  .touch .hud-tools button,
+  .signals button {
+    touch-action: none;
+  }
+  .directory input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  body:has(.touch) #notice {
+    top: calc(var(--top) + 115px);
+    max-width: 80vw;
+  }
+}
+
+.hud.film:not(.touch) .objective {
+  display: none;
+}
