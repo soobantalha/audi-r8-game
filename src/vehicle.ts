@@ -292,7 +292,8 @@ export class Vehicle {
     this.steer = mix(this.steer, targetSteer, 1 - Math.exp(-h * smoothRate))
 
     this.stop = this.brakePedal > 0.15 && b < 0.45 ? this.stop + h : 0
-    const reverse = u.reverse || (!this.refueling && this.throttle < 0.08 && this.brakePedal > 0.2 && (this.stop > 0.3 || v < -0.1))
+    const besidePump = GAS_STATIONS.some(st=>Math.abs(wrap(this.s)-st.s)<14 && Math.abs(this.d-st.d)<(st.s===13290?10:8))
+    const reverse = u.reverse || ((!besidePump || this.fuel>.999 && !this.refueling) && this.throttle < 0.08 && this.brakePedal > 0.2 && (this.stop > 0.3 || v < -0.1))
     const gas = reverse ? (u.reverse ? 1 : this.brakePedal) : this.throttle
     const brake = reverse ? (v > 0.2 ? 1 : 0) : this.throttle > 0.1 && v < -0.3 ? 1 : this.brakePedal
 
@@ -382,15 +383,8 @@ export class Vehicle {
 
     // Realistic gentle fuel burn + auto-refuel near any AURÉVOLT FUEL station!
     this.fuel = clamp(this.fuel - h * (0.00018 + gas * 0.00055 * (b > 1 ? 1 : 0.25)) * (80 / spec.fuelCap), 0, 1)
-    const uS = wrap(this.s)
-    this.refueling = false
-    for (const st of GAS_STATIONS) {
-      if (Math.abs(uS - st.s) < 14 && Math.abs(this.d - st.d) < (st.s === 13290 ? 10 : 8) && b < 1.4 && !u.reverse && this.fuel < 1) {
-        this.refueling = true
-        this.fuel = clamp(this.fuel + h * 0.28, 0, 1)
-      }
-    }
-
+    this.refueling = besidePump && b<1.4 && !u.reverse && (this.fuel<.999 || this.refueling && u.brake>.1)
+    if(this.refueling)this.fuel=clamp(this.fuel+h*.28)
     const previous = { s: this.s, d: this.d, x: this.x, z: this.z }
     const sin = Math.sin(this.heading),
       cos = Math.cos(this.heading)

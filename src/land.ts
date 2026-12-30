@@ -1,6 +1,6 @@
 import { branchGrade } from './grading'
 import { villagePlateau } from './mountainNet'
-import { beachAccess, trailClear, trail, ramp, elevated, express, freeway } from './network'
+import { beachAccess, meadow, trailClear, trail, ramp, elevated, express, freeway } from './network'
 import {
   MOUNTAIN_BRANCHES,
   MOUNTAIN_POIS,
@@ -165,7 +165,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         }
         if (side === 1 && b <= 10.4) continue
       }
-      if ((side > 0 || elevated(s) || bridge(s) || (local(s) > 1760 && local(s) < 4600)) && !tunnel(s)) {
+      if (((side > 0 && meadow(s+4)<.63) || elevated(s) || bridge(s) || (local(s) > 1760 && local(s) < 4600)) && !tunnel(s)) {
         strip('rail', s, s + 8, 2, [0.42, 0.5, 0.59, 0.7, 0.79], 'rail', 0, side)
         for (let a = s; a < s + 8; a += 4) {
           const p = road(a, (width(a) + (bridge(a) ? 0.86 : 1.55)) * side)
@@ -237,6 +237,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
           (tollBulge(s) > 0.05 && Math.abs(d) < 22) ||
           (gasForecourt(s) > 0.05 && d < 2 && d > -46) ||
           Math.abs(d) < width(s) + 3 ||
+          (d>0&&d<37&&meadow(s)>.55) ||
           district(s) ||
           coast(s) ||
           (side > 0 && river(s)) ||
@@ -267,6 +268,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         (tollBulge(s) > 0.05 && Math.abs(d) < 22) ||
         (gasForecourt(s) > 0.05 && d < 2 && d > -46) ||
         Math.abs(d) < width(s) + 3 ||
+        (d>0&&d<37&&meadow(s)>.55) ||
         (district(s) && side < 0) ||
         coast(s) ||
         (side > 0 && (river(s) || Math.abs(l - 7340) < 540)) ||

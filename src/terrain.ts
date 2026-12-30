@@ -1,5 +1,5 @@
 import {branchSurface,plazaWidth} from './grading'
-import { beachAccess, shoreLevel, trail, ramp, express, freeway } from './network'
+import { beachAccess, shoreLevel, trail, ramp, meadow, express, freeway } from './network'
 import { gasForecourt, tollBulge } from './mountainNet'
 import {
   driveAt,
@@ -218,7 +218,10 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   const rock = (noise(worldX * 0.41, worldZ * 0.41) - 0.5) * (0.53 + u * 0.047)
   const outcrop = (relief - 0.5) * Math.min(26, 0.89 * u) * (1 - Math.abs(carving) * 0.41)
   const h = heights / weight - 0.29 + u * slope + rock + outcrop
-  return mix(mix(deck, h, ease((d - 7.8) / 5.8)), floor, ease((d - 67) / 57))
+  const open = lateralD>0 ? meadow(route) : 0
+  const field = deck + ease((d-7.8)/14) * ((relief-.5)*1.06 + .025*d + .42*Math.sin(worldZ*.076))
+  if(open>.6&&d<37&&distances)distances[index]=0
+  return mix(mix(mix(deck,h,ease((d-7.8)/5.8)),field,open),floor,ease((d-67)/57))
 }
 
 }

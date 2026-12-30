@@ -48,6 +48,14 @@ export const rampLevel = (s: number, d: number) => {
     smooth((-d - 8) / Math.max(1, -c - 12))
   )
 }
+// Unfenced, graded valley floors suitable for driving away from the road.
+export function meadow(s:number) {
+  const u = wrap(s)
+  if(u>=5736&&u<=6744)return smooth(Math.min(u-5736,6744-u)/80)
+  if(u>=27520&&u<=28600)return smooth(Math.min(u-27520,28600-u)/92)
+  if(u>=29680&&u<=30720)return smooth(Math.min(u-29680,30720-u)/86)
+  return 0
+}
 export const beaches = [
   [18520, 18896],
   [20256, 20784],

@@ -276,14 +276,20 @@ export class Car {
       const parts:T.Mesh[]=[]
       shell.traverse(node=>{if(node instanceof T.Mesh&&node.visible&&!node.material.transparent)parts.push(node)})
       for(const sign of [-1,1]){
-        const y=(sign===1?[.674,1.195,1.115]:[.665,.982,1.086])[index]
+        const y=(sign===1?[.674,1.195,1.115]:[.566,.982,.947])[index]
         const ray=new T.Raycaster(new T.Vector3(0,y,sign*4),new T.Vector3(0,0,-sign))
         const surface=ray.intersectObjects(parts,false).find(h=>h.distance<2.2)
         if(!surface)continue
         const z=surface.point.z+sign*.012,w=[.22,.236,.25][index]
-        box(shell,black,w,index===1&&sign<0?.163:.128,.028,0,y,z)
-        const crest=new T.Mesh(new T.PlaneGeometry(.139,.116),emblem)
-        crest.position.set(0,y,z+sign*.016)
+        const width=index===1&&sign<0?.226:index===0?.173:.185
+        if(index===1 || index===0&&sign>0){
+          const back=new T.Mesh(new T.CylinderGeometry(.5,.5,.024,24).rotateX(Math.PI/2),black)
+          back.position.set(0,y,z)
+          back.scale.set(w,index===1&&sign<0?.165:.123,1)
+          shell.add(back)
+        }
+        const crest=new T.Mesh(new T.PlaneGeometry(width,width*.84),emblem)
+        crest.position.set(0,y,z+sign*.017)
         crest.rotation.y=sign<0?Math.PI:0
         shell.add(crest)
       }

@@ -702,7 +702,7 @@ export class Simulation {
     if (this.garage) {
       this.garage.visible = garage
       this.garage.position.set(v.x, v.y, v.z)
-      this.garage.userData.mirror.visible = !mobile && preset().rank >= 3
+      this.garage.userData.mirror.visible = !mobile && preset().rank >= 4
     }
     this.world.group.visible = !garage
     const p = this.photo,
@@ -788,12 +788,12 @@ export class Simulation {
     if (hero) {
       az = angle + Math.PI + 0.46 + Math.sin(this.time * 0.14) * 0.16
       tilt = 0.05 + Math.sin(this.time * 0.11) * 0.015
-      dist = (data.car.model === 2 ? 7.8 : 6.8) * Math.max(1, 1.18 / aspect)
+      dist = (data.car.model === 2 ? 7.8 : 6.8) * Math.max(1, 1.04 / aspect)
       target
         .copy(origin)
         .add(new T.Vector3(0, data.car.model ? 1.05 : 0.7, 0))
       fov = 40
-      if(aspect>1.04)cam.setViewOffset(innerWidth,innerHeight,-innerWidth*.155,0,innerWidth,innerHeight)
+      if(aspect>1.04)cam.setViewOffset(innerWidth,innerHeight,-innerWidth*.155,mobile?innerHeight*.105:0,innerWidth,innerHeight)
       else cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.135,innerWidth,innerHeight)
     } else if (garage || photo) {
       const a = garage ? this.orbit : p.angle

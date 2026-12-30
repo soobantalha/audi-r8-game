@@ -1,6 +1,6 @@
 /* Vehicle selection and compact touch layouts. */
 .aaa-home{--gold:#e4c396;--gold-hi:#ffe7bd}
-body.live .aaa-home:before{background:linear-gradient(95deg,#070d16ea 0%,#080e1880 29%,transparent 60%),linear-gradient(0deg,#040a14bb,transparent 28%,transparent 78%,#08101a60)}
+body.live .aaa-home:before{display:block!important;background:linear-gradient(95deg,#070d16ea 0%,#080e1880 29%,transparent 60%),linear-gradient(0deg,#040a14bb,transparent 28%,transparent 78%,#08101a60)}
 .aaa-home .aaa-title{width:min(35vw,396px);margin-bottom:clamp(20px,4vh,44px)!important}
 .home.salon.aaa-home nav.aaa-rail{width:clamp(264px,24vw,360px)!important;gap:7px!important}
 .home.salon.aaa-home nav.aaa-rail button.aaa-btn{
@@ -24,7 +24,12 @@ height:clamp(40px,5.35vh,55px)!important;min-height:39px!important;font:650 12px
 .aaa-rail .gold{grid-column:span 2}
 .aaa-rail:not(.has-save) [data-act="mode-0"]{grid-column:span 2}
 .aaa-hero-cars,.g-showroom .g-arrow,.g-showroom .g-cats{display:none!important}
-.aaa-home .aaa-footer{height:30px!important;min-height:0}
+.home.salon.aaa-home footer.aaa-footer{display:flex!important;position:fixed!important;bottom:max(5px,env(safe-area-inset-bottom))!important;left:var(--side);right:var(--right);height:37px!important;min-height:0;padding:0!important;border:0!important}
+.home.salon.aaa-home .aaa-footer .guide{display:flex!important}
+.home.salon.aaa-home footer.aaa-footer .guide button{display:flex!important;padding:0 6px!important;color:#fff;font-size:11px}
+.home.salon.aaa-home .aaa-title h1{position:static!important;transform:none!important;filter:none!important;animation:none!important}
+.home.salon.aaa-home .aaa-title{position:absolute!important;top:28%!important;left:var(--side)!important;filter:drop-shadow(0 4px 9px #000)}
+.home.salon.aaa-home .aaa-rail .aaa-btn{flex-direction:row!important}
 .aaa-home .aaa-footer .right-note{display:none!important}
 .aaa-home .aaa-footer .guide{gap:20px}
 .aaa-home .aaa-footer button{height:32px!important;min-height:32px!important}
@@ -51,7 +56,7 @@ height:clamp(40px,5.35vh,55px)!important;min-height:39px!important;font:650 12px
 body.playing .hud *{backdrop-filter:none!important}
 }
 @media(orientation:portrait) and (max-width:700px){
-.aaa-home .aaa-title{width:68vw!important;margin:3vh auto 0!important}
+.home.salon.aaa-home .aaa-title{width:68vw!important;margin:0!important;top:18%!important;left:16vw!important}
 .home.salon.aaa-home nav.aaa-rail{grid-template-columns:repeat(2,minmax(0,1fr));bottom:calc(var(--bottom) + 49px)!important}
 .aaa-rail:not(.has-save) [data-act="mode-0"]{grid-column:span 1}
 .aaa-rail:not(.has-save) .gold{grid-column:span 1}
