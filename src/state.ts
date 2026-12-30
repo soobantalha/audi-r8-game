@@ -176,7 +176,7 @@ export function parse(raw: string) {
   v.car.tint = clamp(v.car.tint, 0.12, 0.94)
   v.car.wheels = Math.round(clamp(v.car.wheels))
   v.car.finish = Math.round(clamp(v.car.finish, 0, 3))
-  v.car.model = Math.round(clamp(v.car.model, 0, 1))
+  v.car.model = Math.round(clamp(v.car.model, 0, 2))
   if (!obj.geography) {
     const added = new Set([4674, 9060, 15200, 15680, 18532, 20268, 26890, 31114])
     const previous = locations.map(([s], i) => ({ s, i })).filter((p) => !added.has(p.s))

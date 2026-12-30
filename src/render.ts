@@ -3,7 +3,7 @@ import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { data, mobile, preset } from './state'
-import { Car, tex, box, mat } from './car'
+import { Car, tex, box, mat, canvasMap } from './car'
 import { Clouds } from './clouds'
 import { Vehicle } from './vehicle'
 import { surface } from './land'
@@ -27,35 +27,82 @@ export const photoDefault = {
   grade: 0,
   rotation: 0,
 }
-export type View = 'drive' | 'garage' | 'photo'
+export type View = 'drive' | 'garage' | 'photo' | 'hero'
 const up = new T.Vector3(0, 1, 0)
 function studio() {
+  // Luxury architectural showroom matching the dark-walnut, brushed-brass & circular halo motif!
   const g = new T.Group(),
-    slate = mat('#24292e', 0.39, 0.3),
-    walls = mat('#46515a', 0.48, 0.32),
-    tube = new T.MeshBasicMaterial({ color: '#effaff', toneMapped: false })
-  box(g, slate, 36, 0.16, 36, 0, -0.095, 0)
-  box(g, slate, 36, 0.1, 36, 0, 6, 0)
-  for (const side of [-1, 1]) {
-    box(g, walls, 36, 6, 0.2, 0, 3, side * 14)
-    for (let i = -5; i <= 5; i++) {
-      box(g, slate, 0.13, 6, 0.16, i * 2.5, 3, side * 13.84)
-      if (i % 3 === 0) box(g, tube, 0.085, 5.5, 0.06, i * 2.5 + 0.15, 3, side * 13.8)
-      box(g, slate, 0.25, 6, 0.16, side * 13.8, 3, i * 2.6)
-      box(g, slate, 0.022, 0.012, 30, i * 2, 0.004, 0)
-      box(g, slate, 30, 0.012, 0.022, 0, 0.004, i * 2)
-    }
-    box(g, tube, 22, 0.06, 0.06, 0, 0.23, side * 13.79)
-    box(g, tube, 22, 0.05, 0.26, 0, 5.9, side * 5)
-    box(g, tube, 0.12, 0.05, 25, side * 4, 5.9, 0)
-    const l = new T.SpotLight('#e2f1ff', 160, 18, 0.78, 0.82)
-    l.position.set(side * 3, 5.71, -2)
+    floor = mat('#1d2024', 0.55, 0.22),
+    wood = mat('#593b25', 0.08, 0.62),
+    gold = new T.MeshStandardMaterial({
+      color: '#e5c188',
+      emissive: '#d8aa64',
+      emissiveIntensity: 0.35,
+      metalness: 0.88,
+      roughness: 0.26,
+    }),
+    tube = new T.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false })
+  box(g, floor, 40, 0.2, 40, 0, -0.11, 0)
+  box(g, mat('#15171a', 0.2, 0.5), 40, 0.14, 40, 0, 6.2, 0)
+  // Curved cylindrical wood-slat & dark-glass showroom backdrop
+  const wallGeo = new T.CylinderGeometry(14.5, 14.5, 6.3, 48, 1, true)
+  const wallMesh = new T.Mesh(wallGeo, new T.MeshStandardMaterial({ color: '#22201d', roughness: 0.55, metalness: 0.2, side: T.BackSide }))
+  wallMesh.position.y = 3.1
+  g.add(wallMesh)
+  for (let i = 0; i < 42; i++) {
+    const a = (i / 42) * Math.PI * 2
+    const slat = box(g, i % 6 === 0 ? gold : wood, 0.12, 6.2, 0.24, Math.cos(a) * 14.1, 3.1, Math.sin(a) * 14.1)
+    slat.rotation.y = -a + Math.PI / 2
+  }
+  // Glowing circular halo ceiling + floor pedestal turntable ring!
+  const halo = new T.Mesh(new T.TorusGeometry(4.4, 0.09, 12, 64), tube)
+  halo.rotation.x = Math.PI / 2
+  halo.position.y = 5.92
+  g.add(halo)
+  const innerHalo = new T.Mesh(new T.TorusGeometry(2.6, 0.055, 10, 64), tube)
+  innerHalo.rotation.x = Math.PI / 2
+  innerHalo.position.y = 5.94
+  g.add(innerHalo)
+  const ring = new T.Mesh(new T.TorusGeometry(3.45, 0.045, 10, 72), tube)
+  ring.rotation.x = Math.PI / 2
+  ring.position.y = 0.02
+  g.add(ring)
+  const ped = new T.Mesh(new T.CylinderGeometry(3.4, 3.55, 0.06, 64), mat('#26292e', 0.65, 0.2))
+  ped.position.y = -0.028
+  g.add(ped)
+  // Rear wall AURÉVOLT DRIVE brass plaque
+  const plaque = canvasMap(768, 256)
+  const pc = plaque.ctx
+  pc.fillStyle = '#181410'
+  pc.fillRect(0, 0, 768, 256)
+  pc.fillStyle = '#efd29e'
+  pc.font = 'bold 64px Arial'
+  pc.textAlign = 'center'
+  pc.textBaseline = 'middle'
+  pc.fillText('AURÉVOLT DRIVE', 384, 106)
+  pc.fillStyle = '#b99f77'
+  pc.font = '600 26px Arial'
+  pc.fillText('SOOBAN TALHA TECHNOLOGIES', 384, 168)
+  const sign = new T.Mesh(
+    new T.PlaneGeometry(7.2, 2.4),
+    new T.MeshStandardMaterial({ map: plaque.map, emissiveMap: plaque.map, emissive: '#e3c088', emissiveIntensity: 0.45, roughness: 0.35 }),
+  )
+  sign.position.set(0, 3.05, -13.6)
+  g.add(sign)
+  // Warm showroom key & cool rim spotlights
+  for (const [sx, sz, col, inten] of [
+    [-4.8, 5.4, '#ffecd0', 220],
+    [4.8, 5.4, '#ffe5c4', 180],
+    [0, -6.8, '#dcecff', 200],
+  ] as [number, number, string, number][]) {
+    const l = new T.SpotLight(col, inten, 24, 0.72, 0.85, 1.35)
+    l.position.set(sx, 5.75, sz)
     g.add(l, l.target)
   }
   const mirror = new Reflector(new T.PlaneGeometry(26, 26), {
     textureHeight: 512,
     textureWidth: 512,
-    color: 0x454b53,
+    color: 0x3f3c37,
     clipBias: 0.001,
   })
   mirror.rotation.x = -Math.PI / 2
@@ -245,8 +292,10 @@ export class Simulation {
   rainfall = { value: 0 }
   points = new T.BufferGeometry()
   particle = new T.PointsMaterial({ size: 0.058, transparent: true, depthWrite: false })
-  spray = new T.PointsMaterial({ size: 0.105, transparent: true, opacity: 0.52, depthWrite: false })
+  spray = new T.PointsMaterial({ size: 0.22, transparent: true, opacity: 0.62, depthWrite: false })
   smoke = new T.BufferGeometry()
+  private fxPool = Array.from({ length: 180 }, () => ({ x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1 }))
+  private fxIdx = 0
   constructor() {
     this.r.toneMapping = T.ACESFilmicToneMapping
     this.r.shadowMap.type = T.PCFSoftShadowMap
@@ -274,11 +323,11 @@ export class Simulation {
     this.sun.shadow.normalBias = 0.029
     this.sun.shadow.bias = -0.00018
     this.points.setAttribute('position', new T.BufferAttribute(new Float32Array(7200), 3))
-    this.smoke.setAttribute('position', new T.BufferAttribute(new Float32Array(270), 3))
+    this.smoke.setAttribute('position', new T.BufferAttribute(new Float32Array(180 * 3), 3))
     const rain = new T.Points(this.points, this.particle),
       dust = new T.Points(this.smoke, this.spray)
     rain.frustumCulled = dust.frustumCulled = false
-    this.car.root.add(dust)
+    this.scene.add(dust) // World-space particle trail behind the vehicle!
     this.scene.add(rain)
     rain.name = 'rain'
     this.particle.onBeforeCompile = (s) => {
@@ -514,38 +563,65 @@ export class Simulation {
       )
     }
     pos.needsUpdate = true
+    // World-space surface-specific tire particles (dust, gravel stones, wet mud splashes, spray, snow!)
     const smoke = this.smoke.getAttribute('position'),
-      loose = v.surface === 'sand' || v.surface === 'gravel' || v.surface === 'dirt',
+      surf = v.surface,
+      mud = surf === 'mud',
+      loose = surf === 'sand' || surf === 'gravel' || surf === 'dirt' || surf === 'grass' || surf === 'rock',
       snowy = !cover && this.snow > 0.35,
       wet = !cover && this.wet > 0.32,
-      sliding = v.slip > 0.16 || (!data.tc && v.slipRatio > 0.19)
+      sliding = v.slip > 0.15 || (!data.tc && v.slipRatio > 0.18),
+      speedAbs = Math.abs(v.speed)
     this.spray.color.set(
       snowy
-        ? '#eff8ff'
-        : wet
-          ? '#ddecff'
-          : loose
-            ? v.surface === 'sand'
+        ? '#f2f9ff'
+        : mud
+          ? '#4b331d'
+          : wet
+            ? '#d9eaff'
+            : surf === 'sand'
               ? '#dcc296'
-              : v.surface === 'gravel'
-                ? '#bcae98'
-                : '#947357'
-            : '#dbdbe0',
+              : surf === 'gravel'
+                ? '#c4b49a'
+                : surf === 'rock'
+                  ? '#9aa0a6'
+                  : surf === 'grass'
+                    ? '#6f7e4e'
+                    : surf === 'dirt'
+                      ? '#9e7c58'
+                      : '#d6dce2',
     )
-    this.spray.size = loose ? 0.045 : wet ? 0.055 : 0.095
-    const count =
-      garage || Math.abs(v.speed) < 3 || !(loose || snowy || wet || sliding)
-        ? 0
-        : Math.round(clamp((Math.abs(v.speed) - 3) * 3, 0, sliding ? 84 : 48))
-    this.smoke.setDrawRange(0, count)
-    for (let i = 0; i < count; i++) {
-      const t = (this.time * 2.5 + rand()) % 1
-      smoke.setXYZ(
-        i,
-        (i % 2 ? 1 : -1) * ((v.suv ? 0.76 : 0.819) + t * (rand() - 0.5)),
-        0.05 + t * rand() * (loose ? 0.23 : 0.52),
-        (v.suv ? 1.33 : 1.43) + Math.sign(v.speed) * (0.13 + t * (0.6 + Math.abs(v.speed) * 0.14)),
-      )
+    this.spray.size = mud ? 0.19 : snowy ? 0.34 : wet ? 0.24 : surf === 'gravel' || surf === 'rock' ? 0.16 : 0.32
+    this.spray.opacity = mud ? 0.85 : snowy ? 0.72 : wet ? 0.48 : 0.56
+    const emit = !garage && speedAbs > 2.2 && (mud || loose || snowy || wet || sliding)
+    const spawnCount = emit ? Math.min(8, Math.round(1 + speedAbs * 0.24 + (sliding ? 3 : 0))) : 0
+    const sp = v.spec
+    const sn = Math.sin(v.heading),
+      cs = Math.cos(v.heading)
+    for (let k = 0; k < spawnCount; k++) {
+      const p = this.fxPool[this.fxIdx++ % this.fxPool.length]
+      const side = (k % 2 ? 1 : -1) * sp.half
+      const rz = sp.rearZ
+      p.x = v.x + cs * side - sn * rz + (Math.random() - 0.5) * 0.25
+      p.z = v.z + sn * side + cs * rz + (Math.random() - 0.5) * 0.25
+      p.y = v.y + 0.08 + Math.random() * 0.14
+      const kick = Math.min(9, speedAbs * 0.38)
+      p.vx = -sn * kick * (0.4 + Math.random() * 0.6) + (Math.random() - 0.5) * 1.8
+      p.vz = cs * kick * (0.4 + Math.random() * 0.6) + (Math.random() - 0.5) * 1.8
+      p.vy = (mud ? 2.4 : surf === 'gravel' ? 1.8 : 0.9) + Math.random() * (mud ? 2.2 : 1.1)
+      p.max = mud ? 0.55 : surf === 'gravel' || surf === 'rock' ? 0.45 : 0.85
+      p.life = p.max
+    }
+    for (let i = 0; i < this.fxPool.length; i++) {
+      const p = this.fxPool[i]
+      if (p.life > 0) {
+        p.life -= dt
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+        p.z += p.vz * dt
+        p.vy -= (mud || surf === 'gravel' || surf === 'rock' ? 9.5 : 1.1) * dt
+        smoke.setXYZ(i, p.x, p.y, p.z)
+      } else smoke.setXYZ(i, 0, -999, 0)
     }
     smoke.needsUpdate = true
   }
@@ -606,6 +682,7 @@ export class Simulation {
   frame(v: Vehicle, dt: number, view: View, mode: number, next?: { s: number; d: number }, simDt = 0) {
     const garage = view === 'garage',
       photo = view === 'photo',
+      hero = view === 'hero',
       cam = this.camera,
       aspect = cam.aspect
     this.time += dt
@@ -626,7 +703,7 @@ export class Simulation {
     const origin = new T.Vector3(v.x, v.y, v.z),
       target = origin.clone(),
       pos = origin.clone()
-    const c = garage ? (this.view === 6 ? 2 : -1) : photo ? -2 : data.camera
+    const c = garage ? (this.view === 6 ? 2 : -1) : photo ? -2 : hero ? -3 : data.camera
     let snap = this.initCam || c !== this.lastCam
     const shotSeconds = 6.4
     const before = Math.floor(this.shotTime / shotSeconds)
@@ -649,11 +726,12 @@ export class Simulation {
     let fov = 52 + Math.abs(v.speed) * 0.145
     cam.clearViewOffset()
     if (c === 2 || c === 3) {
+      const isDef = data.car.model === 2
       pos.add(
         new T.Vector3(
-          c === 2 ? 0.337 : 0,
-          data.car.model ? (c === 2 ? 1.415 : 1.44) : c === 2 ? 0.966 : 1.01,
-          c === 2 ? (data.car.model ? -0.035 : -0.19) : -1.08,
+          c === 2 ? (isDef ? 0.39 : 0.337) : 0,
+          isDef ? (c === 2 ? 1.56 : 1.58) : data.car.model === 1 ? (c === 2 ? 1.415 : 1.44) : c === 2 ? 0.966 : 1.01,
+          c === 2 ? (isDef ? -0.18 : data.car.model === 1 ? -0.035 : -0.19) : isDef ? -1.3 : -1.08,
         ).applyAxisAngle(up, -angle),
       )
       target
@@ -691,23 +769,31 @@ export class Simulation {
         tilt = 0.66 + this.elevation
         dist = 14 * this.zoom
       }
-      target.y += data.car.model ? 1.48 : 1.12
+      target.y += data.car.model === 2 ? 1.66 : data.car.model === 1 ? 1.48 : 1.12
       target.x += Math.sin(angle) * 3.1
       target.z -= Math.cos(angle) * 3.1
       if (c === 4 || c === 5 || c === 6) target.copy(origin).y += data.car.model ? 0.94 : 0.62
       if (c === 5) target.y += shot === 2 ? 0.63 : 0.25
-      if (garage || photo) {
-        const a = garage ? this.orbit : p.angle
-        az = angle + Math.PI + a
-        tilt = garage ? this.tilt : p.tilt
-        dist = garage ? this.distance * (data.car.model ? 1.27 : 1.1) : p.distance
+    const autoSpin = garage && this.view === 0 && !document.activeElement?.matches('input,select')
+    if (autoSpin) this.orbit += dt * 0.16
+    if (hero) {
+      az = angle + 0.52 + Math.sin(this.time * 0.12) * 0.24
+      tilt = 0.085 + Math.sin(this.time * 0.1) * 0.02
+      dist = (data.car.model === 2 ? 7.4 : 6.6) * Math.max(1, 1.2 / aspect)
+      target.copy(origin).add(new T.Vector3(Math.sin(angle + 1.57) * -1.0, data.car.model === 2 ? 1.05 : 0.78, Math.cos(angle + 1.57) * 1.0))
+      fov = 40
+    } else if (garage || photo) {
+      const a = garage ? this.orbit : p.angle
+      az = angle + Math.PI + a
+      tilt = garage ? this.tilt : p.tilt
+      dist = garage ? this.distance * (data.car.model === 2 ? 1.38 : data.car.model === 1 ? 1.27 : 1.1) : p.distance
         target.copy(origin)
         target.y += garage ? (data.car.model ? 0.86 : 0.57) : p.height
         if (garage && this.view === 7) target.add(new T.Vector3(-0.86, -0.2, -1.21))
         if (photo) target.add(new T.Vector3(p.pan, 0, 0).applyAxisAngle(up, -angle))
         fov = garage ? 33 : T.MathUtils.radToDeg(2 * Math.atan(18 / p.lens))
         const narrow = aspect < 0.96
-        if (garage || document.querySelector('.studio-tools')) {
+        if (photo && document.querySelector('.studio-tools')) {
           const panel = document.querySelector('.studio-tools')?.getBoundingClientRect()
           if (panel && panel.width) {
             if (narrow) {
@@ -763,10 +849,11 @@ export class Simulation {
     if (data.shake && v.hit > 0.3 && view === 'drive') pos.y += v.hit * 0.067 * Math.sin(this.time * 98)
     cam.fov = fov
     cam.updateProjectionMatrix()
-    cam.position.lerp(pos, snap || c < 0 || c === 2 || c === 3 || c === 5 ? 1 : 1 - Math.exp(-dt * 18))
+    cam.position.lerp(pos, snap || c < 0 || c === 2 || c === 3 || c === 5 ? 1 : 1 - Math.exp(-dt * 14))
     cam.lookAt(target)
     this.weather(dt, v, garage)
-    const hit = !garage && this.world.update(v, this.time, simDt, this.wet, this.snow, mode, next)
+    const hit = !garage && !hero && this.world.update(v, this.time, simDt, this.wet, this.snow, mode, next)
+    if (hero) this.world.update(v, this.time, 0, this.wet, this.snow, 0)
     this.cockpit(v, c === 2 && !garage)
     this.reflections.update(
       this.r,

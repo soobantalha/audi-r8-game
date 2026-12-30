@@ -1,4 +1,14 @@
 import { sandRoute, trail, ramp, freeway, express } from './network'
+import {
+  BRANCH_SEGMENTS,
+  GAS_STATIONS,
+  MOUNTAIN_BRANCHES,
+  MOUNTAIN_POIS,
+  VILLAGE_HOUSES,
+  gasForecourt,
+  sampleBranchSD,
+  tollBulge,
+} from './mountainNet'
 import { local, road, width } from './route'
 import {
   driveAt,
@@ -22,7 +32,6 @@ import {
 type Shape = { p: number[]; uv: number[]; idx: number[]; colors: number[] }
 // Continuous metre-sampled road edges used at every LOD, including the joins.
 export function extendRoads(geo: Record<string, Shape>, start: number, end: number) {
-  if (local(start) < 4480) return
   function ribbon(name: string, s: number, edges: (u: number) => number[], rise: number, water = false) {
     const g = (geo[name] ??= { p: [], uv: [], idx: [], colors: [] })
     for (let u = s; u <= s + 1; u++) {
@@ -38,6 +47,89 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
       }
     }
   }
+  const lap = Math.floor(start / 32000) * 32000
+  const uStart = local(start),
+    uEnd = uStart + (end - start)
+
+  // Render smooth branching mountain dirt/gravel/mud/rock roads directly from mountainNet!
+  const addQuadStrip = (name: string, s0: number, d0: number, dy0: number, s1: number, d1: number, dy1: number, hw: number, uOff: number) => {
+    const ds = s1 - s0,
+      dd = d1 - d0,
+      len = Math.hypot(ds, dd) || 1
+    const nx = -dd / len,
+      nz = ds / len
+    const g = (geo[name] ??= { p: [], uv: [], idx: [], colors: [] })
+    const k = g.p.length / 3
+    const rows: [number, number, number][] = [
+      [s0, d0, dy0],
+      [s1, d1, dy1],
+    ]
+    const mults = [-1.18, -0.78, 0, 0.78, 1.18]
+    const n = mults.length
+    for (let r = 0; r < 2; r++) {
+      const [ss, ddC, dy] = rows[r]
+      const base = road(lap + ss)
+      for (let j = 0; j < n; j++) {
+        const off = mults[j] * hw
+        const p = road(lap + ss + nx * off, ddC + nz * off)
+        // Crown slightly in middle, dip outer edges smoothly into hillside to eliminate hard strips!
+        const crown = j === 2 ? 0.09 : j === 1 || j === 3 ? 0.05 : -0.14
+        g.p.push(p.x, base.y + dy + crown, p.z)
+        g.uv.push(mults[j] * 0.75 + 0.5, (uOff + r * len) * 0.24)
+        if (j && r) g.idx.push(k - n + j - 1 + n, k - n + j + n, k + j + n, k - n + j - 1 + n, k + j + n, k + j - 1 + n)
+      }
+    }
+    // Clean index fix: emit triangles directly using base index k
+    g.idx.length -= (n - 1) * 6
+    for (let j = 1; j < n; j++) {
+      const a = k + j - 1,
+        b = k + j,
+        c = k + n + j - 1,
+        e = k + n + j
+      g.idx.push(a, b, e, a, e, c)
+    }
+  }
+  for (let i = 0; i < BRANCH_SEGMENTS.length; i++) {
+    const seg = BRANCH_SEGMENTS[i]
+    const midS = (seg.s0 + seg.s1) * 0.5
+    if (midS < uStart - 16 || midS > uEnd + 16) continue
+    const matName =
+      seg.surface === 'mud'
+        ? 'mudTrack'
+        : seg.surface === 'rock'
+          ? 'rockTrack'
+          : seg.surface === 'stone'
+            ? 'setts'
+            : seg.surface === 'dirt'
+              ? 'forestBed'
+              : 'trail'
+    addQuadStrip(matName, seg.s0, seg.d0, seg.dy0, seg.s1, seg.d1, seg.dy1, seg.hw, i * 2)
+  }
+
+  // Flagship AURÉVOLT FUEL station forecourt apron connected seamlessly to highway
+  const st = GAS_STATIONS[0]
+  if (st.s >= uStart - 60 && st.s <= uEnd + 60) {
+    for (let s = Math.max(start, lap + st.s - 52); s < Math.min(end, lap + st.s + 52); s += 2) {
+      const f = gasForecourt(s + 1)
+      if (f <= 0.02) continue
+      const leftEdge = -width(s) - 36 * Math.max(0.35, f)
+      ribbon('parkingLot', s, (u) => [leftEdge, -width(u) + 0.5], 0.015)
+    }
+  }
+  // Smooth extra-wide asphalt plaza deck at Indian Highway Toll Plaza (TOLL = 13640)
+  for (let s = start; s < end; s++) {
+    if (tollBulge(s + 0.5) > 0.05) {
+      const half = 15.2 * Math.max(0.35, tollBulge(s + 0.5))
+      ribbon('parkingLot', s, () => [-half, -half * 0.5, 0, half * 0.5, half], 0.018)
+      if (Math.abs(local(s) - 13640) > 12 && s % 6 < 3) {
+        for (const lx of [-9.4, -4.7, 0, 4.7, 9.4])
+          if (Math.abs(lx) < half - 1.2) ribbon('stripe', s, () => [lx - 0.08, lx + 0.08], 0.036)
+      }
+    }
+  }
+  void MOUNTAIN_BRANCHES; void MOUNTAIN_POIS; void VILLAGE_HOUSES; void sampleBranchSD
+
+  if (local(start) < 4480) return
   for (let s = start; s < end; s++) {
     const t = trail(s + 0.5),
       r = ramp(s + 0.5)

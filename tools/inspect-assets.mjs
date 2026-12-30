@@ -15,8 +15,10 @@ for (const name of [
   'car/fortuner',
   'car/fortuner-mobile',
   'car/fortuner-traffic',
-  'highway-city',
-  'highway-mobile',
+  'car/defender',
+  'car/defender-mobile',
+  'models/toll_plaza',
+  'models/gas_station',
   'car/r8',
 ]) {
   const root = (await io.read('public/' + name + '.glb')).getRoot()

@@ -186,12 +186,14 @@ export function architecture() {
     })
   }
   for (const [id, label] of Object.entries({
-    aigles: '↖  BRETELLE     /     RIVIÈRE  ↑',
-    tollAhead: '↑     PÉAGE     ·     475 m',
+    villageTurn: '↖  HAMEAU DES CIMES  ·  VILLAGE',
+    campTurn: '↗  LAKE & CAMP  ·  OFF-ROAD',
+    mudTurn: '↖  MUD & FOREST TRAIL',
+    tollAhead: '↑     TOLL PLAZA     ·     350 m',
     pont: '↖  PONT NEUF     /     MER  ↑',
     port: '↖  PORT LUMIÈRE     /     SUD  ↑',
     plage: '↖  ANSE DORÉE     /     PLAGE  ↑',
-    trailTurn: '↖    PISTE FORESTIÈRE',
+    trailTurn: '↖    OFF-ROAD TRAIL',
   }))
     pool[id] = plaque(label)
   pool.parking = plaque('P', true)

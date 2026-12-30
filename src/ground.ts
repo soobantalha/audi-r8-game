@@ -1,6 +1,8 @@
 import { terrainHeight } from './terrain'
+import { gasForecourt, hasMountainExit, queryMountainSD, tollBulge, villagePlateau } from './mountainNet'
 import {
   strand,
+  district,
   activeHome,
   driveHalf,
   driveway,
@@ -18,18 +20,25 @@ export function surfaceAt(s: number, d: number) {
   const w = width(s)
   if (Math.abs(d) <= w || (d > w && d < w + turnout(s) + 0.25 && turnout(s)))
     return !tunnel(s) && isSnow(s) > 0.65 ? 'snow' : 'asphalt'
+  if (tollBulge(s) > 0.05 && Math.abs(d) < 15.5) return 'asphalt'
+  if (gasForecourt(s) > 0.05 && d < 0 && d > -42) return 'stone'
   if (d > 5.6 && beachAccess(s)) return 'sand'
   const b = spur(s),
     r = ramp(s),
     t = trail(s)
   if ((b && Math.abs(d - b) < 3.76) || (r && Math.abs(d - r) < 3.65)) return 'asphalt'
-  if (t && Math.abs(d - t) < 2.35) return local(s) > 30000 ? 'dirt' : 'gravel'
+  if (t && Math.abs(d - t) < 2.35) return local(s) > 30000 ? 'mud' : 'gravel'
+  const mt = queryMountainSD(s, d, 12)
+  if (mt && mt.dist <= mt.hw + 1.1) return mt.surface
+  if (villagePlateau(s, d)) return 'grass'
   const l = lane(s),
     h = activeHome(s, d)
   if (h && Math.abs(d - driveway(s, h)) <= driveHalf(s, h) + 5.7 * yard(s, h)) return 'stone'
   if (l && d >= l - villageWidth(s) - pad(s) && d <= l + villageWidth(s))
     return surfaceKind(s) === 'gravel' ? 'gravel' : 'stone'
-  return Math.abs(d) < w + 1.6 ? 'gravel' : 'dirt'
+  if (Math.abs(d) < w + 1.6) return 'gravel'
+  if (Math.abs(d) < w + 4.8 && !isSnow(s)) return 'grass'
+  return Math.abs(d) > 36 && !district(s) && isSnow(s) < 0.35 ? 'rock' : 'dirt'
 }
 export function heightAt(s: number, d: number) {
   const p = road(s, d),
@@ -43,6 +52,12 @@ export function heightAt(s: number, d: number) {
     (ramp(s) && Math.abs(d - ramp(s)) < 4)
   )
     return p.y
+  if (tollBulge(s) > 0.05 && Math.abs(d) < 15.5) return road(s).y + 0.02
+  if (gasForecourt(s) > 0.05 && d < 0 && d > -42) return road(s).y + 0.02
+  const mt = queryMountainSD(s, d, 16)
+  if (mt && mt.dist < mt.hw + 2.5) return road(s).y + mt.dy + 0.03
+  const plat = villagePlateau(s, d)
+  if (plat && plat.blend > 0.5) return road(s).y + plat.dy + 0.02
   if (d > 0 && beachAccess(s)) return p.y + (Math.abs(d - sandRoute(s)) < 2.46 ? 0.013 : -0.1)
   if (d > 0 && turnout(s) && d < w + turnout(s) + 1.65) return p.y + 0.015
   const t = trail(s)
@@ -69,9 +84,13 @@ export function fixedBarrier(s: number, d: number, prior: number) {
   if (r < 0 && r >= -12 && d < 0) return d < Math.min(-w - 0.6, r - 2.85)
   if (elevated(s) && d < 0) return d < -w - 0.58
   if (bridge(s)) return Math.abs(d) > w - 0.06
-  if (u > 1760 && u < 4600 && d < -w - 0.58) return true
+  if (u > 1760 && u < 4600 && d < -w - 0.58 && !hasMountainExit(s, -1)) return true
   if (d > 0 && beachAccess(s)) return d > strand(s) - 1.15
+  if (tollBulge(s) > 0.05) return Math.abs(d) > 15.5
+  if (gasForecourt(s) > 0.05 && d < 0) return d < -40
   const edge = w + 1.55
+  if (d < -edge + 0.92 && hasMountainExit(s, -1)) return false
+  if (d > edge - 0.92 && hasMountainExit(s, 1)) return false
   if (!turnout(s) && d > edge - 0.92 && prior < edge + 0.93 && d >= prior) return true
   return !!turnout(s) && d > w + turnout(s) + 0.6
 }

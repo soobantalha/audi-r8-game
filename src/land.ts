@@ -1,4 +1,14 @@
 import { beachAccess, trailClear, trail, ramp, elevated, express, freeway } from './network'
+import {
+  MOUNTAIN_BRANCHES,
+  MOUNTAIN_POIS,
+  VILLAGE_HOUSES,
+  gasForecourt,
+  hasMountainExit,
+  queryMountainSD,
+  sampleBranchSD,
+  tollBulge,
+} from './mountainNet'
 import { populate } from './settlement'
 import { extendRoads } from './roads'
 import { highwayProps } from './highway'
@@ -129,7 +139,8 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         }
         if (!ramp(s + 4) || ramp(s + 4) > -13) continue
       }
-      if (side === 1 && (turnout(s + 4) || beachAccess(s + 4))) continue
+      if (side === 1 && (turnout(s + 4) || beachAccess(s + 4) || hasMountainExit(s + 4, 1) || tollBulge(s + 4) > 0.05)) continue
+      if (side === -1 && (hasMountainExit(s + 4, -1) || gasForecourt(s + 4) > 0.05 || tollBulge(s + 4) > 0.05)) continue
       const b = spur(s + 4)
       if (side === 1 && (!b || b > 10.4)) strip('stripe', s, s + 8, 2, [-0.36, -0.2], 'edge', 0.027)
       if (b) {
@@ -218,6 +229,10 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         if (
           elevated(s) ||
           trailClear(s, d) ||
+          (ramp(s) && Math.abs(d - ramp(s)) < 6.5) ||
+          !!queryMountainSD(s, d, 6) ||
+          (tollBulge(s) > 0.05 && Math.abs(d) < 22) ||
+          (gasForecourt(s) > 0.05 && d < 2 && d > -46) ||
           Math.abs(d) < width(s) + 3 ||
           district(s) ||
           coast(s) ||
@@ -244,6 +259,10 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
       if (
         elevated(s) ||
         trailClear(s, d) ||
+        (ramp(s) && Math.abs(d - ramp(s)) < 6.5) ||
+        !!queryMountainSD(s, d, 6) ||
+        (tollBulge(s) > 0.05 && Math.abs(d) < 22) ||
+        (gasForecourt(s) > 0.05 && d < 2 && d > -46) ||
         Math.abs(d) < width(s) + 3 ||
         (district(s) && side < 0) ||
         coast(s) ||
@@ -374,6 +393,130 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
     }
   extendRoads(geo, first, end)
   populate(first, end, detail, prop)
+  // Build Mountain-Top Village (Hameau des Cimes), wooden directional signs, viewpoints & camp sites!
+  const lap = Math.floor(first / 32000) * 32000
+  const uFirst = local(first),
+    uEnd = uFirst + (end - first)
+  // 1. Directional wooden trailhead signposts right beside highway junctions!
+  for (const b of MOUNTAIN_BRANCHES) {
+    const firstPt = b.points[0]
+    const anchor = b.anchorS + firstPt[0]
+    if (!b.openStart || anchor < uFirst - 10 || anchor > uEnd + 10) continue
+    const side = b.openStart === 'left' ? -1 : 1
+    const p = road(lap + anchor - 8, side * (width(lap + anchor - 8) + 2.6))
+    prop('timber', p.x, p.y + 1.5, p.z, -p.a, 0.16, 3.1, 0.16)
+    prop('timber', p.x + Math.cos(p.a) * side * 0.55, p.y + 2.55, p.z + Math.sin(p.a) * side * 0.55, -p.a, 1.85, 0.38, 0.09)
+    prop('timber', p.x + Math.cos(p.a) * side * 0.45, p.y + 2.08, p.z + Math.sin(p.a) * side * 0.45, -p.a, 1.55, 0.32, 0.09)
+    prop('brass', p.x, p.y + 3.08, p.z, -p.a, 0.22, 0.1, 0.22)
+    // Rustic wooden split-rail approach fence flanking the dirt road entry
+    for (let k = 0; k < 3; k++) {
+      const fp = road(lap + anchor + 6 + k * 4, side * (width(lap + anchor + 6) + 5.8 + k * 2.1))
+      prop('timber', fp.x, fp.y + 0.5, fp.z, -fp.a, 0.14, 1.15, 0.14)
+      prop('timber', fp.x, fp.y + 0.72, fp.z, -fp.a + side * 0.42, 0.1, 0.11, 2.5)
+    }
+  }
+  // 2. Mountain-Top Village houses (Hameau des Cimes) with real driveways, balconies, flower boxes, fences, lamps & parked SUVs!
+  for (let hi = 0; hi < VILLAGE_HOUSES.length; hi++) {
+    const vh = VILLAGE_HOUSES[hi]
+    const br = MOUNTAIN_BRANCHES.find((x) => x.id === vh.branchId)
+    if (!br) continue
+    const pt = sampleBranchSD(br, vh.sOff)
+    if (pt.s < uFirst || pt.s >= uEnd) continue
+    const side = vh.side
+    const pBase = road(lap + pt.s)
+    const p = road(lap + pt.s, pt.d + side * (vh.driveLen + 5.8))
+    const groundY = pBase.y + pt.dy
+    const yaw = -p.a + (side < 0 ? 0 : Math.PI)
+    const cs = Math.cos(yaw),
+      sn = Math.sin(yaw)
+    const addLocal = (k: string, lx: number, ly: number, lz: number, w: number, h: number, l: number, pitch = 0, roll = 0) =>
+      prop(k, p.x + lx * cs - lz * sn, groundY + ly, p.z + lx * sn + lz * cs, yaw, w, h, l, pitch, roll)
+    const wallMat = vh.style === 'stone' ? 'masonry' : vh.style === 'timber' ? 'timber' : 'plaster'
+    const H = vh.stories * 3.1 + 0.35
+    const W = 8.4 + (hi % 2) * 1.4
+    const L = 10.6 + (hi % 3) * 1.5
+    // Stone foundation terrace + accessible gravel driveway connecting cleanly to road
+    addLocal('pavers', -side * (vh.driveLen * 0.5 + 0.5), 0.01, 0, vh.driveLen + 3.2, 0.16, 6.4)
+    addLocal('masonry', 0, -0.45, 0, W + 0.6, 1.8, L + 0.6)
+    addLocal(wallMat, 0, H * 0.5 + 0.25, 0, W, H, L)
+    if (vh.stories === 2) {
+      // Timber upper story + full wooden alpine balcony + railing!
+      addLocal('timber', 0, H - 1.35, 0, W + 0.16, 2.75, L + 0.16)
+      addLocal('timber', -side * (W * 0.5 + 0.85), 3.15, 0, 1.7, 0.2, L + 0.4)
+      addLocal('timber', -side * (W * 0.5 + 1.6), 4.05, 0, 0.12, 0.12, L + 0.3)
+      for (let z = -L * 0.45; z <= L * 0.45; z += 0.9)
+        addLocal('timber', -side * (W * 0.5 + 1.6), 3.6, z, 0.1, 0.92, 0.1)
+    }
+    // Pitched chalet roof with deep eaves + chimney
+    const rise = 2.6
+    for (const dir of [-1, 1]) {
+      addLocal('tile', 0, H + 0.5 + rise * 0.45, dir * (L * 0.27), W + 2.2, 0.3, L * 0.6 + 1.4, dir * 0.39)
+    }
+    addLocal('masonry', 1.6, H + 1.75, L * 0.26, 0.85, 3.2, 0.85)
+    // Glowing warm alpine windows + wooden shutters + red/pink flower boxes!
+    for (let fl = 0; fl < vh.stories; fl++) {
+      for (let z = -L * 0.32; z <= L * 0.33; z += 3.1) {
+        const wy = 1.7 + fl * 3.05
+        const isDoor = fl === 0 && Math.abs(z) < 0.8
+        addLocal(isDoor ? 'timber' : 'warmGlass', -side * (W * 0.5 + 0.08), wy - (isDoor ? 0.35 : 0), z, 0.12, isDoor ? 2.3 : 1.55, isDoor ? 1.4 : 1.6)
+        if (!isDoor) {
+          addLocal('shutter', -side * (W * 0.5 + 0.11), wy, z - 0.95, 0.1, 1.55, 0.34)
+          addLocal('shutter', -side * (W * 0.5 + 0.11), wy, z + 0.95, 0.1, 1.55, 0.34)
+          addLocal('hedge', -side * (W * 0.5 + 0.34), wy - 0.82, z, 0.45, 0.38, 1.4)
+          addLocal('red', -side * (W * 0.5 + 0.42), wy - 0.58, z, 0.28, 0.24, 0.9)
+        } else {
+          addLocal('lightbox', -side * (W * 0.5 + 0.35), 2.55, z + 0.95, 0.22, 0.3, 0.22)
+        }
+      }
+    }
+    // Garden fence, gate posts, warm driveway lamp, flowering bushes & parked car outside select houses
+    for (const end of [-1, 1]) {
+      addLocal('masonry', -side * (W * 0.5 + 3.8), 0.55, end * 3.7, 0.6, 1.45, 0.6)
+      addLocal('lightbox', -side * (W * 0.5 + 3.8), 1.4, end * 3.7, 0.32, 0.32, 0.32)
+      addLocal('hedge', -side * (W * 0.5 + 1.4), 0.65, end * (L * 0.5 + 1.2), 1.4, 1.35, 1.4)
+      addLocal('red', -side * (W * 0.5 + 1.4), 1.05, end * (L * 0.5 + 1.2), 0.7, 0.5, 0.7)
+    }
+    if (hi % 2 === 0) {
+      const carP = road(lap + pt.s + 0.5, pt.d + side * (vh.driveLen * 0.65))
+      prop('tourer', carP.x, groundY + 0.08, carP.z, -carP.a, 1, 1, 1, 0, 0)
+    }
+    // Pine trees framing the cottage
+    const tp = road(lap + pt.s + 9, pt.d + side * (vh.driveLen + 11))
+    prop('tree', tp.x, groundY - 0.6, tp.z, hi * 1.4, 6.2, 11.5, 1, 0.85)
+  }
+  // 3. Scenic Viewpoints (wooden deck, railing, bench, coin binocular) & Camp Sites (tents + glowing fire pit)!
+  for (const poi of MOUNTAIN_POIS) {
+    if (poi.s < uFirst || poi.s >= uEnd) continue
+    const base = road(lap + poi.s)
+    const p = road(lap + poi.s, poi.d)
+    const gy = base.y + poi.dy
+    if (poi.kind === 'Viewpoint') {
+      // Wooden viewing terrace + railing + bench + brass binocular post
+      prop('timber', p.x, gy + 0.04, p.z, -p.a, 7.6, 0.25, 6.8)
+      for (let x = -3.4; x <= 3.4; x += 1.7)
+        prop('timber', p.x + Math.cos(p.a) * x, gy + 0.65, p.z + Math.sin(p.a) * x, -p.a, 0.14, 1.15, 0.14)
+      prop('timber', p.x, gy + 1.18, p.z + 3.1, -p.a, 7.4, 0.12, 0.14)
+      prop('iron', p.x, gy + 0.82, p.z + 2.2, -p.a, 0.12, 1.35, 0.12)
+      prop('brass', p.x, gy + 1.52, p.z + 2.2, -p.a, 0.28, 0.18, 0.42)
+      prop('lightbox', p.x - 3.2, gy + 2.4, p.z - 2.6, -p.a, 0.34, 0.36, 0.34)
+      prop('iron', p.x - 3.2, gy + 1.2, p.z - 2.6, -p.a, 0.1, 2.4, 0.1)
+    } else if (poi.kind === 'Camp') {
+      // Cozy mountain camp with two A-frame tents, logs, and glowing campfire!
+      prop('awning', p.x - 3.5, gy + 0.9, p.z - 2.4, 0.4, 2.6, 1.7, 3.2)
+      prop('linen', p.x + 3.8, gy + 0.85, p.z - 1.5, -0.5, 2.4, 1.6, 3.0)
+      prop('rock', p.x, gy + 0.15, p.z + 1.2, 0, 1.2, 0.35, 1.2)
+      prop('lightbox', p.x, gy + 0.35, p.z + 1.2, 0, 0.52, 0.48, 0.52)
+      prop('timber', p.x - 1.6, gy + 0.28, p.z + 1.2, 0.1, 1.8, 0.36, 0.38)
+      prop('timber', p.x + 1.6, gy + 0.28, p.z + 1.2, -0.1, 1.8, 0.36, 0.38)
+    } else if (poi.kind === 'Cabin') {
+      prop('masonry', p.x, gy - 0.3, p.z, -p.a, 7.2, 1.4, 8.8)
+      prop('timber', p.x, gy + 2.0, p.z, -p.a, 6.8, 3.6, 8.2)
+      prop('tile', p.x, gy + 4.3, p.z - 2.1, -p.a, 8.0, 0.26, 4.9, -0.38)
+      prop('tile', p.x, gy + 4.3, p.z + 2.1, -p.a, 8.0, 0.26, 4.9, 0.38)
+      prop('warmGlass', p.x + 3.45, gy + 1.8, p.z, -p.a, 0.1, 1.5, 2.2)
+      prop('lightbox', p.x + 3.65, gy + 2.35, p.z + 1.6, -p.a, 0.28, 0.32, 0.28)
+    }
+  }
   highwayProps(prop, first, end)
   const parts: Record<string, Attr> = {}
   for (const [k, v] of Object.entries(geo))

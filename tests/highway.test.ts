@@ -42,12 +42,10 @@ test('signal phases cycle through red, amber and green', () => {
   assert.deepEqual([...states].sort(), [0, 1, 2])
 })
 
-test('toll section builds canopy, booths and signs with finite geometry', () => {
+test('toll section builds sign and lane markings with finite geometry', () => {
   const section = buildSection(Math.floor(TOLL / size), true, 0.22)
-  assert.ok(section.props.tollRoof?.length)
-  assert.ok(section.props.tollBooth?.length)
   assert.ok(section.props.tollSign?.length)
-  assert.ok(section.props.tollPost?.length)
+  assert.ok(section.props.stripe?.length)
   for (const rows of Object.values(section.props))
     for (const row of rows) for (const n of row.slice(0, 3)) assert.ok(Number.isFinite(n))
   assert.ok(local(TOLL) > 0)

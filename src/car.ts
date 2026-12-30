@@ -99,7 +99,12 @@ export class Car {
   oem: T.Object3D[] = []
   r8 = new T.Group()
   fortuner = new T.Group()
+  defender = new T.Group()
   fWheels: FortWheel[] = []
+  dWheels: FortWheel[] = []
+  dPaint?: T.MeshPhysicalMaterial
+  dTailMat?: T.MeshStandardMaterial
+  dHeadMat?: T.MeshStandardMaterial
   glows: T.Sprite[] = []
   glowMats: T.SpriteMaterial[] = []
   blob?: T.Mesh
@@ -111,17 +116,26 @@ export class Car {
     metalness: 0.2,
   })
   private fortScene?: T.Group
+  private defScene?: T.Group
   private dashboard: { pivot: T.Group; axis: T.Vector3; name: string }[] = []
 
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const [model, fort] = await Promise.all([
+    const [model, fort, def] = await Promise.all([
       loader.loadAsync('./car/r8.glb').then((g) => g.scene),
       loader.loadAsync(mobile ? './car/fortuner-mobile.glb' : './car/fortuner.glb').then((g) => g.scene),
+      loader
+        .loadAsync(mobile ? './car/defender-mobile.glb' : './car/defender.glb')
+        .then((g) => g.scene)
+        .catch((e) => {
+          console.error('Defender GLB failed', e)
+          return null
+        }),
     ])
     this.root.add(this.body)
-    this.body.add(this.r8, this.fortuner)
+    this.body.add(this.r8, this.fortuner, this.defender)
     this.fortuner.visible = false
+    this.defender.visible = false
     const blade = mat('#3b4146', 0.67, 0.33),
       grille = mat('#303030', 0.34, 0.48),
       steel = mat('#afbac2', 0.88, 0.31)
@@ -249,7 +263,117 @@ export class Car {
     this.root.add(blob)
     this.blob = blob
     if (fort) this.setupFortuner(fort, plateMat)
+    if (def) this.setupDefender(def, plateMat)
     this.apply()
+  }
+  private setupDefender(scene: T.Group, plateMat: T.Material) {
+    // Source Defender 130 faces +Z, wheelbase 3.021m, wheels FL/FR z=+1.840, RL/RR z=-1.181.
+    // Rotate 180 deg around Y to face game -Z and centre midpoint between axles.
+    this.defScene = scene
+    const holder = new T.Group()
+    holder.rotation.y = Math.PI
+    holder.position.set(0, 0.02, 0.25)
+    holder.add(scene)
+    this.defender.add(holder)
+
+    scene.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const m = o.material as T.MeshStandardMaterial
+      const nm = m.name || ''
+      if (nm.includes('bodypaint')) {
+        // Keep the Defender's baked AO shading texture while letting custom paint tint it!
+        this.dPaint ??= new T.MeshPhysicalMaterial({
+          map: m.map,
+          metalnessMap: m.metalnessMap,
+          roughnessMap: m.roughnessMap,
+          color: new T.Color('#8e897f'),
+          metalness: 0.62,
+          roughness: 0.24,
+          clearcoat: 1,
+          clearcoatRoughness: 0.09,
+          side: T.DoubleSide,
+        })
+        o.material = this.dPaint
+      } else if (nm === 'Clear_glass' || nm === 'Dark_glass' || nm === 'Roof_gls' || nm === 'Glass') {
+        o.material = this.glass
+      } else if (nm === 'outerglass') {
+        o.material = new T.MeshPhysicalMaterial({
+          color: '#d9ecff',
+          roughness: 0.05,
+          metalness: 0.1,
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false,
+        })
+      } else if (nm.startsWith('Red_Part') || nm === 'Break_Light') {
+        this.dTailMat ??= new T.MeshStandardMaterial({
+          color: '#8f0a0e',
+          emissive: '#ff1616',
+          emissiveIntensity: 0.7,
+          roughness: 0.2,
+          metalness: 0.25,
+        })
+        o.material = this.dTailMat
+      } else if (nm === 'light___tinted' || nm === 'material_37' || nm === 'filmate') {
+        this.dHeadMat ??= new T.MeshStandardMaterial({
+          color: '#f2f9ff',
+          emissive: '#e8f5ff',
+          emissiveIntensity: 0.6,
+          roughness: 0.15,
+          metalness: 0.3,
+        })
+        o.material = this.dHeadMat
+      } else if (nm === 'Indicator_lights' || nm === 'Rear_indicator_lights__tinted') {
+        o.material = this.indicatorMat
+      } else if (nm === 'Tyre' || nm === 'Tyre_0' || nm === 'Mudflaps') {
+        m.roughness = 0.88
+        m.metalness = 0.02
+      } else if (nm === 'caliper') {
+        o.material = this.caliper
+      } else if (nm === 'crome' || nm === 'Crom' || nm === 'crom' || nm === 'Crom_0' || nm === 'crm_frame') {
+        m.roughness = 0.18
+        m.metalness = 0.92
+      } else if (m.transparent) {
+        m.depthWrite = false
+      }
+      if (m.map) m.map.anisotropy = mobile ? 4 : 8
+      o.castShadow = !(o.material as T.MeshStandardMaterial).transparent
+      o.receiveShadow = true
+    })
+
+    // Build 4 proper steering/suspension/spin wheel pivots!
+    this.defender.updateMatrixWorld(true)
+    const mapCodes: [string, string][] = [
+      ['WHEEL_FL', 'CAL_FL'],
+      ['WHEEL_FR', 'CAL_FR'],
+      ['WHEEL_RL', 'CAL_RL'],
+      ['WHEEL_RR', 'CAL_RR'],
+    ]
+    for (const [wName, cName] of mapCodes) {
+      const wn = scene.getObjectByName(wName)
+      if (!wn) continue
+      const p = wn.getWorldPosition(new T.Vector3())
+      const pivot = new T.Group()
+      pivot.position.copy(p)
+      this.defender.add(pivot)
+      const cn = scene.getObjectByName(cName)
+      if (cn) pivot.attach(cn)
+      const rotor = new T.Group()
+      pivot.add(rotor)
+      rotor.attach(wn)
+      this.dWheels.push({ pivot, wheel: rotor, baseY: p.y })
+    }
+    // Rear license plate mounted on the lower rear bumper / door
+    box(this.defender, plateMat, 0.56, 0.125, 0.024, 0, 0.62, 2.55)
+    // Headlight fog glow halos for Defender's signature square LED DRLs
+    for (const side of [-1, 1]) {
+      const glow = glowSprite()
+      glow.sprite.position.set(side * 0.72, 0.96, -2.28)
+      glow.sprite.scale.set(1.85, 1.85, 1)
+      this.defender.add(glow.sprite)
+      this.glows.push(glow.sprite)
+      this.glowMats.push(glow.material)
+    }
   }
   private setupFortuner(scene: T.Group, plateMat: T.Material) {
     // The source model faces +Z. Turn it to the game's -Z forward direction.
@@ -327,10 +451,18 @@ export class Car {
   }
   apply() {
     const c = data.car,
-      fort = c.model === 1 && !!this.fortScene
-    this.r8.visible = !fort
+      fort = c.model === 1 && !!this.fortScene,
+      def = c.model === 2 && !!this.defScene
+    this.r8.visible = !fort && !def
     this.fortuner.visible = fort
+    this.defender.visible = def
     this.paint.color.set(c.paint)
+    if (this.dPaint) {
+      this.dPaint.color.set(c.paint)
+      this.dPaint.roughness = [0.245, 0.67, 0.29, 0.11][c.finish] ?? 0.2
+      this.dPaint.clearcoat = [1, 0.03, 0.42, 1][c.finish] ?? 1
+      this.dPaint.metalness = [0.55, 0.19, 0.45, 0.91][c.finish] ?? 0.63
+    }
     this.rim.color.set(c.rims)
     this.leather.color.set(c.leather)
     this.caliper.color.set(c.brakes)
@@ -338,14 +470,19 @@ export class Car {
     this.paint.clearcoat = [1, 0.03, 0.42, 1][c.finish] ?? 1
     this.paint.metalness = [0.55, 0.19, 0.45, 0.91][c.finish] ?? 0.63
     this.glass.opacity = c.tint
-    this.glass.envMapIntensity = 0.32
+    this.glass.envMapIntensity = 0.42
     this.head.emissive.set(c.led)
+    if (this.dHeadMat) this.dHeadMat.emissive.set(c.led)
     this.oem.forEach((m) => (m.visible = !c.wheels))
     this.extras.forEach((g) => (g.visible = !!c.wheels))
-    if (this.blob) this.blob.scale.set(fort ? 1.11 : 1, fort ? 1.12 : 1, 1)
+    if (this.blob) this.blob.scale.set(def ? 1.18 : fort ? 1.11 : 1, def ? 1.24 : fort ? 1.12 : 1, 1)
     this.lights.forEach((l, i) => {
       const side = i ? 1 : -1
-      if (fort) {
+      if (def) {
+        l.position.set(side * 0.72, 0.96, -2.25)
+        l.target.position.set(side * 2.1, 0.05, -26)
+        l.intensity = 225
+      } else if (fort) {
         l.position.set(side * 0.75, 0.9, -2.3)
         l.target.position.set(side * 2.0, 0.05, -22)
         l.intensity = 190
@@ -410,19 +547,33 @@ export class Car {
           : 0
       w.wheel.rotation.x = garage ? 0 : v.spin
     })
+    this.dWheels.forEach((w, i) => {
+      w.pivot.position.y = w.baseY - (garage ? 0 : v.spring[i])
+      w.pivot.rotation.y =
+        i < 2 && !garage
+          ? -Math.atan2(
+              3.021 * Math.sin(v.steer),
+              3.021 * Math.cos(v.steer) - w.pivot.position.x * Math.sin(v.steer),
+            )
+          : 0
+      w.wheel.rotation.x = garage ? 0 : v.spin
+    })
     this.head.emissiveIntensity = light || garage ? 4 : 0.38
+    if (this.dHeadMat) this.dHeadMat.emissiveIntensity = light || garage ? 3.8 : 0.6
     this.rear.emissive.set('#fe0710')
     this.rear.emissiveIntensity = braking ? 5 : light ? 1.8 : 0.65
+    if (this.dTailMat) this.dTailMat.emissiveIntensity = braking ? 4.8 : light ? 1.8 : 0.55
     this.indicatorMat.emissiveIntensity = indicator && t % 1 < 0.5 ? 3.2 : indicator ? 0.25 : 0.35
     this.reverse.visible = v.speed < -0.1 && !garage
     this.ind.forEach((m, i) => (m.visible = indicator === i + 1 && t % 1 < 0.5 && !garage))
     this.lights.forEach((l) => (l.visible = light && !garage))
     const mists = fx.mist.value
-    const glowOpacity = garage ? 0 : light ? 0.5 + mists * 0.45 : 0.16 + mists * 0.5
+    const glowOpacity = garage ? 0 : light ? 0.52 + mists * 0.44 : 0.16 + mists * 0.48
     for (const gm of this.glowMats) gm.opacity = glowOpacity
     const showGlow = !garage && (light || mists > 0.2)
+    const def = this.defender.visible
     this.glows.forEach((g, i) => {
-      const own = fort ? i >= 2 : i < 2
+      const own = def ? i >= 4 : fort ? i >= 2 && i < 4 : i < 2
       g.visible = showGlow && own
     })
   }

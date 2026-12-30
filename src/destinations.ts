@@ -29,10 +29,10 @@ function Directory({ here }: { here: number }) {
         coast(p.s) ? 'seaside coast beach' : '',
         river(p.s) ? 'river' : '',
         p.id.startsWith('site') ? ' parking' : '',
-        p.kind === 'Interchange' || p.kind === 'Expressway' || p.kind === 'Ramp'
-          ? 'highway overpass motorway'
-          : p.kind === 'Trail'
-            ? 'dirt gravel offroad forest'
+        p.kind === 'Expressway' || p.kind === 'Ramp'
+          ? 'highway bypass motorway'
+          : p.kind === 'Trail' || p.kind === 'Camp'
+            ? 'dirt gravel mud offroad forest mountain camp'
             : '',
       ].join(' '),
     ).includes(fold(query)),

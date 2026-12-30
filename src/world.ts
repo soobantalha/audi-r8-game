@@ -1,6 +1,7 @@
 import { spawnDriver, trafficStep } from './traffic'
 import { Obstacles } from './ground'
-import { tracks, junction, deckY, deckZ, ramp } from './network'
+import { tracks } from './network'
+import { GAS_STATIONS } from './mountainNet'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { architecture, Riviera } from './riviera'
 import * as T from 'three'
@@ -199,13 +200,16 @@ export class World {
   traffic: T.Group[] = []
   toll = new T.Group()
   tollArms: { pivot: T.Group; dir: number; open: number }[] = []
+  tollGlb?: T.Group
+  tollGlbArms: { node: T.Object3D; laneX: number; open: number; baseRotZ: number }[] = []
+  gasGlbTemplate?: T.Group
+  gasInstances: T.Group[] = []
   signals: { group: T.Group; lamps: T.MeshBasicMaterial[] }[] = []
   gate = new T.Group()
   cones = new T.Group()
   water = mat('#154764', 0.76, 0.19)
   lakeReflector?: InstanceType<typeof Reflector>
-  city?: T.Group
-  private loadingCity = false
+  private loadingInfrastructure = false
   private trailMaps: { name: string; t: T.Texture }[] = []
   private trailTier = -1
   private upgradeTrails(s: number) {
@@ -478,9 +482,20 @@ export class World {
       m.aoMapIntensity = 0.55
       return m
     }
+    const mudTrack = mat('#4e3a28', 0.08, 0.34)
+    mudTrack.map = stream('forest_floor_Diffuse')
+    mudTrack.normalMap = stream('forest_floor_nor_gl', false)
+    mudTrack.normalScale.set(1.15, 1.15)
+    mudTrack.roughnessMap = stream('forest_floor_arm', false)
+    const rockTrack = mat('#878d91', 0.02, 0.88)
+    rockTrack.map = stream('rock_face_03_Diffuse')
+    rockTrack.normalMap = stream('rock_face_03_nor_gl', false)
+    rockTrack.normalScale.set(1.25, 1.25)
     this.mats = {
       trail: trailMaterial('gravel_road'),
       forestBed: trailMaterial('forest_floor'),
+      mudTrack,
+      rockTrack,
       ...this.vegetation.materials,
       ...this.buildings.pool,
       current: this.riviera.current,
@@ -717,7 +732,7 @@ export class World {
       this.pending.delete(d.id)
       if (Math.abs(d.id - this.center) <= preset().radius) this.insert(d)
     }
-    // Animated toll barriers: the canopy, booths and signs come from the road sections.
+    // Animated toll barriers fallback group (hidden once real GLB toll plaza loads)
     const armWhite = mat('#f3f1ea', 0.1, 0.45),
       armStripe = unlit('#d7201a')
     for (const side of [-1, 1]) {
@@ -732,6 +747,7 @@ export class World {
       this.toll.add(pivot)
       this.tollArms.push({ pivot, dir: side, open: 0 })
     }
+    this.toll.visible = false
     this.group.add(this.toll)
     // Traffic signal heads: a small pool follows the nearest village junctions.
     for (let i = 0; i < 6; i++) {
@@ -752,72 +768,192 @@ export class World {
       this.signals.push({ group: g, lamps })
     }
   }
-  async loadCity() {
-    const { scene } = await new GLTFLoader()
-      .setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync(mobile ? './highway-mobile.glb' : './highway-city.glb')
-    scene.traverse((o) => {
-      if (o instanceof T.Mesh) {
-        o.castShadow = false
-        o.receiveShadow = false
-        const m = o.material as T.MeshStandardMaterial
-        if (m?.isMeshStandardMaterial) {
-          m.color.set('#98a4ac')
-          m.onBeforeCompile = (shader) => {
-            shader.fragmentShader = shader.fragmentShader.replace(
-              '#include <fog_fragment>',
-              `#ifdef USE_FOG
-          float haze=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth*.59);
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.74,.83,.9),haze);
-          #endif`,
-            )
-          }
-          m.roughness = 0.94
-          m.metalness = 0
-          m.envMapIntensity = 0.18
+  async loadInfrastructure() {
+    if (this.loadingInfrastructure) return
+    this.loadingInfrastructure = true
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const [tollGltf, gasGltf] = await Promise.all([
+      loader.loadAsync('./models/toll_plaza.glb').catch((e) => {
+        console.error('Toll plaza GLB failed', e)
+        return null
+      }),
+      loader.loadAsync('./models/gas_station.glb').catch((e) => {
+        console.error('Gas station GLB failed', e)
+        return null
+      }),
+    ])
+    if (tollGltf) {
+      const scene = tollGltf.scene
+      const fastagBoard = canvasMap(1024, 128)
+      const fc = fastagBoard.ctx
+      fc.fillStyle = '#0d3f26'
+      fc.fillRect(0, 0, 1024, 128)
+      fc.strokeStyle = '#e3c79e'
+      fc.lineWidth = 6
+      fc.strokeRect(4, 4, 1016, 120)
+      fc.fillStyle = '#fff5e0'
+      fc.font = 'bold 54px Arial'
+      fc.textAlign = 'center'
+      fc.textBaseline = 'middle'
+      fc.fillText('MOUNTAIN TOLL PLAZA  ·  FASTag  |  CASH', 512, 66)
+      const fastagMat = new T.MeshStandardMaterial({
+        map: fastagBoard.map,
+        emissiveMap: fastagBoard.map,
+        emissive: '#ffdca8',
+        emissiveIntensity: 0.45,
+        roughness: 0.4,
+      })
+      scene.traverse((o) => {
+        if (o.name.startsWith('BARRIER_')) {
+          this.tollGlbArms.push({ node: o, laneX: o.position.x, open: 0, baseRotZ: o.rotation.z })
         }
+        if (!(o instanceof T.Mesh)) return
+        const m = o.material as T.MeshStandardMaterial
+        const nm = m.name || ''
+        if (nm === 'M_LED_Green') {
+          m.color.set('#1eff68')
+          m.emissive.set('#16ff5a')
+          m.emissiveIntensity = 3.2
+        } else if (nm === 'M_LED_Red') {
+          m.color.set('#ff3624')
+          m.emissive.set('#ff2414')
+          m.emissiveIntensity = 3.2
+        } else if (nm === 'M_Canopy_Light') {
+          m.color.set('#fff5e0')
+          m.emissive.set('#ffe7c0')
+          m.emissiveIntensity = 3.8
+        } else if (nm === 'M_CanopyTopBoard') {
+          o.material = fastagMat
+        } else if (nm === 'M_Steel_Light' || nm === 'M_Roof_Metal' || nm === 'M_Booth_Metal') {
+          m.metalness = 0.72
+          m.roughness = 0.34
+        } else if (nm === 'M_Road_Asphalt') {
+          m.roughness = 0.88
+          m.polygonOffset = true
+          m.polygonOffsetFactor = -1
+        }
+        if (m.map) m.map.anisotropy = mobile ? 4 : 8
+        o.castShadow = !nm.includes('Road') && !nm.includes('Glass')
+        o.receiveShadow = true
+      })
+      // Add warm canopy floodlights so the plaza glows magnificently at dusk/night
+      for (const lx of [-9, 0, 9]) {
+        const pl = new T.PointLight('#ffe8c4', 42, 26, 1.4)
+        pl.position.set(lx, 6.2, 0)
+        scene.add(pl)
       }
-    })
-    // Unpack quantized scan coordinates in world metres, then register the
-    // two surveyed decks against the same station profile as the tyres.
-    scene.updateMatrixWorld(true)
-    const pt = new T.Vector3(),
-      base = road(junction)
-    scene.traverse((o) => {
-      if (!(o instanceof T.Mesh)) return
-      const geo = o.geometry,
-        a = geo.getAttribute('position')
-      const corrected = new T.BufferAttribute(new Float32Array(a.count * 3), 3)
-      for (let i = 0; i < a.count; i++) {
-        pt.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld)
-        const s = junction + pt.x * 1.036,
-          d = (pt.z - deckZ(pt.x)) * 0.966
-        const q = road(s, d),
-          delta = pt.y - deckY(pt.x)
-        let h = road(s).y + delta - 2.5
-        // Sink the low-resolution guard walls beneath the replacement asphalt.
-        const lateral = Math.min(Math.abs(d), Math.abs(d - ramp(s)))
-        const blend = clamp((lateral - 8) / 24)
-        h = Math.min(h, q.y - 0.94 + blend * blend * 52)
-        corrected.setXYZ(i, q.x - base.x, h - base.y, q.z - base.z)
+      // Subtle green/amber FASTag & CASH lane header plates above the canopy
+      const mkBadge = (txt: string, bg: string, fg: string) => {
+        const cm = canvasMap(256, 72)
+        cm.ctx.fillStyle = bg
+        cm.ctx.fillRect(0, 0, 256, 72)
+        cm.ctx.strokeStyle = '#ffffff88'
+        cm.ctx.lineWidth = 4
+        cm.ctx.strokeRect(3, 3, 250, 66)
+        cm.ctx.fillStyle = fg
+        cm.ctx.font = 'bold 40px Arial'
+        cm.ctx.textAlign = 'center'
+        cm.ctx.textBaseline = 'middle'
+        cm.ctx.fillText(txt, 128, 38)
+        return new T.MeshStandardMaterial({
+          map: cm.map,
+          emissiveMap: cm.map,
+          emissive: bg,
+          emissiveIntensity: 0.75,
+          roughness: 0.3,
+        })
       }
-      geo.setAttribute('position', corrected)
-      geo.computeVertexNormals()
-      geo.computeBoundingSphere()
-      geo.computeBoundingBox()
-    })
-    scene.traverse((o) => {
-      o.position.set(0, 0, 0)
-      o.quaternion.identity()
-      o.scale.setScalar(1)
-      o.updateMatrix()
-    })
-    const city = new T.Group()
-    city.name = 'highway-city'
-    city.add(scene)
-    city.visible = false
-    this.city = city
-    this.group.add(city)
+      const fastTag = mkBadge('FASTag', '#147a3e', '#ffffff')
+      const cashTag = mkBadge('CASH', '#d9a41a', '#111111')
+      for (const zDir of [-1, 1]) {
+        box(scene, fastTag, 4.2, 1.05, 0.12, -4.7, 5.45, zDir * 10.65)
+        box(scene, cashTag, 4.2, 1.05, 0.12, 4.7, 5.45, zDir * 10.65)
+      }
+      this.tollGlb = scene
+      scene.visible = false
+      this.group.add(scene)
+    }
+    if (gasGltf) {
+      const base = gasGltf.scene
+      const brandBoard = canvasMap(768, 160)
+      const bc = brandBoard.ctx
+      bc.fillStyle = '#b41b17'
+      bc.fillRect(0, 0, 768, 160)
+      bc.fillStyle = '#fff9f0'
+      bc.font = 'bold 74px Arial'
+      bc.textAlign = 'center'
+      bc.textBaseline = 'middle'
+      bc.fillText('AURÉVOLT FUEL', 392, 82)
+      const signMat = new T.MeshStandardMaterial({
+        map: brandBoard.map,
+        emissiveMap: brandBoard.map,
+        emissive: '#ffd5c2',
+        emissiveIntensity: 0.85,
+        roughness: 0.25,
+      })
+      const canopyGlow = new T.MeshBasicMaterial({ color: '#fff2d8', toneMapped: false })
+      const concrete = this.mats.parkingLot as T.MeshStandardMaterial
+      base.traverse((o) => {
+        if (!(o instanceof T.Mesh)) return
+        const m = o.material as T.MeshStandardMaterial
+        const nm = m.name || ''
+        if (nm === '01_-_Default12' || nm === '01_-_Default') {
+          o.material = concrete
+        } else if (nm === 'BLUE' || nm.includes('qwqwQWQ') || nm.includes('qwqwSDDD')) {
+          m.color.set('#141c24')
+          m.metalness = 0.68
+          m.roughness = 0.26
+        } else if (nm === '19_-_DefaultRT') {
+          m.color.set('#c71b18')
+          m.emissive.set('#ff2b1c')
+          m.emissiveIntensity = 1.65
+          m.roughness = 0.22
+        } else if (nm === '19_-_Default') {
+          m.color.set('#279444')
+          m.emissive.set('#2cd15b')
+          m.emissiveIntensity = 0.7
+          m.roughness = 0.28
+        } else if (nm === '04_-_SDSD' || nm === '16_-_Default') {
+          m.color.set('#ece9e2')
+          m.roughness = 0.32
+          m.metalness = 0.22
+        } else if (nm === '08_-_Default') {
+          m.color.set('#e8e4dc')
+          m.roughness = 0.38
+          m.metalness = 0.35
+        } else if (nm === '04_-_Default33443' || nm === '04_-_DefaultASAS') {
+          m.color.set('#a8b0b8')
+          m.metalness = 0.78
+          m.roughness = 0.28
+        } else if (nm === '10_-_Default') {
+          o.material = canopyGlow
+        } else if (nm === '645-inside2') {
+          m.color.set('#ffdca0')
+          m.emissive.set('#ffbe6a')
+          m.emissiveIntensity = 1.4
+        }
+        o.castShadow = !nm.includes('Default12') && !nm.includes('Default_0')
+        o.receiveShadow = true
+      })
+      // Glowing AURÉVOLT FUEL canopy fascia bands + warm overhead soffit strip lights!
+      box(base, signMat, 18.6, 1.35, 0.25, 0, 6.2, 17.65)
+      box(base, signMat, 18.6, 1.35, 0.25, 0, 6.2, -17.65)
+      box(base, signMat, 0.25, 1.35, 18.0, 20.65, 6.2, 0)
+      box(base, signMat, 0.25, 1.35, 18.0, -20.65, 6.2, 0)
+      for (const lz of [-8, 0, 8]) {
+        box(base, canopyGlow, 15.5, 0.14, 0.35, 0, 5.15, lz)
+      }
+      this.gasGlbTemplate = base
+      for (let i = 0; i < GAS_STATIONS.length; i++) {
+        const inst = base.clone(true)
+        const pl = new T.PointLight('#fff0d2', 65, 34, 1.35)
+        pl.position.set(0, 4.8, 0)
+        inst.add(pl)
+        inst.visible = false
+        this.group.add(inst)
+        this.gasInstances.push(inst)
+      }
+    }
   }
   private roadTier = -1
   fleet: T.Group[] = []
@@ -975,14 +1111,7 @@ export class World {
     this.group.add(group)
   }
   stream(s: number, d = 0) {
-    if (!this.loadingCity && !this.city && Math.abs(local(s) - junction) < 1360) {
-      this.loadingCity = true
-      void this.loadCity()
-        .catch((e) => console.error('Interchange', e))
-        .finally(() => {
-          this.loadingCity = false
-        })
-    }
+    if (!this.loadingInfrastructure) void this.loadInfrastructure()
     const center = Math.floor(s / size)
     if (this.center === center) return this.streamTerrain(s, d)
     this.upgradeTrails(s)
@@ -1037,12 +1166,44 @@ export class World {
       lu.time.value = t
       lu.light.value = sunlight
     }
-    if (this.city) {
-      const nearCity = Math.abs(mod(v.s - junction + span * 0.5, span) - span * 0.5) < 740
-      this.city.visible = nearCity
-      if (nearCity) {
-        const q = road(Math.floor(v.s / span) * span + junction)
-        this.city.position.set(q.x, q.y, q.z)
+    const allowed = data.traffic && preset().rank >= 1 && (mode === 0 || mode === 6 || mode === 1)
+    const active = Math.min(
+      this.traffic.length,
+      Math.round(4 + clamp(data.density) * (preset().rank >= 3 ? 18 : 10)),
+    )
+    const lap = Math.floor(v.s / span) * span
+    const lit = data.hour < 6.5 || data.hour >= 18.5 || (data.weather >= 2 && data.weather <= 4)
+    const drivers = this.traffic.slice(0, active).map((g) => g.userData as TrafficData)
+    // Place real Indian Highway Toll Plaza GLB & animate its 6 boom barrier arms!
+    const nearToll = (s: number) => Math.abs(mod(s - (lap + TOLL) + span * 0.5, span) - span * 0.5)
+    if (this.tollGlb) {
+      const visible = nearToll(v.s) < 620
+      this.tollGlb.visible = visible
+      this.toll.visible = false
+      if (visible) {
+        const tollP = road(lap + TOLL)
+        this.tollGlb.position.set(tollP.x, tollP.y - 0.02, tollP.z)
+        this.tollGlb.rotation.y = -tollP.a
+        for (const arm of this.tollGlbArms) {
+          const open =
+            nearToll(v.s) < 18 + Math.abs(v.speed) * 1.6 ||
+            drivers.some((u) => allowed && nearToll(u.s) < 18)
+          arm.open += ((open ? 1 : 0) - arm.open) * (1 - Math.exp(-dt * 9))
+          const dir = arm.laneX >= 0 ? -1 : 1
+          arm.node.rotation.z = arm.baseRotZ + dir * arm.open * 1.42
+        }
+      }
+    }
+    // Position Gas Station GLB instances seamlessly on their carved forecourts
+    for (let i = 0; i < this.gasInstances.length; i++) {
+      const st = GAS_STATIONS[i]
+      const inst = this.gasInstances[i]
+      const nearGas = Math.abs(mod(v.s - (lap + st.s) + span * 0.5, span) - span * 0.5) < 520
+      inst.visible = nearGas
+      if (nearGas) {
+        const gp = road(lap + st.s, st.d)
+        inst.position.set(gp.x, road(lap + st.s).y - 0.05, gp.z)
+        inst.rotation.y = -gp.a + st.yaw
       }
     }
     this.gate.visible = !!next && mode !== 5
@@ -1061,14 +1222,6 @@ export class World {
     }
     this.obstacles.moving.length = 0
     let collision = false
-    const allowed = data.traffic && preset().rank >= 1 && (mode === 0 || mode === 6 || mode === 1)
-    const active = Math.min(
-      this.traffic.length,
-      Math.round(4 + clamp(data.density) * (preset().rank >= 3 ? 18 : 10)),
-    )
-    const lap = Math.floor(v.s / span) * span
-    const lit = data.hour < 6.5 || data.hour >= 18.5 || (data.weather >= 2 && data.weather <= 4)
-    const drivers = this.traffic.slice(0, active).map((g) => g.userData as TrafficData)
     this.traffic.forEach((g, i) => {
       g.visible = allowed && i < active
       if (!g.visible) return
@@ -1129,7 +1282,7 @@ export class World {
         drivers.some((u) => allowed && near(u.s) < 16 && u.d! * arm.dir > 0)
       arm.open += ((tollOpen ? 1 : 0) - arm.open) * (1 - Math.exp(-dt * 9))
       arm.pivot.rotation.z = arm.dir * arm.open * 1.36
-      if (arm.open < 0.56) this.obstacles.moving.push({ s: lap + TOLL, d: arm.dir * 2.46, half: 2.3 })
+      if (!this.tollGlb && arm.open < 0.56) this.obstacles.moving.push({ s: lap + TOLL, d: arm.dir * 2.46, half: 2.3 })
     }
     // Traffic signals follow the nearest village junctions.
     let slot = 0

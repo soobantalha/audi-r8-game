@@ -1,5 +1,6 @@
 import type { Object3D } from 'three'
 import { beaches, sandRoute, tracks, trail, junction, ramp } from './network'
+import { GAS_STATIONS, MOUNTAIN_BRANCHES, MOUNTAIN_POIS, sampleBranchSD } from './mountainNet'
 import { road, length, locations, clamp, spur, width } from './route'
 import {
   activeHome,
@@ -255,6 +256,83 @@ export class Atlas {
     for (const [a, b] of beaches)
       if (!mini || Math.abs(wrap(v.s) - (a + b) / 2) < 610)
         path(base + a, base + b, '#efc88e', mini ? 3.7 : 2.7, sandRoute)
+    // Draw all mountain off-road, gravel, mud, rock, and village roads from mountainNet!
+    for (const br of MOUNTAIN_BRANCHES) {
+      const steps = Math.max(24, br.points.length * 5)
+      c.save()
+      c.beginPath()
+      for (let i = 0; i <= steps; i++) {
+        const pt = sampleBranchSD(br, i / steps)
+        const sp = project(base + pt.s, pt.d)
+        if (i === 0) c.moveTo(sp.x, sp.y)
+        else c.lineTo(sp.x, sp.y)
+      }
+      c.lineJoin = 'round'
+      c.lineCap = 'round'
+      if (br.category === 'mountain') {
+        c.strokeStyle = '#f1b94e'
+        c.lineWidth = mini ? 3.8 : 3.2
+      } else if (br.category === 'village') {
+        c.strokeStyle = '#e7d6b2'
+        c.lineWidth = mini ? 3.0 : 2.6
+        c.setLineDash([4, 3])
+      } else {
+        c.strokeStyle = br.surface === 'mud' ? '#a66b3a' : br.surface === 'rock' ? '#c8ced4' : '#e0a958'
+        c.lineWidth = mini ? 3.0 : 2.3
+        c.setLineDash([6, 4])
+      }
+      c.stroke()
+      c.restore()
+    }
+    // Mountain POIs (Village, Viewpoints, Camps, Cabins)
+    if (!mini) {
+      for (const poi of MOUNTAIN_POIS) {
+        const p = project(base + poi.s, poi.d)
+        if (p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) continue
+        const col =
+          poi.kind === 'Village'
+            ? '#d94d3a'
+            : poi.kind === 'Camp'
+              ? '#eb8d36'
+              : poi.kind === 'Viewpoint'
+                ? '#3aa884'
+                : '#b7905b'
+        c.beginPath()
+        c.arc(p.x, p.y, poi.kind === 'Village' ? 8 : 6.5, 0, Math.PI * 2)
+        c.fillStyle = col
+        c.fill()
+        c.strokeStyle = '#ffffff'
+        c.lineWidth = 1.6
+        c.stroke()
+        c.fillStyle = '#ffffff'
+        c.textAlign = 'center'
+        c.font = 'bold 9px Inter,Arial'
+        c.fillText(poi.kind === 'Village' ? 'V' : poi.kind === 'Camp' ? 'C' : poi.kind === 'Viewpoint' ? 'O' : 'H', p.x, p.y + 3)
+        if (this.zoom >= 4) {
+          c.textAlign = 'left'
+          c.font = 'bold 11px Inter,Arial'
+          c.strokeStyle = '#0d1418'
+          c.lineWidth = 3.5
+          c.strokeText(poi.name, p.x + 11, p.y + 4)
+          c.fillStyle = '#fff5e0'
+          c.fillText(poi.name, p.x + 11, p.y + 4)
+        }
+      }
+      for (const st of GAS_STATIONS) {
+        const p = project(base + st.s, st.d)
+        c.beginPath()
+        c.arc(p.x, p.y, 7.5, 0, Math.PI * 2)
+        c.fillStyle = '#df5e26'
+        c.fill()
+        c.strokeStyle = '#fff'
+        c.lineWidth = 1.6
+        c.stroke()
+        c.fillStyle = '#fff'
+        c.textAlign = 'center'
+        c.font = 'bold 9px Inter,Arial'
+        c.fillText('F', p.x, p.y + 3)
+      }
+    }
     for (const [a, b] of tracks)
       if (!mini || Math.abs(wrap(v.s) - (a + b) / 2) < 680)
         path(base + a, base + b, '#bc966a', mini ? 3.5 : 2.5, trail)

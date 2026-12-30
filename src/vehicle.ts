@@ -1,6 +1,8 @@
 import { heightAt, surfaceAt, Obstacles, fixedBarrier } from './ground'
 import { activeHome, driveSlope, homeAt, onLane, nearby, bay, wrap, entries } from './places'
+import { GAS_STATIONS, queryMountainSD } from './mountainNet'
 import { clamp, road, project, isSnow, mix, corridor, width } from './route'
+
 export type Inputs = {
   gas: number
   brake: number
@@ -19,10 +21,150 @@ export type Assists = {
   smoothing: number
   manual: boolean
 }
-const coupe = [3.13, 2.1, 1.52, 1.17, 0.94, 0.79, 0.67],
-  diesel = [3.6, 2.09, 1.49, 1, 0.69, 0.58]
+
+export type VehicleSpec = {
+  id: number
+  name: string
+  brand: string
+  category: 'Sports' | 'SUV' | 'Off-Road'
+  mass: number
+  wheel: number
+  base: number
+  half: number
+  frontZ: number
+  rearZ: number
+  ratios: number[]
+  finalDrive: number
+  reverseRatio: number
+  idleRpm: number
+  redline: number
+  peakTorque: number
+  maxSpeed: number
+  drag: number
+  cgHeight: number
+  frontBias: number
+  steerAngle: number
+  inertia: number
+  gripBase: number
+  springK: number
+  damperC: number
+  antiRoll: number
+  deflectScale: [number, number]
+  offroadBonus: number
+  maxClimbSlope: number
+  dropClearance: number
+  awd: boolean
+  fuelCap: number // litres
+}
+
+export const SPECS: VehicleSpec[] = [
+  {
+    id: 0,
+    name: 'Audi R8 V10',
+    brand: 'Audi',
+    category: 'Sports',
+    mass: 1630,
+    wheel: 0.313,
+    base: 2.643,
+    half: 0.819,
+    frontZ: 1.217,
+    rearZ: -1.426,
+    ratios: [3.13, 2.1, 1.52, 1.17, 0.94, 0.79, 0.67],
+    finalDrive: 4.3,
+    reverseRatio: 2.85,
+    idleRpm: 900,
+    redline: 8650,
+    peakTorque: 551,
+    maxSpeed: 91,
+    drag: 0.407,
+    cgHeight: 0.45,
+    frontBias: 0.46,
+    steerAngle: 0.54,
+    inertia: 2750,
+    gripBase: 1.23,
+    springK: 195,
+    damperC: 24,
+    antiRoll: 38,
+    deflectScale: [0.0024, 0.0028],
+    offroadBonus: 0,
+    maxClimbSlope: 0.5,
+    dropClearance: 0.68,
+    awd: true,
+    fuelCap: 73,
+  },
+  {
+    id: 1,
+    name: 'Toyota Fortuner',
+    brand: 'Toyota',
+    category: 'SUV',
+    mass: 2160,
+    wheel: 0.365,
+    base: 2.694,
+    half: 0.76,
+    frontZ: 1.368,
+    rearZ: -1.326,
+    ratios: [3.6, 2.09, 1.49, 1.0, 0.69, 0.58],
+    finalDrive: 3.91,
+    reverseRatio: 3.73,
+    idleRpm: 760,
+    redline: 4600,
+    peakTorque: 500,
+    maxSpeed: 52,
+    drag: 0.93,
+    cgHeight: 0.71,
+    frontBias: 0.54,
+    steerAngle: 0.585,
+    inertia: 4070,
+    gripBase: 1.04,
+    springK: 132,
+    damperC: 19,
+    antiRoll: 24,
+    deflectScale: [0.0033, 0.0038],
+    offroadBonus: 0.16,
+    maxClimbSlope: 0.76,
+    dropClearance: 0.88,
+    awd: true,
+    fuelCap: 80,
+  },
+  {
+    id: 2,
+    name: 'Defender 130',
+    brand: 'Land Rover',
+    category: 'Off-Road',
+    mass: 2580,
+    wheel: 0.4055,
+    base: 3.021,
+    half: 0.843,
+    frontZ: 1.59,
+    rearZ: -1.431,
+    ratios: [4.71, 3.14, 2.11, 1.67, 1.29, 1.0, 0.84, 0.67],
+    finalDrive: 3.55,
+    reverseRatio: 3.52,
+    idleRpm: 720,
+    redline: 5400,
+    peakTorque: 650,
+    maxSpeed: 56,
+    drag: 1.02,
+    cgHeight: 0.79,
+    frontBias: 0.52,
+    steerAngle: 0.62,
+    inertia: 4950,
+    gripBase: 1.09,
+    springK: 112,
+    damperC: 18,
+    antiRoll: 20,
+    deflectScale: [0.0042, 0.0046],
+    offroadBonus: 0.28,
+    maxClimbSlope: 0.92,
+    dropClearance: 1.08,
+    awd: true,
+    fuelCap: 90,
+  },
+]
+
 export class Vehicle {
   suv = false
+  model = 0
   surface: ReturnType<typeof surfaceAt> = 'asphalt'
   s = 0
   d = 0
@@ -34,6 +176,8 @@ export class Vehicle {
   side = 0
   yaw = 0
   steer = 0
+  throttle = 0
+  brakePedal = 0
   rpm = 900
   gear = 1
   travel = 0
@@ -49,11 +193,18 @@ export class Vehicle {
   shift = 0
   stop = 0
   bounce = 0
+  fuel = 1 // 0..1 normalized
+  refueling = false
   spring = [0, 0, 0, 0]
   vel = [0, 0, 0, 0]
   contacts = [0, 0, 0, 0]
+
+  get spec() {
+    return SPECS[clamp(this.model, 0, SPECS.length - 1)]
+  }
   reset(s: number, d = 1.85, angle = 0) {
     const p = road(s, d)
+    const keepFuel = this.fuel > 0.15 ? this.fuel : 1
     Object.assign(this, new Vehicle(), {
       s,
       d,
@@ -62,153 +213,210 @@ export class Vehicle {
       surface: surfaceAt(s, d),
       z: p.z,
       heading: p.a + angle,
-      roll: Math.atan((road(s, d + 0.8).y - road(s, d - 0.8).y) / 1.6),
+      fuel: keepFuel,
+      roll: Math.atan((heightAt(s, d + 0.8) - heightAt(s, d - 0.8)) / 1.6),
       pitch: Math.atan(
-        (road(s + Math.cos(angle), d + Math.sin(angle)).y -
-          road(s - Math.cos(angle), d - Math.sin(angle)).y) /
+        (heightAt(s + Math.cos(angle), d + Math.sin(angle)) -
+          heightAt(s - Math.cos(angle), d - Math.sin(angle))) /
           2,
       ),
     })
   }
   change(step: number) {
     if (this.shift <= 0) {
-      this.gear = clamp(this.gear + step, 1, this.suv ? 6 : 7)
-      this.shift = 0.16
+      this.gear = clamp(this.gear + step, 1, this.spec.ratios.length)
+      this.shift = 0.15
     }
   }
-  collide() {
+  collide(intensity = 1) {
     if (this.hit <= 0) {
-      this.hit = 0.65
-      this.speed *= 0.42
-      this.side *= -0.26
-      this.yaw *= 0.25
+      this.hit = 0.55
+      this.speed *= clamp(1 - 0.52 * intensity, 0.35, 0.82)
+      this.side *= -0.18
+      this.yaw *= 0.28
       return true
     }
     return false
   }
-  // Fixed 120 Hz body integration with a front and rear tire pair and four suspension contacts.
+  // Fixed 120 Hz body integration with smooth pedal actuators, surface-specific grip matrix,
+  // anti-roll suspension, sliding obstacle recovery, and gas station refueling.
   step(h: number, u: Inputs, o: Assists, wet: number, snow: number, obstacles?: Obstacles) {
-    const suv = (this.suv = o.car?.model === 1),
-      explore = o.run?.mode === 0
-    const mass = suv ? 2160 : 1630,
-      wheel = suv ? 0.365 : 0.313,
-      base = suv ? 2.694 : 2.643,
-      ratios = suv ? diesel : coupe,
-      half = suv ? 0.76 : 0.819,
-      v = this.speed,
+    this.model = clamp(o.car?.model ?? 0, 0, SPECS.length - 1)
+    const spec = SPECS[this.model]
+    const suv = (this.suv = this.model >= 1)
+    const explore = o.run?.mode === 0
+    const { mass, wheel, base, ratios, half } = spec
+    const v = this.speed,
       b = Math.abs(v),
       r = road(this.s)
     this.surface = surfaceAt(this.s, this.d)
-    const off = this.surface === 'sand' || this.surface === 'dirt' || this.surface === 'gravel'
-    const loss =
-      this.surface === 'sand'
-        ? suv
-          ? 0.49
-          : 0.67
-        : this.surface === 'dirt'
-          ? suv
-            ? 0.4
-            : 0.58
-          : this.surface === 'gravel'
-            ? 0.36
-            : this.surface === 'stone'
-              ? 0.14
-              : 0
+    const off = ['sand', 'dirt', 'gravel', 'mud', 'rock', 'grass'].includes(this.surface)
+    const onMountain = !!queryMountainSD(this.s, this.d, 10)
+
+    // Smooth pedal response eliminates jerky step inputs on keyboard/touch
+    const gasTarget = this.fuel > 0.002 ? u.gas : Math.min(u.gas, 0.22)
+    this.throttle = mix(this.throttle, gasTarget, 1 - Math.exp(-h * 11))
+    this.brakePedal = mix(this.brakePedal, u.brake, 1 - Math.exp(-h * 14))
+
+    // Realistic surface grip matrix tailored to sports car vs Fortuner vs Defender 130
+    const baseLoss =
+      this.surface === 'mud'
+        ? 0.64
+        : this.surface === 'sand'
+          ? 0.62
+          : this.surface === 'dirt'
+            ? 0.48
+            : this.surface === 'grass'
+              ? 0.44
+              : this.surface === 'gravel'
+                ? 0.34
+                : this.surface === 'rock'
+                  ? 0.26
+                  : this.surface === 'stone'
+                    ? 0.12
+                    : 0
+    const surfaceLoss = Math.max(0, baseLoss - spec.offroadBonus * (this.surface === 'stone' ? 0.35 : 1))
     this.grip = clamp(
-      (suv ? 1.025 : 1.23) - 0.44 * wet - 0.54 * snow - 0.26 * isSnow(this.s) - loss,
-      0.26,
-      1.23,
+      spec.gripBase - 0.38 * wet - 0.48 * snow - 0.22 * isSnow(this.s) - surfaceLoss,
+      0.32,
+      1.25,
     )
+
     this.hit = Math.max(0, this.hit - h)
     this.shift = Math.max(0, this.shift - h)
-    const target = u.steer * ((suv ? 0.585 : 0.54) / (1 + 0.0038 * b * b)) * o.steering
-    this.steer = mix(this.steer, target, 1 - Math.exp(-h * o.smoothing))
-    this.stop = u.brake && b < 0.4 ? this.stop + h : 0
-    const reverse = u.reverse || (!u.gas && u.brake > 0 && (this.stop > 0.35 || v < -0.1))
-    const gas = reverse ? 1 : u.gas,
-      brake = reverse ? (v > 0.2 ? 1 : 0) : u.gas && v < -0.3 ? 1 : u.brake
+
+    // Speed-sensitive progressive steering with smooth counter-steer stabilization
+    const steerCap = spec.steerAngle / (1 + 0.0034 * b * b)
+    const targetSteer = u.steer * steerCap * o.steering
+    const smoothRate = o.smoothing * (b > 20 ? 0.86 : 1.08)
+    this.steer = mix(this.steer, targetSteer, 1 - Math.exp(-h * smoothRate))
+
+    this.stop = this.brakePedal > 0.15 && b < 0.45 ? this.stop + h : 0
+    const reverse = u.reverse || (this.throttle < 0.08 && this.brakePedal > 0.2 && (this.stop > 0.3 || v < -0.1))
+    const gas = reverse ? (u.reverse ? 1 : this.brakePedal) : this.throttle
+    const brake = reverse ? (v > 0.2 ? 1 : 0) : this.throttle > 0.1 && v < -0.3 ? 1 : this.brakePedal
+
     this.gear = Math.min(this.gear, ratios.length)
-    const ratio = (reverse ? (suv ? 3.73 : 2.85) : ratios[this.gear - 1]) * (suv ? 3.91 : 4.3)
-    const rpm = Math.max((suv ? 760 : 900) + gas * (suv ? 640 : 950), ((b * ratio) / wheel) * 9.549)
-    this.rpm = mix(this.rpm, clamp(rpm, suv ? 730 : 840, suv ? 4600 : 8650), h * (suv ? 10 : 16))
+    const ratio = (reverse ? spec.reverseRatio : ratios[this.gear - 1]) * spec.finalDrive
+    const targetRpm = Math.max(
+      spec.idleRpm + gas * (suv ? 620 : 940),
+      ((b * ratio) / wheel) * 9.549,
+    )
+    this.rpm = mix(this.rpm, clamp(targetRpm, spec.idleRpm - 50, spec.redline), 1 - Math.exp(-h * (suv ? 11 : 17)))
+
     if (!o.manual && !reverse) {
-      if (rpm > (suv ? 3050 + gas * 1020 : 8050) && this.gear < ratios.length) this.change(1)
-      if (rpm < (suv ? 1350 : 3100) && this.gear > 1) this.change(-1)
+      const upshift = this.model === 2 ? 3200 + gas * 1550 : this.model === 1 ? 2950 + gas * 1080 : 7900
+      const downshift = this.model === 2 ? 1400 : this.model === 1 ? 1320 : 3000
+      if (targetRpm > upshift && this.gear < ratios.length) this.change(1)
+      if (targetRpm < downshift && this.gear > 1) this.change(-1)
     }
-    const torque = suv
-      ? 500 - 207 * clamp((this.rpm - 2650) / 1960) ** 1.4 - 140 * clamp((1550 - this.rpm) / 790)
-      : 551 - 235 * ((this.rpm - 5900) / 5900) ** 2
+
+    const rpmNorm = (this.rpm - spec.idleRpm) / (spec.redline - spec.idleRpm)
+    const torque =
+      this.model === 2
+        ? spec.peakTorque * (0.72 + 0.34 * Math.sin(clamp(rpmNorm, 0, 1) * Math.PI * 0.92))
+        : this.model === 1
+          ? 500 - 207 * clamp((this.rpm - 2650) / 1960) ** 1.4 - 140 * clamp((1550 - this.rpm) / 790)
+          : 551 - 235 * ((this.rpm - 5900) / 5900) ** 2
+
     const drive =
-      (this.shift > 0 || rpm > (suv ? 4550 : 8600) || (reverse && b > 12)
+      (this.shift > 0 || targetRpm > spec.redline - 50 || (reverse && b > 13)
         ? 0
         : ((gas * torque * ratio * 0.9) / wheel) * (reverse ? -1 : 1)) * (u.boost ? 1.13 : 1)
-    const normal = mass * 9.81 + 1.55 * b * b,
-      front = clamp((suv ? 0.54 : 0.46) - (this.ax * (suv ? 0.71 : 0.45)) / 9.81 / base, 0.23, 0.72)
-    const max = normal * this.grip,
-      braking = brake * (o.abs ? 0.94 * max : 18000) + (u.hand ? max * 0.47 : 0)
+
+    const normal = mass * 9.81 + 1.55 * b * b
+    const front = clamp(spec.frontBias - (this.ax * spec.cgHeight) / 9.81 / base, 0.25, 0.72)
+    const max = normal * this.grip
+    const braking = brake * (o.abs ? 0.92 * max : 20000) + (u.hand ? max * 0.48 : 0)
     this.slipRatio = Math.max(0, (Math.abs(drive) + braking) / max - 1)
     const fx =
-      clamp(drive, -max * 0.96, max * 0.96) * (o.tc ? 1 : 1 - clamp(this.slipRatio * 0.25, 0, 0.5))
-    const friction = Math.sqrt(Math.max(0.09, 1 - Math.pow((Math.abs(fx) + braking * 0.75) / max, 2)))
+      clamp(drive, -max * 0.96, max * 0.96) * (o.tc ? 1 : 1 - clamp(this.slipRatio * 0.25, 0, 0.48))
+    const friction = Math.sqrt(Math.max(0.11, 1 - Math.pow((Math.abs(fx) + braking * 0.72) / max, 2)))
     const tire = (angle: number, load: number) =>
-      -Math.sin(1.45 * Math.atan(8.6 * angle)) * load * max * friction
-    const af = Math.atan2(this.side + this.yaw * 1.43, Math.max(4, b)) - this.steer * Math.sign(v)
-    const ar = Math.atan2(this.side - this.yaw * 1.213, Math.max(4, b))
-    const f = tire(af, front),
-      back = tire(ar, 1 - front) * (u.hand ? 0.18 : 1)
+      -Math.sin(1.42 * Math.atan(8.4 * angle)) * load * max * friction
+    const fArm = base * 0.52,
+      rArm = base * 0.48
+    const af = Math.atan2(this.side + this.yaw * fArm, Math.max(4, b)) - this.steer * Math.sign(v)
+    const ar = Math.atan2(this.side - this.yaw * rArm, Math.max(4, b))
+    const f = tire(af, front)
+    const back = tire(ar, 1 - front) * (u.hand ? 0.22 : 1)
     this.slip = Math.max(Math.abs(ar), Math.abs(af) * 0.6) * (b > 3 ? 1 : 0)
+
+    const rollResist =
+      this.surface === 'mud'
+        ? suv ? 68 : 112
+        : this.surface === 'sand'
+          ? suv ? 46 : 70
+          : off
+            ? suv ? 34 : 58
+            : 6
     this.ax =
-      (fx - (suv ? 0.93 : 0.407) * v * b - (off ? (suv ? 46 : 70) : 6) * v) / mass -
-      9.81 * Math.sin(this.pitch)
+      (fx - spec.drag * v * b - rollResist * v) / mass - 9.81 * Math.sin(this.pitch)
     this.ay = (f + back) / mass
+
     let nv = v + h * (this.ax + this.yaw * this.side)
-    nv = Math.sign(nv) * Math.max(0, Math.abs(nv) - h * (0.14 + braking / mass + (gas ? 0 : 0.24)))
-    this.speed = clamp(nv, -13, suv ? 52 : 91)
-    this.side += h * (this.ay - this.yaw * v + 9.81 * r.bank)
+    nv = Math.sign(nv) * Math.max(0, Math.abs(nv) - h * (0.12 + braking / mass + (gas > 0.04 ? 0 : 0.22)))
+    this.speed = clamp(nv, -13, spec.maxSpeed)
+    // Only apply highway cross-bank when actually on the main highway
+    const bankTerm = onMountain || Math.abs(this.d) > width(this.s) + 3 ? 0 : 9.81 * r.bank
+    this.side += h * (this.ay - this.yaw * v + bankTerm)
     this.yaw +=
-      h *
-      (((suv ? 1.26 : 1.43) * f - (suv ? 1.434 : 1.213) * back) / (suv ? 4070 : 2750) -
-        this.yaw * (o.esc ? 1.9 : 0.7))
+      h * ((fArm * f - rArm * back) / spec.inertia - this.yaw * (o.esc ? 2.15 : 0.85))
     if (o.esc && !u.hand) {
-      this.side *= Math.exp(-h * 2.5)
-      this.yaw = clamp(this.yaw, -17 / (b + 2), 17 / (b + 2))
+      this.side *= Math.exp(-h * 3.1)
+      this.yaw = clamp(this.yaw, -16 / (b + 2), 16 / (b + 2))
     }
-    if (b < 5) {
-      this.side *= Math.exp(-h * 18)
-      this.yaw = mix(this.yaw, (v * Math.tan(this.steer)) / base, 1 - Math.exp(-h * 28))
+    if (b < 5.5) {
+      this.side *= Math.exp(-h * 20)
+      this.yaw = mix(this.yaw, (v * Math.tan(this.steer)) / base, 1 - Math.exp(-h * 26))
     }
     this.heading += h * this.yaw
-    // Hill hold prevents gravity and small numeric errors from moving a parked vehicle.
-    if (b < 0.085 && !gas) {
+
+    // Smooth hill hold prevents unintended creep on steep mountain slopes when parked
+    if (b < 0.085 && gas < 0.04) {
       this.speed = 0
       this.side = 0
       this.yaw = 0
       this.ax = 0
     }
+
+    // Realistic gentle fuel burn + auto-refuel near any AURÉVOLT FUEL station!
+    this.fuel = clamp(this.fuel - h * (0.00018 + gas * 0.00055 * (b > 1 ? 1 : 0.25)) * (80 / spec.fuelCap), 0, 1)
+    const uS = wrap(this.s)
+    this.refueling = false
+    for (const st of GAS_STATIONS) {
+      if (Math.abs(uS - st.s) < 20 && Math.abs(this.d - st.d) < 16 && b < 4.5) {
+        this.refueling = true
+        this.fuel = clamp(this.fuel + h * 0.28, 0, 1)
+      }
+    }
+
     const previous = { s: this.s, d: this.d, x: this.x, z: this.z }
     const sin = Math.sin(this.heading),
       cos = Math.cos(this.heading)
-    this.x += h * (sin * this.speed + cos * this.side)
-    this.z += h * (-cos * this.speed + sin * this.side)
+    const stepX = h * (sin * this.speed + cos * this.side)
+    const stepZ = h * (-cos * this.speed + sin * this.side)
+    this.x += stepX
+    this.z += stepZ
     const pos = project(this.x, this.z, this.s)
     this.s = pos.s
     this.d = pos.d
+
     let crash = false
     if (explore) {
       const d = this.d,
         s = this.s
       const solid = obstacles?.penetration(this.x, this.y, this.z, this.heading, suv) ?? 0
-      const obstructed =
-        solid > 0 &&
-        solid > (obstacles?.penetration(previous.x, this.y, previous.z, this.heading, suv) ?? 0)
+      const prevSolid = obstacles?.penetration(previous.x, this.y, previous.z, this.heading, suv) ?? 0
+      const obstructed = solid > 0 && solid > prevSolid
       let unsuitable = false
-      if (this.surface === 'dirt' && Math.abs(d) > width(s) + 1.6) {
+      if ((this.surface === 'dirt' || this.surface === 'rock') && Math.abs(d) > width(s) + 2 && !onMountain) {
         const grade = Math.abs(heightAt(s, d + 0.75) - heightAt(s, d - 0.75)) / 1.5
         const slope = Math.abs(heightAt(s + 0.75, d) - heightAt(s - 0.75, d)) / 1.5
         const uphill = heightAt(s, d) > heightAt(previous.s, previous.d)
         unsuitable =
-          (uphill && Math.max(slope, grade) > (suv ? 0.72 : 0.49)) ||
-          heightAt(s, d) < this.y - (suv ? 0.86 : 0.68)
+          (uphill && Math.max(slope, grade) > spec.maxClimbSlope) ||
+          heightAt(s, d) < this.y - spec.dropClearance
       }
       if (
         obstructed ||
@@ -216,9 +424,24 @@ export class Vehicle {
         fixedBarrier(s, d, previous.d) ||
         obstacles?.blocked(s, d, previous.s, previous.d)
       ) {
-        Object.assign(this, previous)
-        if (b > 1.5) crash = this.collide()
-        this.speed = this.side = this.yaw = 0
+        // Sliding resolution: try moving only along s or only along d before halting!
+        const tryOnlyX = project(this.x, previous.z, previous.s)
+        const canX =
+          !fixedBarrier(tryOnlyX.s, tryOnlyX.d, previous.d) &&
+          (obstacles?.penetration(this.x, this.y, previous.z, this.heading, suv) ?? 0) <= prevSolid
+        if (canX && !unsuitable) {
+          this.z = previous.z
+          this.s = tryOnlyX.s
+          this.d = tryOnlyX.d
+          this.speed *= 0.88
+          if (b > 5) crash = this.collide(0.35)
+        } else {
+          Object.assign(this, previous)
+          if (b > 2) crash = this.collide(clamp(b / 18, 0.35, 1))
+          this.speed *= 0.12
+          this.side = 0
+          this.yaw *= 0.2
+        }
       }
     } else {
       const [low, high] = corridor(this.s, this.d)
@@ -246,31 +469,49 @@ export class Vehicle {
         this.heading =
           tangent +
           Math.round((this.heading - tangent) / Math.PI) * Math.PI -
-          Math.sign(rebound * this.speed || 1) * 0.095
+          Math.sign(rebound * this.speed || 1) * 0.085
       }
     }
-    this.travel += Math.hypot(this.x - previous.x, this.z - previous.z)
-    this.spin -= (Math.sign(this.speed) * Math.hypot(this.x - previous.x, this.z - previous.z)) / wheel
+
+    const stepDist = Math.hypot(this.x - previous.x, this.z - previous.z)
+    this.travel += stepDist
+    this.spin -= (Math.sign(this.speed || 1) * stepDist) / wheel
+
+    // Smooth 4-corner terrain contact + damped spring/anti-roll suspension
     const a = this.heading - road(this.s).a
+    const microAmp =
+      this.surface === 'rock'
+        ? 0.022
+        : this.surface === 'mud'
+          ? 0.015
+          : this.surface === 'gravel' || this.surface === 'dirt'
+            ? 0.011
+            : this.surface === 'grass'
+              ? 0.008
+              : 0
     for (let i = 0; i < 4; i++) {
       const dx = i % 2 ? half : -half,
-        dz = suv ? (i < 2 ? 1.368 : -1.326) : i < 2 ? 1.217 : -1.426
+        dz = i < 2 ? spec.frontZ : spec.rearZ
       const ss = this.s + dz * Math.cos(a) - dx * Math.sin(a),
         dd = this.d + dx * Math.cos(a) + dz * Math.sin(a)
       const ground = explore ? heightAt(ss, dd) : road(ss, dd).y + (onLane(ss, dd) ? 0.046 : 0)
-      this.contacts[i] = ground + (off ? 0.009 : 0.001) * Math.sin(this.s * 2.6 + i)
+      const ripple =
+        microAmp *
+        clamp(b / 3) *
+        (0.65 * Math.sin(this.travel * 1.9 + i * 1.7) + 0.35 * Math.cos(this.travel * 4.3 + i * 2.3))
+      this.contacts[i] = ground + ripple
       const deflection = clamp(
-        (this.ax - braking / mass) * dz * (suv ? 0.0034 : 0.0025) + this.ay * dx * (suv ? 0.004 : 0.003),
-        -0.065,
-        0.065,
+        (this.ax - braking / mass) * dz * spec.deflectScale[0] +
+          this.ay * dx * spec.deflectScale[1],
+        this.model === 2 ? -0.105 : -0.07,
+        this.model === 2 ? 0.105 : 0.07,
       )
-      const bar = (this.spring[i ^ 1] - this.spring[i]) * (suv ? 22 : 35)
-      this.vel[i] +=
-        h * ((deflection - this.spring[i]) * (suv ? 126 : 190) - this.vel[i] * (suv ? 17 : 21) + bar)
+      const bar = (this.spring[i ^ 1] - this.spring[i]) * spec.antiRoll
+      this.vel[i] += h * ((deflection - this.spring[i]) * spec.springK - this.vel[i] * spec.damperC + bar)
       this.spring[i] += h * this.vel[i]
     }
     const y = this.contacts.map((c, i) => c + this.spring[i])
-    const ease = explore ? 1 - Math.exp(-h * (suv ? 26 : 39)) : 1
+    const ease = explore ? 1 - Math.exp(-h * (suv ? 22 : 34)) : 1
     this.y = mix(this.y, (y[0] + y[1] + y[2] + y[3]) / 4, ease)
     this.pitch = mix(this.pitch, Math.atan((y[0] + y[1] - y[2] - y[3]) / (2 * base)), ease)
     this.roll = mix(this.roll, Math.atan((y[1] + y[3] - y[0] - y[2]) / (4 * half)), ease)

@@ -91,7 +91,8 @@ export function trafficStep(
     }
   }
   const d = u.d ?? pathOffset(u, id, s),
-    multi = express(s) > 0.9 || (freeway(s) > 0.96 && id % 5 !== 1)
+    nearToll = Math.abs(x - TOLL) < 130,
+    multi = !nearToll && (express(s) > 0.9 || (freeway(s) > 0.96 && id % 5 !== 1))
   const outer = main(s, dir) + dir * 3.28
   let overtake = false,
     outerBusy = false,

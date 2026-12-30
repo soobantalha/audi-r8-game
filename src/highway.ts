@@ -72,7 +72,6 @@ export function highwayProps(prop: Prop, start: number, end: number) {
       prop(kind, p.x + c * x + sn * fwd, p.y + y, p.z + sn * x - c * fwd, -a + yaw, w, h, l, pitch, roll)
   }
   for (const [station, sign] of [
-    [9014, 'aigles'],
     [13165, 'tollAhead'],
     [13950, 'pont'],
     [15072, 'port'],
@@ -80,6 +79,9 @@ export function highwayProps(prop: Prop, start: number, end: number) {
     [4660, 'trailTurn'],
     [26876, 'trailTurn'],
     [31100, 'trailTurn'],
+    [5780, 'villageTurn'],
+    [1085, 'campTurn'],
+    [12955, 'mudTurn'],
   ] as const) {
     const s = place(station)
     if (s === null) continue
@@ -111,29 +113,14 @@ export function highwayProps(prop: Prop, start: number, end: number) {
   }
   const toll = place(TOLL)
   if (toll !== null) {
+    // Physical GLB Indian Highway Toll Plaza renders at TOLL; keep lane stop bars &
+    // lightweight metadata props for compatibility and clean approach striping.
     const add = frame(toll, 0)
     const lanes = width(toll) * 2
-    add('tollRoof', 0, 5.72, 0, 14.6, 0.62, 8.8)
-    add('lightbox', 0, 5.36, 4.25, 13.4, 0.1, 0.28)
-    add('lightbox', 0, 5.36, -4.25, 13.4, 0.1, 0.28)
-    for (const side of [-1, 1])
-      for (const fwd of [-3.45, 3.45]) {
-        add('tollPost', side * 6.75, 2.68, fwd, 0.52, 5.36, 0.52)
-        add('post', side * 6.75, 0.15, fwd, 0.86, 0.3, 0.86)
-      }
-    add('masonry', 0, 0.32, 0, 1.85, 0.84, 5.8)
-    add('curb', 0, 0.78, 0, 1.95, 0.16, 5.9)
-    add('tollBooth', 0, 1.98, 0, 1.62, 2.34, 2.6)
-    add('tollRoof', 0, 3.24, 0, 2.05, 0.2, 3.05)
-    add('pane', 0.83, 2.32, 0, 0.06, 1.02, 1.75)
-    add('pane', -0.83, 2.32, 0, 0.06, 1.02, 1.75)
-    add('tollSign', 0, 4.78, 4.44, 8.4, 1.05, 0.12)
-    add('tollSign', 0, 4.78, -4.44, 8.4, 1.05, 0.12)
-    add('tollT', -2.72, 5.0, 4.44, 0.98, 0.98, 0.1)
-    add('tollT', 2.72, 5.0, 4.44, 0.98, 0.98, 0.1)
-    add('stripe', 0, 0.04, 5.4, lanes, 0.03, 0.34)
-    add('stripe', 0, 0.04, -5.4, lanes, 0.03, 0.34)
-    add('rubber', 0, 0.065, 3.2, lanes - 0.2, 0.12, 0.55)
-    add('rubber', 0, 0.065, -3.2, lanes - 0.2, 0.12, 0.55)
+    add('tollSign', 0, 7.6, 11.4, 18.0, 1.35, 0.14)
+    add('stripe', 0, 0.04, 11.8, lanes, 0.03, 0.38)
+    add('stripe', 0, 0.04, -11.8, lanes, 0.03, 0.38)
+    add('rubber', 0, 0.055, 7.2, lanes - 0.2, 0.1, 0.45)
+    add('rubber', 0, 0.055, -7.2, lanes - 0.2, 0.1, 0.45)
   }
 }

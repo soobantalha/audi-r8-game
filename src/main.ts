@@ -17,6 +17,7 @@ import './style.css'
 import './salon.css'
 import './premium.css'
 import './touring.css'
+import './aaa.css'
 import {
   data as d,
   save,
@@ -114,7 +115,7 @@ function show(name: string, replace = false) {
 }
 function render() {
   closeDirectory()
-  const visible = activeScene() || stack.includes('pause') || screen === 'pause' || screen === 'result'
+  const visible = activeScene() || (screen === 'home' && sceneReady) || stack.includes('pause') || screen === 'pause' || screen === 'result'
   document.body.classList.toggle('live', visible && sceneReady)
   document.body.classList.toggle('playing', playing())
   applyPrefs()
@@ -404,6 +405,44 @@ function act(action: string) {
           : document.documentElement.requestFullscreen?.()
       )?.catch(() => setNotice('Fullscreen is unavailable here.'))
       break
+    case 'rev':
+      audio.revPreview(d.car.model)
+      setNotice(d.car.model === 2 ? 'Defender 130 · Engine rev' : d.car.model === 1 ? 'Toyota Fortuner · Engine rev' : 'Audi R8 V10 · Engine rev')
+      break
+    case 'pickCar': {
+      const m = Number(arg)
+      if (m >= 0 && m <= 2) {
+        d.car.model = m
+        sim?.car.apply()
+        inspect(0)
+        save()
+        render()
+        audio.revPreview(m)
+        setNotice(m === 2 ? 'Land Rover Defender 130' : m === 1 ? 'Toyota Fortuner' : 'Audi R8 V10')
+      }
+      break
+    }
+    case 'gcat':
+      UI.setGarageCat(arg)
+      render()
+      break
+    case 'gcustom':
+      UI.toggleGarageCustom()
+      render()
+      break
+    case 'gprev':
+    case 'gnext': {
+      const step = id === 'gnext' ? 1 : -1
+      d.car.model = mod(d.car.model + step, 3)
+      sim?.car.apply()
+      inspect(0)
+      save()
+      render()
+      break
+    }
+    case 'gangle':
+      inspect(Number(arg))
+      break
     case 'garage':
       inspect(0)
       show('garage')
@@ -640,7 +679,7 @@ ui.addEventListener('input', (e) => {
     inspect(0)
     save()
     render()
-    setNotice(value === 1 ? 'Toyota Fortuner' : 'Audi R8')
+    setNotice(value === 2 ? 'Land Rover Defender 130' : value === 1 ? 'Toyota Fortuner' : 'Audi R8 V10')
     return
   }
   if (key === 'shadows' || key === 'quality') sim?.configure()
@@ -725,17 +764,20 @@ function crash() {
 }
 const prior = new Vehicle(),
   visual = new Vehicle()
-const poses = ['x', 'y', 'z', 'pitch', 'roll', 'heading', 'spin', 'steer'] as const
-function interpolate() {
-  Object.assign(visual, car)
-  if (
-    Math.abs(prior.s - car.s) < 1 &&
-    Math.abs(prior.d - car.d) < 1 &&
-    Math.abs(car.heading - prior.heading) < 0.5
-  )
-    for (const k of poses) visual[k] = prior[k] + (car[k] - prior[k]) * clamp(acc * 120)
-  return visual
-}
+  const poses = ['x', 'y', 'z', 'pitch', 'roll', 'heading', 'spin', 'steer'] as const
+  function interpolate() {
+    Object.assign(visual, car)
+    if (
+      Math.abs(prior.s - car.s) < 1 &&
+      Math.abs(prior.d - car.d) < 1 &&
+      Math.abs(car.heading - prior.heading) < 0.5
+    ) {
+      const alpha = clamp(acc * 120)
+      for (const k of poses) visual[k] = prior[k] + (car[k] - prior[k]) * alpha
+      visual.spring = prior.spring.map((v, i) => v + (car.spring[i] - v) * alpha)
+    }
+    return visual
+  }
 function step(h: number) {
   Object.assign(prior, car)
   if (countdown > 0) {
@@ -807,14 +849,22 @@ function updateHUD() {
     next = checkpoints[run().gate]
   $('#speed').textContent = String(speed).padStart(3, '0')
   $('#gear').textContent = car.speed < -0.12 ? 'R' : String(car.gear)
-  $('.rev b').style.width = car.rpm / (car.suv ? 46 : 86.5) + '%'
+  const redline = car.spec.redline
+  $('.rev b').style.width = (car.rpm / redline) * 100 + '%'
   const speedArc = document.querySelector<SVGCircleElement>('#speedArc')
   if (speedArc)
     speedArc.style.strokeDashoffset = String(100 - clamp((Math.abs(car.speed) * 3.6) / 300) * 100)
   const rpmArc = document.querySelector<SVGCircleElement>('#rpmArc')
   if (rpmArc) {
-    rpmArc.style.strokeDashoffset = String(100 - clamp(car.rpm / (car.suv ? 4600 : 8650)) * 100)
-    rpmArc.classList.toggle('red', car.rpm > (car.suv ? 3900 : 7000))
+    rpmArc.style.strokeDashoffset = String(100 - clamp(car.rpm / redline) * 100)
+    rpmArc.classList.toggle('red', car.rpm > redline * 0.85)
+  }
+  const fuelEl = document.querySelector('#fuelPct')
+  if (fuelEl) fuelEl.textContent = (car.refueling ? 'FUELING ' : '⛽ ') + Math.round(car.fuel * 100) + '%'
+  const fuelBar = document.querySelector<HTMLElement>('#fuelBar')
+  if (fuelBar) {
+    fuelBar.style.width = Math.round(car.fuel * 100) + '%'
+    fuelBar.classList.toggle('low', car.fuel < 0.2)
   }
   $('#region').textContent = onSpur(car.s, car.d)
     ? 'Serein Scenic Spur'
@@ -822,8 +872,11 @@ function updateHUD() {
   $('#telemetry').textContent =
     Math.round(car.rpm) +
     ' RPM  ·  ' +
+    car.surface.toUpperCase() +
+    '  ·  ' +
     (d.abs ? 'ABS  ' : '') +
     (d.tc ? 'TC  ' : '') +
+    (car.spec.awd ? '4WD  ' : '') +
     (d.manual ? 'MT' : 'AT') +
     (sim.light ? '  ◉' : '')
   $('[data-act=lights]').classList.toggle('on', sim.light)
@@ -1090,7 +1143,12 @@ function frame(now: number) {
     )
     lastAudio = now
   }
-  if (!activeScene() || !sceneReady) return
+  const heroLive = screen === 'home' && sceneReady
+  if ((!activeScene() && !heroLive) || !sceneReady) return
+  if (heroLive) {
+    sim.frame(car, dt, 'hero', 0, undefined, 0)
+    return
+  }
   if (playing()) {
     acc += dt
     while (acc >= 1 / 120 && playing()) {
@@ -1170,6 +1228,7 @@ async function start() {
     await sim.load()
     sceneReady = true
     if (boot.isConnected) status(100, 'Ready')
+    render()
     if (pending) {
       const a = pending
       pending = ''

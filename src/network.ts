@@ -1,7 +1,8 @@
 import { smooth, strand, wrap } from './places'
+import { tollBulge } from './mountainNet'
 
-// Station and offsets in metres. Surveyed from the supplied overpass atlas and
-// elevation mesh. The first two columns are local X and main deck centre Z.
+// Station and offsets in metres. The highway interchange/overpass GLB has been removed
+// per owner request; the smooth bypass loop at 9500 remains on solid terrain.
 export const junction = 9500
 const profile = [
   [-265, -37, 32.8, -17],
@@ -24,15 +25,14 @@ function sample(x: number, i: number) {
     r = profile[b]
   return l[i] + ((r[i] - l[i]) * (x - l[0])) / (r[0] - l[0])
 }
-export const deckZ = (x: number) => x * 0.27 + sample(x, 1)
-export const deckY = (x: number) => sample(x, 2)
 export const freeway = (s: number) =>
   Math.max(
     smooth((495 - Math.abs(wrap(s) - junction)) / 104),
     smooth((402 - Math.abs(wrap(s) - 12830)) / 118),
+    tollBulge(s) * 2.4,
   )
 export const express = (s: number) => smooth((630 - Math.abs(wrap(s) - 15680)) / 140)
-export const elevated = (s: number) => Math.abs(wrap(s) - junction) < 364
+export const elevated = (_s: number) => false
 export function ramp(s: number) {
   const x = wrap(s) - junction
   return Math.abs(x) >= 448 ? 0 : sample(x / 1.036, 3) * smooth((448 - Math.abs(x)) / 154)
@@ -43,7 +43,7 @@ export const rampLevel = (s: number, d: number) => {
   if (!c) return 0
   const x = wrap(s) - junction
   return (
-    -(2.9 + 9.6 * smooth((x + 242) / 456)) *
+    -(1.4 + 2.2 * smooth((x + 242) / 456)) *
     smooth((415 - Math.abs(x)) / 150) *
     smooth((-d - 8) / Math.max(1, -c - 12))
   )

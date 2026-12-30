@@ -1,4 +1,5 @@
-import { beachAccess, shoreLevel, junction, trailRise, trail, express, freeway } from './network'
+import { beachAccess, shoreLevel, trailRise, trail, express, freeway } from './network'
+import { gasForecourt, queryMountainSD, tollBulge, villagePlateau } from './mountainNet'
 import {
   driveAt,
   district,
@@ -11,7 +12,7 @@ import {
   wrap,
   span,
 } from './places'
-import { estateHeight, clamp, road, mix, local, length, random } from './route'
+import { estateHeight, clamp, road, mix, local, length, random, width } from './route'
 
 // A single elevation function covers the valley and every overlapping switchback.
 // All road sections, terrain tiles and vegetation query this same surface.
@@ -119,10 +120,37 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   const d = Math.sqrt(best)
   if (distances) distances[index] = d
   const route = wrap(near)
-  const dx = Math.abs(route - junction)
-  if (dx < 426) {
+  // Smooth level pad for the 6-lane Indian Highway Toll Plaza (GLB)
+  if (tollBulge(route) > 0.01 && Math.abs(lateralD) < 22) {
     if (distances) distances[index] = 0
-    return deck - 34 * ease((426 - dx) / 122)
+    return mix(floor, deck, ease((22 - Math.abs(lateralD)) / 8))
+  }
+  // Smooth level paved forecourt for flagship AURÉVOLT FUEL gas station beside highway
+  if (gasForecourt(route) > 0.01 && lateralD < 2 && lateralD > -46) {
+    if (distances) distances[index] = 0
+    const padBlend = gasForecourt(route) * ease((46 + lateralD) / 10)
+    return Math.min(deck, mix(elevation - 0.14, deck, padBlend))
+  }
+  // Branching mountain roads & Mountain-Top Village plateau (carved outside the highway deck!)
+  const mtHit = Math.abs(lateralD) > 8.2 ? queryMountainSD(route, lateralD, 28) : null
+  const plat = lateralD < -100 ? villagePlateau(route, lateralD) : null
+  if (mtHit || plat) {
+    const keepBelowVillage = district(route) && lateralD > -86 && lateralD < -12
+    if (!keepBelowVillage) {
+      if (distances && ((mtHit && mtHit.dist < mtHit.hw + 8) || (plat && plat.blend > 0.2)))
+        distances[index] = 0
+      const baseY = elevation - 0.14
+      const targetY = mtHit ? baseY + mtHit.dy : baseY + plat!.dy
+      const w = mtHit ? mtHit.blend : plat!.blend
+      const edgeRelief = 0.14 * (relief - 0.5) * (1 - (mtHit && mtHit.dist < mtHit.hw + 1 ? 0.85 : 0))
+      const finalY = plat && mtHit ? mix(targetY, baseY + plat.dy, plat.blend * 0.85) : targetY
+      const carved = mix(
+        mix(floor, elevation + (Math.abs(lateralD) - 7.8) * relief * 0.35, 0.55),
+        finalY + edgeRelief,
+        Math.max(w, plat?.blend ?? 0),
+      )
+      return Math.abs(lateralD) < Math.max(10.5, width(route) + 2.5) ? Math.min(deck, carved) : carved
+    }
   }
   if (beachAccess(route) && lateralD > 5.6) {
     if (distances) distances[index] = -1

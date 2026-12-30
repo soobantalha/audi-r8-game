@@ -1,7 +1,7 @@
 import { cameras, levels, data as d, level, weather, touch } from './state'
-import { icon as i, mark, title, rings, Icon } from './icons'
+import { icon as i, mark, title, Icon } from './icons'
 import { modes, locations, region } from './route'
-import { views, photoDefault } from './render'
+import { photoDefault } from './render'
 import { Vehicle } from './vehicle'
 export const escape = (s: string) =>
   s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
@@ -51,33 +51,36 @@ export function round(id: string, label: string, ic: Icon, css = '') {
 export const brand = `<div class="brand">${mark}<span>SOOBAN TALHA<small>TECHNOLOGIES</small></span></div>`
 export function home() {
   const has = d.run.valid
-  const tiles: [string, string, Icon][] = [
-    ['modes', tr('Game Modes', 'Spielmodi'), 'Flag'],
-    ['garage', tr('Garage', 'Garage'), 'Warehouse'],
-    ['map', tr('World Map', 'Weltkarte'), 'Map'],
-    ['photo', tr('Photo Mode', 'Fotomodus'), 'Camera'],
-    ['customize', tr('Customize', 'Anpassen'), 'Settings2'],
-    ['settings', tr('Settings', 'Einstellungen'), 'Settings'],
-  ]
-  return `<section class="home salon">
- <div class="hero-fx" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
- <header>${brand}<div class="tools">
+  return `<section class="home salon aaa-home">
+ <header class="aaa-header">${brand}<div class="tools">
  <button class="driver" data-act="profile" aria-label="Player profile"><span class="avatar">${i('UserRound')}</span><span class="name">${escape(d.name)}<small>LVL ${two(level())}<span class="xp"><b style="width:${(d.xp % 300) / 3}%"></b></span></small></span></button>
  <span class="divider"></span>${round('mute', d.muted ? 'Enable sound' : 'Mute sound', d.muted ? 'VolumeX' : 'Volume2')}${round('fullscreen', 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'fs')}
  </div></header>
- <main><div class="hero-copy">
- ${title}
- <nav class="${has ? 'has-save' : ''}" aria-label="Main menu">
- <div class="hero-actions">
- <button class="start" data-act="start">${i('Play')}<span>${tr('Start Game', 'Spiel starten')}</span></button>
- ${has ? `<button class="continue" data-act="continue">${i('ChevronsRight')}<span>${tr('Continue', 'Weiter')}</span></button>` : ''}
- </div>
- <div class="menu-grid">${tiles.map(([id, label, svg]) => `<button class="tile" data-act="${id}">${i(svg)}<span>${label}</span></button>`).join('')}</div>
- <div class="tour-links">${btn('mode-0', tr('Free roam', 'Freie Fahrt'), 'Route')}${btn('exit', tr('Exit', 'Beenden'), 'Power')}</div>
- </nav>
- </div></main>
- <footer><div class="guide">${btn('controls', tr('Controls', 'Steuerung'), 'Gamepad2', 'plain')}</div>
- <div class="right-note">${btn('conditions', '<b>' + region(d.run.s)[1] + '</b>', 'MapPin', 'plain place')}<span class="divider"></span>${btn('conditions', weather[d.weather] + ' &nbsp; ' + clock(), weatherIcon(), 'plain')}</div></footer>
+ <main class="aaa-hero">
+  <div class="aaa-title">${title}<p class="aaa-studio">SOOBAN TALHA TECHNOLOGIES</p></div>
+  <nav class="aaa-rail ${has ? 'has-save' : ''}" aria-label="Main menu">
+   <button class="aaa-btn gold" data-act="start">${i('Play')}<span>${tr('START GAME', 'SPIEL STARTEN')}</span></button>
+   ${has ? `<button class="aaa-btn" data-act="continue">${i('ChevronsRight')}<span>${tr('CONTINUE', 'WEITER')}</span></button>` : ''}
+   <button class="aaa-btn" data-act="mode-0">${i('Mountain')}<span>${tr('FREE ROAM', 'FREIE FAHRT')}</span></button>
+   <button class="aaa-btn" data-act="garage">${i('Warehouse')}<span>${tr('GARAGE', 'GARAGE')}</span></button>
+   <button class="aaa-btn" data-act="map">${i('Map')}<span>${tr('WORLD MAP', 'WELTKARTE')}</span></button>
+   <button class="aaa-btn" data-act="photo">${i('Camera')}<span>${tr('PHOTO MODE', 'FOTOMODUS')}</span></button>
+   <button class="aaa-btn" data-act="settings">${i('Settings')}<span>${tr('SETTINGS', 'EINSTELLUNGEN')}</span></button>
+  </nav>
+  <div class="aaa-hero-cars" aria-label="Quick select vehicle">
+   ${[
+     [0, 'R8 V10'],
+     [1, 'FORTUNER'],
+     [2, 'DEFENDER'],
+   ]
+     .map(([m, label]) => `<button class="${d.car.model === m ? 'active' : ''}" data-act="pickCar-${m}">${label}</button>`)
+     .join('')}
+  </div>
+ </main>
+ <footer class="aaa-footer">
+  <div class="guide">${btn('controls', tr('Controls', 'Steuerung'), 'Gamepad2', 'plain')}${btn('modes', tr('Game Modes', 'Spielmodi'), 'Flag', 'plain')}</div>
+  <div class="right-note">${btn('conditions', '<b>' + region(d.run.s)[1] + '</b>', 'MapPin', 'plain place')}<span class="divider"></span>${btn('conditions', weather[d.weather] + ' &nbsp; ' + clock(), weatherIcon(), 'plain')}</div>
+ </footer>
  </section>`
 }
 export function panel(label: string, body: string, cls = '', sub = 'AURÉVOLT DRIVE') {
@@ -202,7 +205,7 @@ export const controls = () =>
 export const credits = () =>
   panel(
     'Credits',
-    `<div class="credit">${brand}${title}<p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Audi R8 from the supplied KeyShot export. Toyota Fortuner and highway interchange models from owner-supplied GLB files. Alpine materials and HDR sky by Poly Haven (CC0). Original generated title art, spruce cutout and instrumental score.</p><p>Mountain photography adapted from Gornergrat by H. Zell (CC BY-SA 3.0) and Panorama of Brienzersee by Nicojonesgodel (CC BY-SA 4.0). <a href="./ALPINE-CREDITS.txt" target="_blank" rel="noopener">Sources and licences</a>.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
+    `<div class="credit">${brand}${title}<p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Playable vehicles: Audi R8 V10, Toyota Fortuner, and Land Rover Defender 130 Outbound. Includes owner-supplied Indian Highway Toll Plaza and AURÉVOLT Fuel Station 3D assets. Alpine materials and HDR sky by Poly Haven (CC0).</p><p>Mountain photography adapted from Gornergrat by H. Zell (CC BY-SA 3.0) and Panorama of Brienzersee by Nicojonesgodel (CC BY-SA 4.0). <a href="./ALPINE-CREDITS.txt" target="_blank" rel="noopener">Sources and licences</a>.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
   )
 const modeIcons: Icon[] = [
   'Compass',
@@ -243,18 +246,20 @@ export function pause(v: Vehicle) {
 }
 export function worldMap(v: Vehicle) {
   const legend: [string, string][] = [
-    ['gold', 'Villages & sights'],
-    ['amber', 'Food & hotels'],
-    ['orange', 'Fuel'],
-    ['blue', 'Parking'],
-    ['cyan', 'Viewpoints'],
-    ['violet', 'Toll'],
+    ['white', 'Main Highway'],
+    ['gold', 'Mountain Road'],
+    ['ochre', 'Off-Road (Dirt/Mud)'],
+    ['red', 'Mountain Village'],
+    ['orange', 'AURÉVOLT Fuel'],
+    ['violet', 'Toll Plaza'],
+    ['green', 'Viewpoint'],
+    ['blue', 'Parking & Camp'],
   ]
   return panel(
     'World Map',
-    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore">${btn('site-0', 'Chalet')}${btn('site-8', 'Summit')}${btn('loc-' + locations.findIndex((v) => v[0] === 19680), 'Seaside')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
+    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore">${btn('site-0', 'Chalet')}${btn('site-8', 'Summit')}${btn('loc-' + locations.findIndex((v) => v[0] === 6320), 'Village')}${btn('loc-' + locations.findIndex((v) => v[0] === 13290), 'Fuel')}${btn('loc-' + locations.findIndex((v) => v[0] === 19680), 'Seaside')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
     'map-panel',
-    '32 km &nbsp; / &nbsp; ' + region(v.s)[1],
+    '32 km + Mountain Network &nbsp; / &nbsp; ' + region(v.s)[1],
   )
 }
 const colors = {
@@ -268,56 +273,131 @@ const colors = {
   'Matte black': '#171717',
   'Solar yellow': '#ffb50b',
 }
+type GarageCat = 'all' | 'suv' | 'indian' | 'sports' | 'luxury' | 'offroad'
+let garageCat: GarageCat = 'all'
+let garageCustom = false
+export const setGarageCat = (c: string) => (garageCat = (c as GarageCat) || 'all')
+export const toggleGarageCustom = () => (garageCustom = !garageCustom)
+
+const SHOWROOM_FLEET: {
+  id: number
+  name: string
+  brand: string
+  cats: GarageCat[]
+  playable: boolean
+  power: string
+  torque: string
+  zero100: string
+  drive: string
+  swatch: string
+}[] = [
+  { id: 2, name: 'Defender 130', brand: 'Land Rover', cats: ['all', 'suv', 'luxury', 'offroad'], playable: true, power: '300 hp', torque: '650 Nm', zero100: '7.5 s', drive: '4WD', swatch: '#7e786c' },
+  { id: 1, name: 'Fortuner', brand: 'Toyota', cats: ['all', 'suv', 'indian', 'offroad'], playable: true, power: '204 hp', torque: '500 Nm', zero100: '9.4 s', drive: '4WD', swatch: '#e8e8e4' },
+  { id: 0, name: 'Audi R8 V10', brand: 'Audi', cats: ['all', 'sports', 'luxury'], playable: true, power: '610 hp', torque: '560 Nm', zero100: '3.2 s', drive: 'AWD', swatch: '#b4beca' },
+  { id: -1, name: 'Thar', brand: 'Mahindra', cats: ['all', 'suv', 'indian', 'offroad'], playable: false, power: '150 hp', torque: '320 Nm', zero100: '10.2 s', drive: '4WD', swatch: '#a8241e' },
+  { id: -2, name: 'Scorpio-N', brand: 'Mahindra', cats: ['all', 'suv', 'indian'], playable: false, power: '200 hp', torque: '380 Nm', zero100: '9.1 s', drive: '4WD', swatch: '#1d2228' },
+  { id: -3, name: 'Safari', brand: 'Tata', cats: ['all', 'suv', 'indian'], playable: false, power: '170 hp', torque: '350 Nm', zero100: '10.8 s', drive: 'FWD', swatch: '#35495e' },
+  { id: -4, name: 'Jimny', brand: 'Maruti', cats: ['all', 'suv', 'indian', 'offroad'], playable: false, power: '103 hp', torque: '134 Nm', zero100: '12.5 s', drive: '4WD', swatch: '#79853b' },
+  { id: -5, name: 'Innova Hycross', brand: 'Toyota', cats: ['all', 'indian', 'luxury'], playable: false, power: '184 hp', torque: '206 Nm', zero100: '9.6 s', drive: 'FWD', swatch: '#cfd4d8' },
+  { id: -6, name: 'Porsche 911', brand: 'Porsche', cats: ['all', 'sports', 'luxury'], playable: false, power: '473 hp', torque: '570 Nm', zero100: '3.5 s', drive: 'RWD', swatch: '#b6bfc7' },
+  { id: -7, name: 'Mercedes G63', brand: 'Mercedes-AMG', cats: ['all', 'suv', 'luxury', 'offroad'], playable: false, power: '585 hp', torque: '850 Nm', zero100: '4.5 s', drive: '4WD', swatch: '#14171a' },
+  { id: -8, name: 'BMW M5', brand: 'BMW', cats: ['all', 'sports', 'luxury'], playable: false, power: '617 hp', torque: '750 Nm', zero100: '3.3 s', drive: 'AWD', swatch: '#1f3654' },
+  { id: -9, name: 'Huracán', brand: 'Lamborghini', cats: ['all', 'sports', 'luxury'], playable: false, power: '630 hp', torque: '600 Nm', zero100: '2.9 s', drive: 'AWD', swatch: '#e5a417' },
+  { id: -10, name: 'Range Rover', brand: 'Land Rover', cats: ['all', 'suv', 'luxury', 'offroad'], playable: false, power: '523 hp', torque: '750 Nm', zero100: '4.6 s', drive: '4WD', swatch: '#3d4240' },
+]
+
 export function studio(view: number, photo: boolean, p: typeof photoDefault) {
   const color = (k: string, name: string) =>
     row(name, `<input data-field="car.${k}" type="color" value="${(d.car as Settings)[k]}">`)
   const slider = (k: keyof typeof p, label: string, min: number, max: number, step = 0.01) =>
     range('photo.' + k, label, min, max, step, p[k])
-  const paint =
-    `<div class="car-title">${d.car.model === 1 ? '' : rings}<strong>${d.car.model === 1 ? 'Toyota Fortuner' : 'Audi R8'}</strong></div>${select('view', 'Inspect', views, view)}${row('Vehicle', `<select data-field="car.model"><option value="0" ${d.car.model === 0 ? 'selected' : ''}>Audi R8</option><option value="1" ${d.car.model === 1 ? 'selected' : ''}>Toyota Fortuner</option></select>`)}<h3>Body colour</h3><div class="swatches">${Object.entries(
-      colors,
-    )
-      .map(
-        ([name, c]) =>
-          `<button data-act="paint-${c}" aria-label="${name}" title="${name}" style="background:${c}" class="${c === d.car.paint ? 'checked' : ''}"></button>`,
-      )
-      .join('')}</div>` +
-    color('paint', 'Custom colour') +
-    select(
-      'car.finish',
-      'Finish',
-      ['Metallic', 'Matte', 'Satin', ...(level() > 1 ? ['Chrome'] : [])],
-      d.car.finish,
-    ) +
-    (d.car.model
-      ? ''
-      : select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) +
-        color('rims', 'Wheels') +
-        color('brakes', 'Calipers') +
-        color('leather', 'Interior')) +
-    color('led', 'Headlights') +
-    range('car.tint', 'Glass tint', 0.12, 0.94, 0.02, d.car.tint) +
-    row(
-      'Plate',
-      `<input data-field="car.plate" type="text" value="${escape(d.car.plate)}" maxlength="9">`,
-    ) +
-    btn('stock', 'Restore factory styling', 'RotateCcw', 'wide')
-  const camera =
-    slider('lens', 'Lens · mm', 20, 105, 1) +
-    slider('distance', 'Distance', 2.5, 22, 0.1) +
-    slider('height', 'Camera height', 0, 4) +
-    slider('pan', 'Pan', -4, 4) +
-    slider('tilt', 'Tilt', -0.08, 1.4) +
-    slider('rotation', 'Turn car', -3.14, 3.14) +
-    slider('aperture', 'Background blur', 0, 1) +
-    slider('focus', 'Focus · m', 0.5, 30, 0.1) +
-    slider('exposure', 'Exposure', 0.4, 2) +
-    slider('contrast', 'Contrast', 0.6, 1.4) +
-    select('photo.grade', 'Colour grade', ['Natural', 'Amber', 'Arctic', 'Mono'], p.grade) +
-    conditions() +
-    btn('photoReset', 'Reset camera', 'RotateCcw', 'wide')
-  return `<div class="studio"><div class="studio-bar">${round('back', 'Back', 'ArrowLeft')}<h2>${photo ? 'Photo Mode' : 'Garage'}</h2></div>
- <section class="studio-tools"><div class="scroll"><img class="studioLogo" alt="AURÉVOLT DRIVE" src="./aurevolt.svg">${photo ? camera : paint}</div><div class="actions">${photo ? round('hide', 'Hide interface', 'EyeOff') + btn('capture', 'Capture', 'Camera', 'primary') : btn('inspect', 'Inspect', 'Scan') + btn('drive', 'Drive', 'ChevronsRight', 'primary')}</div></section><div class="studio-hint">${i('Move')} Drag to orbit &nbsp; ${i('ZoomIn')} Pinch or scroll</div></div>`
+  if (photo) {
+    const camera =
+      slider('lens', 'Lens · mm', 20, 105, 1) +
+      slider('distance', 'Distance', 2.5, 22, 0.1) +
+      slider('height', 'Camera height', 0, 4) +
+      slider('pan', 'Pan', -4, 4) +
+      slider('tilt', 'Tilt', -0.08, 1.4) +
+      slider('rotation', 'Turn car', -3.14, 3.14) +
+      slider('aperture', 'Background blur', 0, 1) +
+      slider('focus', 'Focus · m', 0.5, 30, 0.1) +
+      slider('exposure', 'Exposure', 0.4, 2) +
+      slider('contrast', 'Contrast', 0.6, 1.4) +
+      select('photo.grade', 'Colour grade', ['Natural', 'Amber', 'Arctic', 'Mono'], p.grade) +
+      conditions() +
+      btn('photoReset', 'Reset camera', 'RotateCcw', 'wide')
+    return `<div class="studio"><div class="studio-bar">${round('back', 'Back', 'ArrowLeft')}<h2>Photo Mode</h2></div>
+ <section class="studio-tools"><div class="scroll"><img class="studioLogo" alt="AURÉVOLT DRIVE" src="./aurevolt.svg">${camera}</div><div class="actions">${round('hide', 'Hide interface', 'EyeOff') + btn('capture', 'Capture', 'Camera', 'primary')}</div></section><div class="studio-hint">${i('Move')} Drag to orbit &nbsp; ${i('ZoomIn')} Pinch or scroll</div></div>`
+  }
+
+  const active = SHOWROOM_FLEET.find((v) => v.id === d.car.model) ?? SHOWROOM_FLEET[0]
+  const visibleFleet = SHOWROOM_FLEET.filter((v) => v.cats.includes(garageCat))
+  const cats: [GarageCat, string, Icon][] = [
+    ['all', 'All Vehicles', 'CarFront'],
+    ['suv', 'SUV', 'Mountain'],
+    ['indian', 'Indian', 'Flag'],
+    ['sports', 'Sports', 'Gauge'],
+    ['luxury', 'Luxury', 'Medal'],
+    ['offroad', 'Off-Road', 'Compass'],
+  ]
+  const customDrawer = garageCustom
+    ? `<div class="g-custom scroll"><h3>Body colour</h3><div class="swatches">${Object.entries(colors)
+        .map(
+          ([name, c]) =>
+            `<button data-act="paint-${c}" aria-label="${name}" title="${name}" style="background:${c}" class="${c === d.car.paint ? 'checked' : ''}"></button>`,
+        )
+        .join('')}</div>${color('paint', 'Custom colour')}${select('car.finish', 'Finish', ['Metallic', 'Matte', 'Satin', ...(level() > 1 ? ['Chrome'] : [])], d.car.finish)}${d.car.model === 0 ? select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) + color('rims', 'Wheels') + color('brakes', 'Calipers') + color('leather', 'Interior') : ''}${color('led', 'Headlights')}${range('car.tint', 'Glass tint', 0.12, 0.94, 0.02, d.car.tint)}${row('Plate', `<input data-field="car.plate" type="text" value="${escape(d.car.plate)}" maxlength="9">`)}<div class="actions">${btn('stock', 'Factory', 'RotateCcw')}${btn('gcustom', 'Done', 'Check', 'primary')}</div></div>`
+    : ''
+
+  return `<div class="studio g-showroom">
+  <div class="g-top">
+    ${round('back', 'Back', 'ArrowLeft')}
+    <div><small>VEHICLE COLLECTION</small><h2>GARAGE</h2></div>
+    <div class="g-angles">${[
+      [0, '360°'],
+      [1, 'Front'],
+      [2, 'Rear'],
+      [3, 'Side'],
+      [6, 'Cabin'],
+    ]
+      .map(([idx, lbl]) => `<button class="${view === idx ? 'active' : ''}" data-act="gangle-${idx}">${lbl}</button>`)
+      .join('')}</div>
+  </div>
+  <aside class="g-cats">
+    ${cats.map(([k, lbl, ic]) => `<button class="${garageCat === k ? 'active' : ''}" data-act="gcat-${k}">${i(ic)}<span>${lbl}</span></button>`).join('')}
+  </aside>
+  <button class="g-arrow left" data-act="gprev" aria-label="Previous vehicle">${i('ChevronLeft')}</button>
+  <button class="g-arrow right" data-act="gnext" aria-label="Next vehicle">${i('ChevronRight')}</button>
+  <aside class="g-specs">
+    <div class="g-badge">${active.brand.toUpperCase()}</div>
+    <strong>${active.name}</strong>
+    <dl>
+      <div><dt>Power</dt><dd>${active.power}</dd></div>
+      <div><dt>Torque</dt><dd>${active.torque}</dd></div>
+      <div><dt>0–100</dt><dd>${active.zero100}</dd></div>
+      <div><dt>Drive</dt><dd>${active.drive}</dd></div>
+    </dl>
+    <div class="g-spec-actions">
+      <button class="g-rev" data-act="rev">${i('Volume2')}<span>Sound</span></button>
+      <button class="g-gold" data-act="gcustom">${i('Settings2')}<span>${garageCustom ? 'CLOSE' : 'CUSTOMIZE'}</span></button>
+      <button class="g-drive" data-act="drive">${i('ChevronsRight')}<span>DRIVE</span></button>
+    </div>
+    ${customDrawer}
+  </aside>
+  <div class="g-strip-wrap">
+    <div class="g-strip">
+      ${visibleFleet
+        .map(
+          (v) => `<button class="g-card ${v.id === d.car.model ? 'active' : ''} ${v.playable ? '' : 'locked'}" ${v.playable ? `data-act="pickCar-${v.id}"` : 'disabled'}>
+            <span class="g-swatch" style="background:linear-gradient(135deg,${v.swatch},#161a20)">${v.playable ? i('CarFront') : i('Flag')}</span>
+            <b>${v.name}</b>
+            <small>${v.playable ? v.drive : 'COMING SOON'}</small>
+          </button>`,
+        )
+        .join('')}
+    </div>
+  </div>
+  </div>`
 }
 export function hud() {
   const run = d.run,
@@ -338,12 +418,12 @@ export function hud() {
  <div class="gauge-core"><span id="gear">1</span><strong id="speed">000</strong><small>${d.mph ? 'MPH' : 'KM/H'}</small></div>
  <div class="rev" aria-hidden="true"><b></b></div>
  </div>
- <div class="dash-info"><div id="telemetry"></div><div id="weather"></div><div id="limit"></div></div>
+ <div class="dash-info"><div id="telemetry"></div><div id="weather"></div><div class="fuel-meter"><span id="fuelPct">⛽ 100%</span><div class="fuel-track"><b id="fuelBar"></b></div></div><div id="limit"></div></div>
  <div id="count"></div>
  ${
    pads
-     ? `<div class="signals">${round('leftSignal', 'Left indicator', 'ChevronLeft')}${round('rightSignal', 'Right indicator', 'ChevronRight')}</div><div id="wheel" aria-label="Steering wheel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="#10161a77" stroke="#f0f2f4bd" stroke-width="10"/><path d="M8 50 44 55 55 73 58 111 64 111 65 73 76 55 112 50" fill="none" stroke="#f5f6f8be" stroke-width="9"/><path d="M60 2v12" stroke="var(--accent)" stroke-width="7"/></svg>${mark}</div>
- <div class="pedals"><div><button data-pedal="reverse" aria-label="Reverse">R</button><button data-pedal="hand" aria-label="Handbrake">H/B</button></div><button data-pedal="brake">BRAKE</button><button data-pedal="gas">GAS</button></div>
+     ? `<div class="signals">${round('leftSignal', 'Left indicator', 'ChevronLeft')}${round('rightSignal', 'Right indicator', 'ChevronRight')}${round('horn', 'Horn', 'Volume2')}</div><div id="wheel" aria-label="Steering wheel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="#10161a77" stroke="#f0f2f4bd" stroke-width="10"/><path d="M8 50 44 55 55 73 58 111 64 111 65 73 76 55 112 50" fill="none" stroke="#f5f6f8be" stroke-width="9"/><path d="M60 2v12" stroke="var(--accent)" stroke-width="7"/></svg>${mark}</div>
+ <div class="pedals"><div><button data-pedal="reverse" aria-label="Reverse">R</button><button data-pedal="hand" aria-label="Handbrake">P</button></div><button data-pedal="brake">BRAKE</button><button data-pedal="gas">GAS</button></div>
  ${d.manual ? '<div class="shift">' + round('down', 'Shift down', 'Minus') + round('up', 'Shift up', 'Plus') + '</div>' : ''}`
      : ''
  }
