@@ -69,6 +69,7 @@ const defaults = {
   version: 2,
   geography: 3,
   setup: false,
+  guideSeen: false,
   playerId: '',
   album: '',
   prefCat: 'all',

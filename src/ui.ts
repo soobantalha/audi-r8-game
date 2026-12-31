@@ -51,6 +51,116 @@ export function round(id: string, label: string, ic: Icon, css = '') {
   return `<button class="round ${css}" data-act="${id}" aria-label="${label}" title="${label}">${i(ic)}</button>`
 }
 export const brand = '<div class="studio-id"><i><img src="./st.png" alt=""></i><span>SOOBAN TALHA<small>TECHNOLOGIES</small></span></div>'
+let guideStep = 0
+export const getGuideStep = () => guideStep
+export const setGuideStep = (n: number) => (guideStep = Math.max(0, Math.min(4, n)))
+export function guide() {
+  const steps: [string, string, Icon][] = [
+    ['World', 'Inside', 'MountainSnow'],
+    ['Fleet', 'Vehicles', 'CarFront'],
+    ['Drive', 'Controls', 'Gamepad2'],
+    ['Spots', 'Highlights', 'MapPin'],
+    ['Ready', 'Launch', 'ChevronsRight'],
+  ]
+  const s = guideStep
+  const pct = ((s + 1) / steps.length) * 100
+  const body =
+    s === 0
+      ? `<div class="gd-hero">
+          <img class="gd-hero-img" src="./landing-scenery.webp" alt="AURÉVOLT DRIVE mountain highway">
+          <div class="gd-hero-scrim"></div>
+          <div class="gd-hero-copy">
+            <span class="gd-kicker">DRIVER BRIEFING · ${escape(d.name || 'DRIVER')}</span>
+            <h3>Welcome to a 32 km Open World</h3>
+            <p>Seamless highway loops, alpine dirt switchbacks, remote villages, tolls, fuel stations and coastal cliffs — no mandatory sign-in.</p>
+          </div>
+        </div>
+        <div class="gd-stats">
+          <div class="gd-stat c-lime">${i('Route')}<b>32 KM</b><small>Highway + 10 mountain trails</small></div>
+          <div class="gd-stat c-red">${i('Milestone')}<b>3 TOLLS</b><small>6-lane gates & barriers</small></div>
+          <div class="gd-stat c-cyan">${i('Gauge')}<b>6 FUEL</b><small>Stop inside forecourt to refuel</small></div>
+          <div class="gd-stat c-orange">${i('House')}<b>22 HOMES</b><small>Drive into village courtyards</small></div>
+        </div>`
+      : s === 1
+        ? `<div class="gd-lead"><span class="gd-kicker">SHOWROOM COLLECTION</span><h3>3 Distinct Vehicles, Full 3D Customization</h3></div>
+          <div class="gd-fleet">
+            <div class="gd-car c-emerald"><div class="gd-car-img"><img src="./thumbs/montclair.webp" alt="Montclair 130"><span>DEFAULT</span></div><b>Montclair 130</b><small>Expedition SUV · 296 hp · 4WD</small><em>Strongest on mud, rocks & steep alpine climbs.</em></div>
+            <div class="gd-car c-cyan"><div class="gd-car-img"><img src="./thumbs/altis.webp" alt="Altis SUV"><span>SUV</span></div><b>Altis SUV</b><small>Touring SUV · 201 hp · 4WD</small><em>Smooth cruiser built for highway & village roads.</em></div>
+            <div class="gd-car c-red"><div class="gd-car-img"><img src="./thumbs/veloce.webp" alt="Véloce V10"><span>SPORT</span></div><b>Véloce V10</b><small>Supercar · 612 hp · AWD V10</small><em>Fastest asphalt grip, sharp braking & V10 soundtrack.</em></div>
+          </div>
+          <div class="gd-strip">${i('SlidersHorizontal')}<span>Open <b>Garage</b> anytime to switch cars, paint finishes, rim colours, glass tint, plates, camera angles & rev engine sound previews.</span></div>`
+        : s === 2
+          ? `<div class="gd-lead"><span class="gd-kicker">DESKTOP & MOBILE</span><h3>How to Drive</h3></div>
+            <div class="gd-ctrl-grid">
+              <div class="gd-ctrl-box">
+                <div class="gd-box-head">${i('Keyboard')}<b>Keyboard & Gamepad</b></div>
+                <div class="gd-keys">
+                  <div><kbd>W</kbd><span>Accelerate</span></div>
+                  <div><kbd>S</kbd><span>Brake / Reverse</span></div>
+                  <div><kbd>A</kbd><kbd>D</kbd><span>Steer</span></div>
+                  <div><kbd>Space</kbd><span>Handbrake</span></div>
+                  <div><kbd>F</kbd><span>Headlights</span></div>
+                  <div><kbd>C</kbd><span>Camera view</span></div>
+                  <div><kbd>H</kbd><span>Horn</span></div>
+                  <div><kbd>M</kbd><span>World map</span></div>
+                  <div><kbd>Q</kbd><kbd>E</kbd><span>Indicators</span></div>
+                  <div><kbd>R</kbd><span>Reset car</span></div>
+                  <div><kbd>X</kbd><kbd>Z</kbd><span>Shift gear</span></div>
+                  <div><kbd>P</kbd><span>Pause</span></div>
+                </div>
+              </div>
+              <div class="gd-ctrl-box">
+                <div class="gd-box-head">${i('Gamepad2')}<b>Touch & On-Screen HUD</b></div>
+                <ul class="gd-touch-list">
+                  <li><span class="gd-dot c-lime"></span><div><b>Steering Wheel</b><small>Drag left/right · smooth speed-sensitive steering</small></div></li>
+                  <li><span class="gd-dot c-red"></span><div><b>Pedals & Gears</b><small>Hold Gas / Brake · tap <b>R</b> reverse or <b>P</b> handbrake</small></div></li>
+                  <li><span class="gd-dot c-cyan"></span><div><b>Circular Radar</b><small>Tap bottom-left / top-left minimap to route POIs</small></div></li>
+                  <li><span class="gd-dot c-orange"></span><div><b>Quick Tools</b><small>Lights, Horn, Camera cycle, Reset & Photo mode</small></div></li>
+                </ul>
+              </div>
+            </div>`
+          : s === 3
+            ? `<div class="gd-lead"><span class="gd-kicker">EXPLORE EVERYTHING</span><h3>What’s Waiting Inside</h3></div>
+              <div class="gd-places">
+                <figure class="gd-place c-red"><img src="./gallery/toll.jpg" alt="Péage Aurévolt toll plaza"><figcaption><span class="gd-tag">TOLL PLAZA</span><b>Péage Aurévolt</b><small>Slow near 30 km/h — barriers open as you pass.</small></figcaption></figure>
+                <figure class="gd-place c-cyan"><img src="./gallery/fuel.jpg" alt="AURÉVOLT Fuel station"><figcaption><span class="gd-tag">REFUEL</span><b>AURÉVOLT Fuel</b><small>Pull into the forecourt & stop to fill the tank.</small></figcaption></figure>
+                <figure class="gd-place c-orange"><img src="./gallery/village.jpg" alt="Hameau des Cimes village"><figcaption><span class="gd-tag">VILLAGE</span><b>Hameau des Cimes</b><small>Cobble streets & 22 house driveways to park in.</small></figcaption></figure>
+                <figure class="gd-place c-lime"><img src="./gallery/summit.jpg" alt="Eagle Summit viewpoint"><figcaption><span class="gd-tag">SUMMIT</span><b>Eagle Summit</b><small>Climb the alpine trail for sweeping lake views.</small></figcaption></figure>
+              </div>`
+            : `<div class="gd-lead"><span class="gd-kicker">ALL SET, ${escape(d.name || 'DRIVER').toUpperCase()}</span><h3>Smart Quality & Quick Launch</h3></div>
+              <div class="gd-ready-cards">
+                <div class="gd-rcard c-emerald">${i('Sun')}<div><b>Auto Very High Showcase</b><small>Main Menu & Garage render in Very High / Ultra with mirror reflections automatically.</small></div></div>
+                <div class="gd-rcard c-cyan">${i('Gauge')}<div><b>Smooth Medium Gameplay</b><small>Driving defaults to Medium for silky frame rates — change anytime in Settings.</small></div></div>
+                <div class="gd-rcard c-lime">${i('Settings')}<div><b>Analytics & Re-Open Guide</b><small>Auto Google Sheets stats can be disabled in Settings. Re-open this demo anytime from Menu, Pause, or Settings.</small></div></div>
+              </div>
+              <div class="gd-launch">
+                <button class="gd-launch-main" data-act="guideGo-mode-0">${i('Play')}<span>Start Free Roam</span>${i('ChevronsRight')}</button>
+                <button class="gd-launch-sub" data-act="guideGo-garage">${i('Warehouse')}<span>Open Garage</span></button>
+                <button class="gd-launch-sub" data-act="guideGo-map">${i('Map')}<span>World Map</span></button>
+              </div>`
+  return `<div class="shade gd-shade"><section role="dialog" aria-label="How to play and what's inside" class="panel wide-panel gd-shell">
+    <div class="gd-head">
+      <div class="gd-brand">${mark}<div><small>INTERACTIVE DEMO · ${two(s + 1)} / ${two(steps.length)}</small><h2>How to Play & What’s Inside</h2></div></div>
+      <button class="round" data-act="guideClose" aria-label="Close guide" title="Close">${i('X')}</button>
+    </div>
+    <div class="gd-progress"><b style="width:${pct}%"></b></div>
+    <div class="gd-tabs" role="tablist">${steps
+      .map(
+        ([short, lbl, ic], idx) =>
+          `<button role="tab" aria-selected="${idx === s}" class="${idx === s ? 'active' : idx < s ? 'done' : ''}" data-act="guideStep-${idx}">${i(ic)}<span>${lbl}</span><small>${short}</small></button>`,
+      )
+      .join('')}</div>
+    <div class="gd-stage scroll" data-step="${s}">${body}</div>
+    <div class="gd-foot">
+      <button class="gd-skip" data-act="guideClose">Skip tour</button>
+      <div class="gd-dots">${steps.map((_, idx) => `<button class="${idx === s ? 'on' : ''}" data-act="guideStep-${idx}" aria-label="Step ${idx + 1}"></button>`).join('')}</div>
+      <div class="gd-nav">
+        ${s > 0 ? `<button class="gd-btn" data-act="guidePrev">${i('ChevronLeft')}<span>Back</span></button>` : ''}
+        ${s < steps.length - 1 ? `<button class="gd-btn primary" data-act="guideNext"><span>Next</span>${i('ChevronRight')}</button>` : `<button class="gd-btn primary" data-act="guideClose">${i('Check')}<span>Done</span></button>`}
+      </div>
+    </div>
+  </section></div>`
+}
 export function home(){
   const has=d.run.valid
   const names=['Véloce V10','Altis','Montclair 130']
@@ -71,7 +181,7 @@ export function home(){
     ${btn('settings',tr('Settings','Einstellungen'),'Settings')}
     </nav></main>
     <aside aria-label="Vehicle selection">${names.map((n,m)=>`<button data-act="pickCar-${m}" aria-pressed="${d.car.model===m}"><small>0${m+1}</small>${n}</button>`).join('')}</aside>
-    <footer>${btn('modes',tr('Game modes','Spielmodi'),'Flag')}${btn('controls',tr('Controls','Steuerung'),'Gamepad2')}
+    <footer>${btn('modes',tr('Game modes','Spielmodi'),'Flag')}${btn('controls',tr('Controls','Steuerung'),'Gamepad2')}${btn('guide',tr('How to play','Guide'),'BookOpen')}
     ${btn('conditions',weather[d.weather]+' · '+clock(),weatherIcon(),'when')}</footer>
   </section>`
 }
@@ -205,7 +315,7 @@ export const settings = () => {
     `<div class="stab-bar">${tabs.map(([k, lbl, ic]) => `<button class="${settingsTab === k ? 'active' : ''}" data-act="stab-${k}">${i(ic)}<span>${lbl}</span></button>`).join('')}</div>` +
       `<div class="stab-body">${body}</div>` +
       (configured?`<div class="stab-sync">${row('Auto-send stats (Google Sheets)',`<span class="sync"><small id="sync-state">${syncStatus()}</small><input type="checkbox" data-field="shareStats" ${sharing()?'checked':''}></span>`)}</div>`:'')+
-      `<div class="actions">${btn('fullscreen', document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize')}${btn('controls', 'Keys', 'Keyboard')}${btn('resetOnb', 'Reset name', 'RotateCcw')}${btn('back', 'Done', 'Check', 'primary')}</div>`,
+      `<div class="actions">${btn('fullscreen', document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize')}${btn('controls', 'Keys', 'Keyboard')}${btn('guide', 'How to play', 'BookOpen')}${btn('resetOnb', 'Reset name', 'RotateCcw')}${btn('back', 'Done', 'Check', 'primary')}</div>`,
     'wide-panel',
   )
 }
@@ -302,7 +412,7 @@ export const profile = () =>
 export function pause(v: Vehicle) {
   return panel(
     'Paused',
-    `<div class="pause">${btn('resume', 'Resume', 'Play', 'primary')}${btn('restart', 'Restart route', 'RotateCcw')}${btn('camera', cameras[d.camera], 'Camera')}${btn('map', 'World map', 'Map')}${btn('photo', 'Photo mode', 'Aperture')}${btn('garage', 'Garage', 'Warehouse')}${btn('conditions', 'Time & weather', 'Sun')}${btn('settings', 'Settings', 'Settings')}${btn('controls', 'Controls', 'Gamepad2')}${btn('save', 'Save game', 'Save')}${btn('home', 'Main menu', 'House')}</div>`,
+    `<div class="pause">${btn('resume', 'Resume', 'Play', 'primary')}${btn('restart', 'Restart route', 'RotateCcw')}${btn('camera', cameras[d.camera], 'Camera')}${btn('map', 'World map', 'Map')}${btn('photo', 'Photo mode', 'Aperture')}${btn('garage', 'Garage', 'Warehouse')}${btn('conditions', 'Time & weather', 'Sun')}${btn('settings', 'Settings', 'Settings')}${btn('controls', 'Controls', 'Gamepad2')}${btn('guide', 'How to play', 'BookOpen')}${btn('save', 'Save game', 'Save')}${btn('home', 'Main menu', 'House')}</div>`,
     '',
     region(v.s)[1] + ' &nbsp; / &nbsp; ' + modes[d.run.mode].name,
   )

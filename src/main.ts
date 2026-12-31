@@ -138,6 +138,9 @@ function render() {
     case 'setup':
       ui.innerHTML = UI.setup()
       break
+    case 'guide':
+      ui.innerHTML = UI.guide()
+      break
     case 'modes':
       ui.innerHTML = UI.gameModes()
       break
@@ -408,7 +411,10 @@ function act(action: string) {
       sim?.configure()
       save()
       track('session')
-      if (pending) {
+      if (!d.guideSeen && !pending) {
+        UI.setGuideStep(0)
+        show('guide', true)
+      } else if (pending) {
         const after=pending
         pending=''
         show('home',true)
@@ -439,6 +445,48 @@ function act(action: string) {
       break
     case 'home':
     case 'title':
+    case 'guide':
+      UI.setGuideStep(0)
+      show('guide')
+      break
+    case 'guideStep':
+      UI.setGuideStep(Number(arg) || 0)
+      render()
+      break
+    case 'guidePrev':
+      UI.setGuideStep(UI.getGuideStep() - 1)
+      render()
+      break
+    case 'guideNext':
+      UI.setGuideStep(UI.getGuideStep() + 1)
+      render()
+      break
+    case 'guideClose':
+      d.guideSeen = true
+      save()
+      if (pending) {
+        const after = pending
+        pending = ''
+        show('home', true)
+        act(after)
+      } else if (nextAction && !stack.length) {
+        const na = nextAction
+        nextAction = ''
+        begin(na)
+      } else if (stack.length) {
+        back()
+      } else show('home', true)
+      break
+    case 'guideGo': {
+      d.guideSeen = true
+      save()
+      pending = ''
+      nextAction = ''
+      const target = action.slice('guideGo-'.length)
+      show('home', true)
+      act(target)
+      break
+    }
     case 'modes':
     case 'settings':
     case 'profile':
@@ -1056,10 +1104,22 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'Escape') {
-    back()
+    if (screen === 'guide') act('guideClose')
+    else back()
     return
   }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+  if (screen === 'guide') {
+    if (e.code === 'ArrowRight' || e.code === 'Enter') {
+      e.preventDefault()
+      if (UI.getGuideStep() < 4) act('guideNext')
+      else act('guideClose')
+    } else if (e.code === 'ArrowLeft') {
+      e.preventDefault()
+      act('guidePrev')
+    }
+    return
+  }
   if (!playing()) {
     if (e.code === d.keys.pause && screen === 'pause') back()
     else if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
@@ -1269,7 +1329,7 @@ function frame(now: number) {
     )
     lastAudio = now
   }
-  const heroLive = screen === 'home' && sceneReady
+  const heroLive = (screen === 'home' || screen === 'guide') && sceneReady
   if ((!activeScene() && !heroLive) || !sceneReady) return
   if (heroLive) {
     if (now-lastHero < (mobile?66:33) && lastHeroModel===d.car.model)return
