@@ -2,7 +2,7 @@ import { coast, localRoad, onLane } from './places'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { data, mobile, preset } from './state'
+import { data, mobile, preset, setShowcaseQuality } from './state'
 import { Car, tex, box, mat, canvasMap } from './car'
 import { Clouds } from './clouds'
 import { Vehicle } from './vehicle'
@@ -501,21 +501,11 @@ export class Simulation {
       else warmAllCars()
     }, 2200)
   }
-  configure() {
+  private inShowcase = false
+  private applyQualityVisuals(force = false) {
     const { rank } = preset()
-    this.scale = 1
-    this.world.clear()
     this.world.setRoadQuality(rank)
-    const path=this.skySource()
-    const current=this.sky.material.map
-    if(current && path!==this.skyFile){
-      this.skyFile=path
-      tex.load(path,next=>{
-        if(this.skyFile===path){current.image=next.image;current.needsUpdate=true}
-        next.dispose()
-      })
-    }
-    this.sun.castShadow = this.r.shadowMap.enabled = rank > (mobile?2:1) && data.shadows
+    this.sun.castShadow = this.r.shadowMap.enabled = (this.inShowcase && !mobile) || (rank > (mobile ? 2 : 1) && data.shadows)
     const reach = rank >= 3 ? 48 : 29
     Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
     this.sun.shadow.camera.updateProjectionMatrix()
@@ -525,7 +515,29 @@ export class Simulation {
       this.sun.shadow.map?.dispose()
       this.sun.shadow.map = null
     }
+    if (force || this.inShowcase) this.scale = 1
     this.resize()
+  }
+  syncQuality(showcase: boolean) {
+    if (this.inShowcase === showcase) return
+    this.inShowcase = showcase
+    setShowcaseQuality(showcase)
+    this.applyQualityVisuals(true)
+    this.r.shadowMap.needsUpdate = true
+  }
+  configure() {
+    this.scale = 1
+    this.world.clear()
+    const path=this.skySource()
+    const current=this.sky.material.map
+    if(current && path!==this.skyFile){
+      this.skyFile=path
+      tex.load(path,next=>{
+        if(this.skyFile===path){current.image=next.image;current.needsUpdate=true}
+        next.dispose()
+      })
+    }
+    this.applyQualityVisuals(true)
   }
   resize() {
     const w = Math.max(1, innerWidth),
@@ -545,6 +557,7 @@ export class Simulation {
   private headroom=0
   private lastShadow=0
   performance(dt: number) {
+    if (this.inShowcase) return
     this.frames++
     this.elapsed += dt
     if (this.elapsed > (mobile?1.3:2.1)) {
@@ -769,6 +782,7 @@ export class Simulation {
       hero = view === 'hero',
       cam = this.camera,
       aspect = cam.aspect
+    this.syncQuality(hero || garage)
     this.time += dt
     if (this.garage) {
       this.garage.visible = garage

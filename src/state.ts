@@ -280,13 +280,19 @@ export async function gallery(action: 'read' | 'add' | 'clear', file?: Blob) {
     db.close()
   })
 }
+let showcaseQuality = false
+export function setShowcaseQuality(on: boolean) {
+  showcaseQuality = on
+}
 export function preset() {
-  const rank = Math.min(mobile?4:6,[0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 6, 5][data.quality])
+  const baseRank = Math.min(mobile ? 4 : 6, [0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 6, 5][data.quality])
+  // Automatically boost Main Menu & Garage to Very High / Ultra showcase quality without altering saved gameplay settings.
+  const rank = showcaseQuality ? Math.max(baseRank, mobile ? 4 : 5) : baseRank
   return {
     rank,
     ratio: [0.68, 0.86, 1, 1.23, 1.47, 1.65, 1.8][rank],
     radius: mobile ? 2 : [2, 2, 3, 3, 4, 4, 4][rank],
     fps: [data.quality === 0 ? 24 : mobile && rank < 3 ? 30 : 60, 30, 45, 60][data.fps],
-    trees: mobile ? [0.17,.22,.33,.47,.60][rank] : [0.22, 0.38, 0.55, 0.72, 0.86, 0.95, 1][rank],
+    trees: mobile ? [0.17, 0.22, 0.33, 0.47, 0.6][rank] : [0.22, 0.38, 0.55, 0.72, 0.86, 0.95, 1][rank],
   }
 }
