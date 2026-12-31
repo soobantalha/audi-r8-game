@@ -1,11 +1,6 @@
-import {branchGrade,plazaWidth} from './grading'
+import { branchGrade, plazaWidth } from './grading'
 import { sandRoute, trail, ramp, freeway, express } from './network'
-import {
-  BRANCH_SEGMENTS,
-  gasForecourt,
-
-  tollBulge,
-} from './mountainNet'
+import { BRANCH_SEGMENTS, gasForecourt, tollBulge } from './mountainNet'
 import { local, road, width } from './route'
 import {
   driveAt,
@@ -50,44 +45,63 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
 
   // Both ribbon edges share the tangent at a spline knot. Each strip belongs
   // to one section only. UV distance stays continuous over section seams.
-  let length=0
-  for(let i=0;i<BRANCH_SEGMENTS.length;i++){
-    const a=BRANCH_SEGMENTS[i],prev=BRANCH_SEGMENTS[i-1],next=BRANCH_SEGMENTS[i+1]
-    if(prev?.id!==a.id)length=0
-    const startUV=length
-    length+=Math.sqrt(a.len2)
-    const mid=(a.s0+a.s1)*.5
-    if(mid<uStart||mid>=uEnd)continue
-    const name=a.surface==='mud'?'mudTrack':a.surface==='rock'?'rockTrack':a.surface==='stone'?'setts':a.surface==='dirt'?'forestBed':'trail'
-    const g=geo[name]??={p:[],uv:[],idx:[],colors:[]}
-    const widths=[-1.24,-.94,-.6,0,.6,.94,1.24]
-    const n=widths.length
-    for(let row=0;row<2;row++){
-      const s=lap+(row?a.s1:a.s0), d=row?a.d1:a.d0
-      const left=!row&&prev?.id===a.id?prev:a,right=row&&next?.id===a.id?next:a
-      const ds=right.s1-left.s0,dd=right.d1-left.d0, inv=1/(Math.hypot(ds,dd)||1)
-      for(let j=0;j<n;j++){
-        const u=widths[j], off=u*a.hw
-        const station=s-dd*inv*off,lateral=d+ds*inv*off
-        const p=road(station,lateral)
-        const grade=branchGrade(station,lateral,row?a.dy1:a.dy0)
-        const crown=Math.abs(u)>1?-.31:.041-.033*u*u
-        const y=Math.abs(lateral)<width(station)+.06?Math.min(grade+crown,p.y-.04):grade+crown
-        const k=g.p.length/3
-        g.p.push(p.x,y,p.z)
-        g.uv.push(u*.72+.5,(row?length:startUV)*.205)
-        if(row&&j)g.idx.push(k-n-1,k-n,k,k-n-1,k,k-1)
+  let length = 0
+  for (let i = 0; i < BRANCH_SEGMENTS.length; i++) {
+    const a = BRANCH_SEGMENTS[i],
+      prev = BRANCH_SEGMENTS[i - 1],
+      next = BRANCH_SEGMENTS[i + 1]
+    if (prev?.id !== a.id) length = 0
+    const startUV = length
+    length += Math.sqrt(a.len2)
+    const mid = (a.s0 + a.s1) * 0.5
+    if (mid < uStart || mid >= uEnd) continue
+    const name =
+      a.surface === 'mud'
+        ? 'mudTrack'
+        : a.surface === 'rock'
+          ? 'rockTrack'
+          : a.surface === 'stone'
+            ? 'setts'
+            : a.surface === 'dirt'
+              ? 'forestBed'
+              : 'trail'
+    const g = (geo[name] ??= { p: [], uv: [], idx: [], colors: [] })
+    const widths = [-1.24, -0.94, -0.6, 0, 0.6, 0.94, 1.24]
+    const n = widths.length
+    for (let row = 0; row < 2; row++) {
+      const s = lap + (row ? a.s1 : a.s0),
+        d = row ? a.d1 : a.d0
+      const left = !row && prev?.id === a.id ? prev : a,
+        right = row && next?.id === a.id ? next : a
+      const ds = right.s1 - left.s0,
+        dd = right.d1 - left.d0,
+        inv = 1 / (Math.hypot(ds, dd) || 1)
+      for (let j = 0; j < n; j++) {
+        const u = widths[j],
+          off = u * a.hw
+        const station = s - dd * inv * off,
+          lateral = d + ds * inv * off
+        const p = road(station, lateral)
+        const grade = branchGrade(station, lateral, row ? a.dy1 : a.dy0)
+        const crown = Math.abs(u) > 1 ? -0.31 : 0.041 - 0.033 * u * u
+        const y =
+          Math.abs(lateral) < width(station) + 0.06 ? Math.min(grade + crown, p.y - 0.04) : grade + crown
+        const k = g.p.length / 3
+        g.p.push(p.x, y, p.z)
+        g.uv.push(u * 0.72 + 0.5, (row ? length : startUV) * 0.205)
+        if (row && j) g.idx.push(k - n - 1, k - n, k, k - n - 1, k, k - 1)
       }
     }
   }
-  for(let s=start;s<end;s++){
-    if(gasForecourt(s+.5)>0.001) ribbon('parkingLot',s,u=>[-width(u)-38*gasForecourt(u),-width(u)+.06],.019)
-    if(tollBulge(s+.5)>.0001){
-      const half=(u:number)=>plazaWidth(u,tollBulge(u))
-      ribbon('road',s,u=>[-1,-.5,0,.5,1].map(l=>l*half(u)),.013)
-      if(Math.abs(local(s)-13640)>15&&s%6<3){
-        for(const lx of [-9.4,-4.7,4.7,9.4])
-          if(Math.abs(lx)<half(s)-1.4)ribbon('stripe',s,()=>[lx-.075,lx+.075],.043)
+  for (let s = start; s < end; s++) {
+    if (gasForecourt(s + 0.5) > 0.001)
+      ribbon('parkingLot', s, (u) => [-width(u) - 38 * gasForecourt(u), -width(u) + 0.06], 0.019)
+    if (tollBulge(s + 0.5) > 0.0001) {
+      const half = (u: number) => plazaWidth(u, tollBulge(u))
+      ribbon('road', s, (u) => [-1, -0.5, 0, 0.5, 1].map((l) => l * half(u)), 0.013)
+      if (Math.abs(local(s) - 13640) > 15 && s % 6 < 3) {
+        for (const lx of [-9.4, -4.7, 4.7, 9.4])
+          if (Math.abs(lx) < half(s) - 1.4) ribbon('stripe', s, () => [lx - 0.075, lx + 0.075], 0.043)
       }
     }
   }
@@ -96,34 +110,44 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
   for (let s = start; s < end; s++) {
     const t = trail(s + 0.5),
       r = ramp(s + 0.5)
-    if (sandRoute(s + 0.5) > width(s) + .12) {
+    if (sandRoute(s + 0.5) > width(s) + 0.12) {
       ribbon(
         'beachRoad',
         s,
-        (u) => [-2.5, -1, 0, 1, 2.5].map((v) => Math.max(width(u)+.03, sandRoute(u) + v + 0.095 * Math.sin(0.87 * u + v))),
+        (u) =>
+          [-2.5, -1, 0, 1, 2.5].map((v) =>
+            Math.max(width(u) + 0.03, sandRoute(u) + v + 0.095 * Math.sin(0.87 * u + v)),
+          ),
         0.013,
       )
-      if(sandRoute(s)>width(s)+1.3) for (const side of [-1, 1])
-        ribbon(
-          'ruts',
-          s,
-          (u) => [-0.125, 0.125].map((v) => sandRoute(u) + side * 0.84 + v + 0.17 * Math.sin(u * 0.172)),
-          0.04,
-        )
+      if (sandRoute(s) > width(s) + 1.3)
+        for (const side of [-1, 1])
+          ribbon(
+            'ruts',
+            s,
+            (u) => [-0.125, 0.125].map((v) => sandRoute(u) + side * 0.84 + v + 0.17 * Math.sin(u * 0.172)),
+            0.04,
+          )
     }
-    if (t < -width(s)-.12) {
+    if (t < -width(s) - 0.12) {
       for (const side of [-1, 1]) {
         ribbon(
           'forestBed',
           s,
-          (u) => [trail(u) + side * 2.2 - 0.63, trail(u) + side * 2.2 + 0.63].map(x=>Math.min(x,-width(u)-.02)),
+          (u) =>
+            [trail(u) + side * 2.2 - 0.63, trail(u) + side * 2.2 + 0.63].map((x) =>
+              Math.min(x, -width(u) - 0.02),
+            ),
           -0.011,
         )
       }
       ribbon(
         local(s) > 30000 ? 'forestBed' : 'trail',
         s,
-        (u) => [-2.18, -1.13, 0, 1.13, 2.18].map((k) => Math.min(-width(u)-.02,trail(u) + k + 0.11 * Math.sin(0.7 * u + k))),
+        (u) =>
+          [-2.18, -1.13, 0, 1.13, 2.18].map((k) =>
+            Math.min(-width(u) - 0.02, trail(u) + k + 0.11 * Math.sin(0.7 * u + k)),
+          ),
         0.016,
       )
     }
@@ -132,7 +156,7 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
       if (r < -5) ribbon('stripe', s, (u) => [ramp(u) - 3.26, ramp(u) - 3.12], 0.047)
       if (r < -12) ribbon('stripe', s, (u) => [ramp(u) + 3.12, ramp(u) + 3.26], 0.047)
     }
-    if (tollBulge(s)<.35 && (freeway(s) > 0.51 || express(s) > 0.42) && s % 10 < 5)
+    if (tollBulge(s) < 0.35 && (freeway(s) > 0.51 || express(s) > 0.42) && s % 10 < 5)
       for (const side of [-1, 1])
         for (let i = 1; i <= (express(s) > 0.86 ? 2 : 1); i++)
           ribbon('stripe', s, () => [side * i * 3.5 - 0.07, side * i * 3.5 + 0.07], 0.029)
@@ -178,14 +202,8 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
       }
       if (lane(s) < -8) {
         for (const side of [-1, 1]) {
-          if (side === -1 && (h ? lane(s + 0.5) - driveway(s + 0.5, h) < 7 : nearby(s + 0.5, 27)))
-            continue
-          ribbon(
-            'curb',
-            s,
-            (u) => [lane(u) + side * edge(u) - 0.13, lane(u) + side * edge(u) + 0.13],
-            0.085,
-          )
+          if (side === -1 && (h ? lane(s + 0.5) - driveway(s + 0.5, h) < 7 : nearby(s + 0.5, 27))) continue
+          ribbon('curb', s, (u) => [lane(u) + side * edge(u) - 0.13, lane(u) + side * edge(u) + 0.13], 0.085)
         }
       }
       const site = nearby(s + 0.5, 27)
@@ -195,12 +213,7 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
         if (spot) {
           const delta = local(s) - spot[0]
           for (const side of [-1, 1])
-            ribbon(
-              'stripe',
-              s,
-              (u) => [bay(u) + 1.61 * side - 0.048, bay(u) + 1.61 * side + 0.048],
-              0.066,
-            )
+            ribbon('stripe', s, (u) => [bay(u) + 1.61 * side - 0.048, bay(u) + 1.61 * side + 0.048], 0.066)
           if (delta === -4 || delta === 3 || delta === 12) {
             const g = geo.stripe,
               k = g.p.length / 3
@@ -238,7 +251,6 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
         true,
       )
     }
-    if (Math.abs(local(s + 0.5) - 7340) < 495)
-      ribbon('current', s, () => [11, 28, 52, 78, 107], -3.1, true)
+    if (Math.abs(local(s + 0.5) - 7340) < 495) ribbon('current', s, () => [11, 28, 52, 78, 107], -3.1, true)
   }
 }

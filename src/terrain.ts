@@ -1,18 +1,7 @@
-import {branchSurface,plazaWidth} from './grading'
+import { branchSurface, plazaWidth } from './grading'
 import { beachAccess, shoreLevel, trail, ramp, meadow, express, freeway } from './network'
 import { gasForecourt, tollBulge } from './mountainNet'
-import {
-  driveAt,
-  district,
-  turnout,
-  coast,
-  river,
-  riverEdge,
-  strand,
-  bayHeight,
-  wrap,
-  span,
-} from './places'
+import { driveAt, district, turnout, coast, river, riverEdge, strand, bayHeight, wrap, span } from './places'
 import { estateHeight, clamp, road, mix, local, length, random, width } from './route'
 
 // A single elevation function covers the valley and every overlapping switchback.
@@ -122,108 +111,113 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   if (distances) distances[index] = d
   const route = wrap(near)
   // Retain the undisturbed valley as the outer boundary of every road cut.
-  const toll=tollBulge(route), gas=lateralD<0?gasForecourt(route):0
+  const toll = tollBulge(route),
+    gas = lateralD < 0 ? gasForecourt(route) : 0
   const half = width(route)
-  const shoulder=toll?plazaWidth(route,toll):gas?half+38*gas:half
-  const bypass=lateralD<0?ramp(route):0
-  if(bypass && lateralD<0 && lateralD>bypass-19) {
-    if(distances)distances[index]=0
-    const bed=road(route,lateralD).y-.19
-    const shoulderDistance=bypass-lateralD
-    if(shoulderDistance<=6.55)return bed
-    return mix(bed,valley(),ease((shoulderDistance-6.55)/12.45))
+  const shoulder = toll ? plazaWidth(route, toll) : gas ? half + 38 * gas : half
+  const bypass = lateralD < 0 ? ramp(route) : 0
+  if (bypass && lateralD < 0 && lateralD > bypass - 19) {
+    if (distances) distances[index] = 0
+    const bed = road(route, lateralD).y - 0.19
+    const shoulderDistance = bypass - lateralD
+    if (shoulderDistance <= 6.55) return bed
+    return mix(bed, valley(), ease((shoulderDistance - 6.55) / 12.45))
   }
-  const mt = d>half+.1 && !(lateralD<0 && (trail(route) || district(route))) ? branchSurface(route,lateralD) : undefined
-  if(mt && mt.weight>0.001){
-    if(distances && (mt.distance<10 || mt.plaza>.1))distances[index]=0
-    const open=mt.distance>1.5?(1-ease((mt.distance-1.5)/5)):1
-    const shoulderY=mt.height-.165+(relief-.5)*(1-open)*(1-mt.plaza)*.68
-    if(d<half+2.45) return Math.min(deck,shoulderY)
-    if(mt.weight>.999)return shoulderY
-    const original=valley()
-    return mix(original,shoulderY,mt.weight)
+  const mt =
+    d > half + 0.1 && !(lateralD < 0 && (trail(route) || district(route)))
+      ? branchSurface(route, lateralD)
+      : undefined
+  if (mt && mt.weight > 0.001) {
+    if (distances && (mt.distance < 10 || mt.plaza > 0.1)) distances[index] = 0
+    const open = mt.distance > 1.5 ? 1 - ease((mt.distance - 1.5) / 5) : 1
+    const shoulderY = mt.height - 0.165 + 0.12 * mt.plaza + (relief - 0.5) * (1 - open) * (1 - mt.plaza) * 0.68
+    if (d < half + 2.45) return Math.min(deck, shoulderY)
+    if (mt.weight > 0.999) return shoulderY
+    const original = valley()
+    return mix(original, shoulderY, mt.weight)
   }
-  if(toll || gas){
-    if(d<shoulder+8){
-      if(distances)distances[index]=0
-      const flat=road(route,lateralD).y-.145
-      if(d<shoulder+2)return flat
-      return mix(flat,valley(),ease((d-shoulder-2)/6))
+  if (toll || gas) {
+    if (d < shoulder + 8) {
+      if (distances) distances[index] = 0
+      const flat = road(route, lateralD).y - 0.145
+      if (d < shoulder + 2) return flat
+      return mix(flat, valley(), ease((d - shoulder - 2) / 6))
     }
   }
   return valley()
-  function valley():number {
-  if(d<half+1.5 && !(lateralD<0&&trail(route)) && !((route>13340&&route<13440)||Math.abs(route-20960)<104))return deck
-  if (beachAccess(route) && lateralD > 5.6) {
-    if (distances) distances[index] = -1
-    return shoreLevel(route, lateralD, deck + 0.14) - 0.13 + 0.105 * (relief - 0.52)
-  }
-  const path = trail(route)
-  if (path && lateralD < 0 && d < -path + 19) {
-    if (distances) distances[index] = 0
-    const track = road(route,lateralD).y-.22 + 0.09*(relief-.5)
-    return mix(track, deck + Math.max(0, d - 7.8) * relief * 0.75, ease((d + path - 5) / 14))
-  }
-  if ((express(route) || freeway(route)) && d < 9 + 7.5 * express(route) + freeway(route) * 4) return deck
-  const cutRiver = 1 - ease((Math.abs(route - 13390) - 18) / 29)
-  const cutSea = 1 - ease((Math.abs(route - 20960) - 54) / 48)
-  if ((cutRiver || cutSea) && lateralD > -36 && lateralD < (cutRiver ? 12 : 38)) {
-    if (distances) distances[index] = 0
-    const soften = ease((lateralD + 36) / 17)
-    return deck - (cutRiver * 5 + cutSea * 12) * ease((lateralD + 20) / 10) + (1 - soften) * 5.6 * relief
-  }
-  if (d <= 7.8 || (lateralD > 0 && d < 7.8 + turnout(route))) return deck
-  if (route > 5550) {
-    const zone = district(route)
-    if (lateralD < 0 && zone && d < 125) {
-      const house = d > 48 ? driveAt(route) : undefined
-      if (distances && (d < 74 || house)) distances[index] = 0
-      const ground = deck + bayHeight(route, lateralD)
-      const hill = estateHeight(route, lateralD, ground) - 0.1 + 0.08 * (relief - 0.5)
-      const edge = house ? 114 : 95
-      return mix(
-        hill + (house ? 0 : Math.max(0, d - 72) * relief * 0.54),
-        floor,
-        ease((d - edge) / (125 - edge)),
-      )
-    }
-    if (lateralD > 0 && river(route)) {
-      const edge = riverEdge(route)
-      if (distances && d < edge + 28) distances[index] = 0
-      const channel = (1 - ease((edge - d) / 4)) * (1 - ease((d - edge - 19) / 7))
-      const cut = 1 - ease((Math.abs(route - 13390) - 18) / 29)
-      const h = elevation - 0.36 - Math.min(d - 7.8, 6) * 0.15 - channel * 3.13 - cut * 4
-      if (d < edge + 25) return h + 0.26 * (relief - 0.5)
-      return mix(h, elevation + (d - edge - 25) * 0.45 * relief, ease((d - edge - 25) / 21))
-    }
-    if (lateralD > 0 && coast(route)) {
-      const shore = strand(route)
+  function valley(): number {
+    if (
+      d < half + 1.5 &&
+      !(lateralD < 0 && trail(route)) &&
+      !((route > 13340 && route < 13440) || Math.abs(route - 20960) < 104)
+    )
+      return deck
+    if (beachAccess(route) && lateralD > 5.6) {
       if (distances) distances[index] = -1
-      return mix(
-        elevation - 0.24,
-        -0.36 + (shore - d) * 0.092 + 0.15 * (relief - 0.5),
-        ease((d - 7.8) / 7),
-      )
+      return shoreLevel(route, lateralD, deck + 0.14) - 0.13 + 0.105 * (relief - 0.52)
     }
-    if (lateralD > 0 && Math.abs(route - 7340) < 540) {
+    const path = trail(route)
+    if (path && lateralD < 0 && d < -path + 19) {
       if (distances) distances[index] = 0
-      return elevation - 0.25 - (d - 7.8) * 0.47
+      const track = road(route, lateralD).y - 0.22 + 0.09 * (relief - 0.5)
+      return mix(track, deck + Math.max(0, d - 7.8) * relief * 0.75, ease((d + path - 5) / 14))
     }
-    if (lateralD > 0 && Math.abs(route - 20960) < 138) return elevation - 0.3 - d * 0.5
+    if ((express(route) || freeway(route)) && d < 9 + 7.5 * express(route) + freeway(route) * 4) return deck
+    const cutRiver = 1 - ease((Math.abs(route - 13390) - 18) / 29)
+    const cutSea = 1 - ease((Math.abs(route - 20960) - 54) / 48)
+    if ((cutRiver || cutSea) && lateralD > -36 && lateralD < (cutRiver ? 12 : 38)) {
+      if (distances) distances[index] = 0
+      const soften = ease((lateralD + 36) / 17)
+      return deck - (cutRiver * 5 + cutSea * 12) * ease((lateralD + 20) / 10) + (1 - soften) * 5.6 * relief
+    }
+    if (d <= 7.8 || (lateralD > 0 && d < 7.8 + turnout(route))) return deck
+    if (route > 5550) {
+      const zone = district(route)
+      if (lateralD < 0 && zone && d < 125) {
+        const house = d > 48 ? driveAt(route) : undefined
+        if (distances && (d < 74 || house)) distances[index] = 0
+        const ground = deck + bayHeight(route, lateralD)
+        const hill = estateHeight(route, lateralD, ground) - 0.1 + 0.08 * (relief - 0.5)
+        const edge = house ? 114 : 95
+        return mix(
+          hill + (house ? 0 : Math.max(0, d - 72) * relief * 0.54),
+          floor,
+          ease((d - edge) / (125 - edge)),
+        )
+      }
+      if (lateralD > 0 && river(route)) {
+        const edge = riverEdge(route)
+        if (distances && d < edge + 28) distances[index] = 0
+        const channel = (1 - ease((edge - d) / 4)) * (1 - ease((d - edge - 19) / 7))
+        const cut = 1 - ease((Math.abs(route - 13390) - 18) / 29)
+        const h = elevation - 0.36 - Math.min(d - 7.8, 6) * 0.15 - channel * 3.13 - cut * 4
+        if (d < edge + 25) return h + 0.26 * (relief - 0.5)
+        return mix(h, elevation + (d - edge - 25) * 0.45 * relief, ease((d - edge - 25) / 21))
+      }
+      if (lateralD > 0 && coast(route)) {
+        const shore = strand(route)
+        if (distances) distances[index] = -1
+        return mix(elevation - 0.24, -0.36 + (shore - d) * 0.092 + 0.15 * (relief - 0.5), ease((d - 7.8) / 7))
+      }
+      if (lateralD > 0 && Math.abs(route - 7340) < 540) {
+        if (distances) distances[index] = 0
+        return elevation - 0.25 - (d - 7.8) * 0.47
+      }
+      if (lateralD > 0 && Math.abs(route - 20960) < 138) return elevation - 0.3 - d * 0.5
+    }
+
+    const u = 30 * (1 - Math.exp(-(d - 7.8) / 30))
+    const carving = rise / weight
+    const slope = carving * (carving < 0 ? 1.1 : 0.08 + 1.68 * relief)
+    const rock = (noise(worldX * 0.41, worldZ * 0.41) - 0.5) * (0.53 + u * 0.047)
+    const outcrop = (relief - 0.5) * Math.min(26, 0.89 * u) * (1 - Math.abs(carving) * 0.41)
+    const h = heights / weight - 0.29 + u * slope + rock + outcrop
+    const open = lateralD > 0 ? meadow(route) : 0
+    const field =
+      deck + ease((d - 7.8) / 14) * ((relief - 0.5) * 1.06 + 0.025 * d + 0.42 * Math.sin(worldZ * 0.076))
+    if (open > 0.6 && d < 37 && distances) distances[index] = 0
+    return mix(mix(mix(deck, h, ease((d - 7.8) / 5.8)), field, open), floor, ease((d - 67) / 57))
   }
-
-  const u = 30 * (1 - Math.exp(-(d - 7.8) / 30))
-  const carving = rise / weight
-  const slope = carving * (carving < 0 ? 1.1 : 0.08 + 1.68 * relief)
-  const rock = (noise(worldX * 0.41, worldZ * 0.41) - 0.5) * (0.53 + u * 0.047)
-  const outcrop = (relief - 0.5) * Math.min(26, 0.89 * u) * (1 - Math.abs(carving) * 0.41)
-  const h = heights / weight - 0.29 + u * slope + rock + outcrop
-  const open = lateralD>0 ? meadow(route) : 0
-  const field = deck + ease((d-7.8)/14) * ((relief-.5)*1.06 + .025*d + .42*Math.sin(worldZ*.076))
-  if(open>.6&&d<37&&distances)distances[index]=0
-  return mix(mix(mix(deck,h,ease((d-7.8)/5.8)),field,open),floor,ease((d-67)/57))
-}
-
 }
 export function buildTerrain(i: number, j: number) {
   const n = tileSize / spacing,

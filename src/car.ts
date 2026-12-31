@@ -399,7 +399,9 @@ export class Car {
       this.dWheels.push({ pivot, wheel: rotor, baseY: p.y })
     }
     // Rear license plate mounted on the lower rear bumper / door
-    box(this.defender, plateMat, 0.56, 0.125, 0.024, 0, 0.62, 2.55)
+    const probe = new T.Raycaster(new T.Vector3(0, .616, 4), new T.Vector3(0, 0, -1))
+    const bumper = probe.intersectObject(holder, true).find(hit => hit.object.visible && hit.distance < 2)
+    box(this.defender, plateMat, 0.45, 0.106, 0.025, 0, .616, (bumper?.point.z ?? 2.72) + .034)
     // Headlight fog glow halos for Defender's signature square LED DRLs
     for (const side of [-1, 1]) {
       const glow = glowSprite()

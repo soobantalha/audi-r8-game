@@ -1,76 +1,331 @@
 /* Vehicle selection and compact touch layouts. */
-.aaa-home{--gold:#e4c396;--gold-hi:#ffe7bd}
-body.live .aaa-home:before{display:block!important;background:linear-gradient(95deg,#070d16ea 0%,#080e1880 29%,transparent 60%),linear-gradient(0deg,#040a14bb,transparent 28%,transparent 78%,#08101a60)}
-.aaa-home .aaa-title{width:min(35vw,396px);margin-bottom:clamp(20px,4vh,44px)!important}
-.home.salon.aaa-home nav.aaa-rail{width:clamp(264px,24vw,360px)!important;gap:7px!important}
-.home.salon.aaa-home nav.aaa-rail button.aaa-btn{
-border-radius:9px!important;border:1px solid #ccdaef29!important;background:linear-gradient(105deg,#141d2aeb,#0d1723a8)!important;box-shadow:none;backdrop-filter:none;
-height:clamp(40px,5.35vh,55px)!important;min-height:39px!important;font:650 12px/1 Inter,sans-serif!important;letter-spacing:.13em!important;transition:transform .2s,filter .2s}
-.home.salon.aaa-home nav.aaa-rail button.aaa-btn.gold{background:linear-gradient(115deg,#ffedca,#e4c291 65%,#cda976)!important;border-color:#fff0d3!important;height:clamp(49px,6vh,65px)!important;font-weight:820!important}
-.home.salon.aaa-home nav.aaa-rail button:hover{transform:translateX(4px);filter:brightness(1.16)}
-.aaa-hero-cars button{min-height:42px;border-radius:8px;letter-spacing:.1em}
-.g-showroom .g-specs{border-radius:13px;overflow:auto;max-height:calc(100dvh - 222px);top:calc(50% - 24px);transform:translateY(-50%)}
-.g-showroom .g-specs:has(.g-custom) dl{display:none}
-.g-showroom .g-spec-actions{flex:none}
-.g-showroom .g-custom{overflow-y:auto;min-height:90px;max-height:none}
-.g-showroom .g-strip{justify-content:center}
-.g-showroom .g-strip-wrap{width:max-content;max-width:94%;left:50%;right:auto;transform:translateX(-50%)}
-.g-showroom .g-card{width:clamp(110px,15vw,185px);flex:none;border:1px solid #fff2}
-.g-showroom .g-card.active{border-color:var(--gold,#e2bb82)}
-@media(max-width:960px),(max-height:600px){
-.aaa-home .aaa-title{width:min(30vw,230px)!important;margin:0!important}
-.home.salon.aaa-home nav.aaa-rail{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));width:auto!important;bottom:calc(var(--bottom) + 35px)!important;gap:5px!important}
-.home.salon.aaa-home nav.aaa-rail button.aaa-btn,.home.salon.aaa-home nav.aaa-rail button.aaa-btn.gold{width:100%!important;height:42px!important;min-height:40px!important;padding:0 5px!important;gap:6px!important;font-size:clamp(10px,1.35vw,12px)!important;letter-spacing:.045em!important;border-radius:7px!important;box-shadow:none}
-.aaa-rail .gold{grid-column:span 2}
-.aaa-rail:not(.has-save) [data-act="mode-0"]{grid-column:span 2}
-.aaa-hero-cars,.g-showroom .g-arrow,.g-showroom .g-cats{display:none!important}
-.home.salon.aaa-home footer.aaa-footer{display:flex!important;position:fixed!important;bottom:max(5px,env(safe-area-inset-bottom))!important;left:var(--side);right:var(--right);height:37px!important;min-height:0;padding:0!important;border:0!important}
-.home.salon.aaa-home .aaa-footer .guide{display:flex!important}
-.home.salon.aaa-home footer.aaa-footer .guide button{display:flex!important;padding:0 6px!important;color:#fff;font-size:11px}
-.home.salon.aaa-home .aaa-title h1{position:static!important;transform:none!important;filter:none!important;animation:none!important}
-.home.salon.aaa-home .aaa-title{position:absolute!important;top:28%!important;left:var(--side)!important;filter:drop-shadow(0 4px 9px #000)}
-.home.salon.aaa-home .aaa-rail .aaa-btn{flex-direction:row!important}
-.aaa-home .aaa-footer .right-note{display:none!important}
-.aaa-home .aaa-footer .guide{gap:20px}
-.aaa-home .aaa-footer button{height:32px!important;min-height:32px!important}
-.g-showroom .g-strip-wrap{bottom:max(8px,env(safe-area-inset-bottom))}
-.g-showroom .g-strip{gap:5px;padding:4px}
-.g-showroom .g-card{width:min(28vw,128px);height:54px;display:grid;grid-template-columns:auto auto;place-content:center;column-gap:6px;padding:4px}
-.g-showroom .g-card b{font-size:11px}
-.g-showroom .g-card .g-swatch{width:26px;height:24px;grid-row:span 2;border-radius:5px}
-.g-showroom .g-card .g-swatch img{width:22px}
-.g-showroom .g-specs{right:max(12px,env(safe-area-inset-right));top:auto;bottom:max(80px,calc(74px + env(safe-area-inset-bottom)));transform:none;min-height:0;max-height:calc(100dvh - 146px - env(safe-area-inset-top));width:clamp(204px,29vw,252px);padding:10px;overflow:auto;backdrop-filter:none}
-.g-showroom .g-badge,.g-showroom .g-specs dl{display:none}
-.g-showroom .g-specs strong{font-size:17px;line-height:1.2;margin:0 0 9px}
-.g-showroom .g-spec-actions{grid-template-columns:44px 1fr;gap:5px}
-.g-showroom .g-spec-actions button{min-width:0;padding:0 6px;height:40px;min-height:40px;font-size:10px;gap:6px}
-.g-showroom .g-rev span{display:none}
-.g-showroom .g-specs:has(.g-custom){top:max(60px,env(safe-area-inset-top));max-height:none}
-.g-showroom .g-specs:has(.g-custom) .g-drive,.g-showroom .g-specs:has(.g-custom) strong{display:none}
-.g-showroom .g-custom{margin:6px 0 0;padding-top:4px;overscroll-behavior:contain}
-.g-showroom .g-top small{display:none}
-.g-showroom .g-top h2{font-size:18px}
-.g-showroom .g-top{gap:7px;top:max(8px,env(safe-area-inset-top))}
-.g-showroom .g-angles{gap:1px}
-.g-showroom .g-angles button{height:39px;padding:0 9px;font-size:11px;min-height:0}
-body.playing .hud *{backdrop-filter:none!important}
+.aaa-home {
+  --gold: #e4c396;
+  --gold-hi: #ffe7bd;
 }
-@media(orientation:portrait) and (max-width:700px){
-.home.salon.aaa-home .aaa-title{width:68vw!important;margin:0!important;top:18%!important;left:16vw!important}
-.home.salon.aaa-home nav.aaa-rail{grid-template-columns:repeat(2,minmax(0,1fr));bottom:calc(var(--bottom) + 49px)!important}
-.aaa-rail:not(.has-save) [data-act="mode-0"]{grid-column:span 1}
-.aaa-rail:not(.has-save) .gold{grid-column:span 1}
-.home.salon.aaa-home nav.aaa-rail button.aaa-btn{height:48px!important;font-size:11px!important}
-.g-showroom .g-top h2,.g-showroom .g-card .g-swatch{display:none}
-.g-showroom .g-angles button{padding:0 5px;font-size:10px}
-.g-showroom .g-specs{left:4vw;right:4vw;width:auto;max-height:40dvh;bottom:calc(82px + env(safe-area-inset-bottom))}
-.g-showroom .g-specs:has(.g-custom){top:auto;max-height:48dvh}
-.g-showroom .g-spec-actions{grid-template-columns:44px 1fr 1fr}
-.g-showroom .g-drive{grid-column:span 1}
-.g-showroom .g-card{display:flex;flex-direction:column;justify-content:center}
+body.live .aaa-home:before {
+  display: block !important;
+  background:
+    linear-gradient(95deg, #070d16ea 0%, #080e1880 29%, transparent 60%),
+    linear-gradient(0deg, #040a14bb, transparent 28%, transparent 78%, #08101a60);
 }
-@media(max-height:345px) and (orientation:landscape){
-.aaa-home .aaa-title{width:176px!important}
-.home.salon.aaa-home nav.aaa-rail button.aaa-btn,.home.salon.aaa-home nav.aaa-rail button.aaa-btn.gold{height:39px!important;min-height:39px!important}
-.g-showroom .g-specs{padding:7px}
+.aaa-home .aaa-title {
+  width: min(35vw, 396px);
+  margin-bottom: clamp(20px, 4vh, 44px) !important;
+}
+.home.salon.aaa-home nav.aaa-rail {
+  width: clamp(264px, 24vw, 360px) !important;
+  gap: 7px !important;
+}
+.home.salon.aaa-home nav.aaa-rail button.aaa-btn {
+  border-radius: 9px !important;
+  border: 1px solid #ccdaef29 !important;
+  background: linear-gradient(105deg, #141d2aeb, #0d1723a8) !important;
+  box-shadow: none;
+  backdrop-filter: none;
+  height: clamp(40px, 5.35vh, 55px) !important;
+  min-height: 39px !important;
+  font:
+    650 12px/1 Inter,
+    sans-serif !important;
+  letter-spacing: 0.13em !important;
+  transition:
+    transform 0.2s,
+    filter 0.2s;
+}
+.home.salon.aaa-home nav.aaa-rail button.aaa-btn.gold {
+  background: linear-gradient(115deg, #ffedca, #e4c291 65%, #cda976) !important;
+  border-color: #fff0d3 !important;
+  height: clamp(49px, 6vh, 65px) !important;
+  font-weight: 820 !important;
+}
+.home.salon.aaa-home nav.aaa-rail button:hover {
+  transform: translateX(4px);
+  filter: brightness(1.16);
+}
+.aaa-hero-cars button {
+  min-height: 42px;
+  border-radius: 8px;
+  letter-spacing: 0.1em;
+}
+.g-showroom .g-specs {
+  border-radius: 13px;
+  overflow: auto;
+  max-height: calc(100dvh - 222px);
+  top: calc(50% - 24px);
+  transform: translateY(-50%);
+}
+.g-showroom .g-specs:has(.g-custom) dl {
+  display: none;
+}
+.g-showroom .g-spec-actions {
+  flex: none;
+}
+.g-showroom .g-custom {
+  overflow-y: auto;
+  min-height: 90px;
+  max-height: none;
+}
+.g-showroom .g-strip {
+  justify-content: center;
+}
+.g-showroom .g-strip-wrap {
+  width: max-content;
+  max-width: 94%;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+.g-showroom .g-card {
+  width: clamp(110px, 15vw, 185px);
+  flex: none;
+  border: 1px solid #fff2;
+}
+.g-showroom .g-card.active {
+  border-color: var(--gold, #e2bb82);
+}
+@media (max-width: 960px), (max-height: 600px) {
+  .aaa-home .aaa-title {
+    width: min(30vw, 230px) !important;
+    margin: 0 !important;
+  }
+  .home.salon.aaa-home nav.aaa-rail {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: auto !important;
+    bottom: calc(var(--bottom) + 35px) !important;
+    gap: 5px !important;
+  }
+  .home.salon.aaa-home nav.aaa-rail button.aaa-btn,
+  .home.salon.aaa-home nav.aaa-rail button.aaa-btn.gold {
+    width: 100% !important;
+    height: 42px !important;
+    min-height: 40px !important;
+    padding: 0 5px !important;
+    gap: 6px !important;
+    font-size: clamp(10px, 1.35vw, 12px) !important;
+    letter-spacing: 0.045em !important;
+    border-radius: 7px !important;
+    box-shadow: none;
+  }
+  .aaa-rail .gold {
+    grid-column: span 2;
+  }
+  .aaa-rail:not(.has-save) [data-act='mode-0'] {
+    grid-column: span 2;
+  }
+  .aaa-hero-cars,
+  .g-showroom .g-arrow,
+  .g-showroom .g-cats {
+    display: none !important;
+  }
+  .home.salon.aaa-home footer.aaa-footer {
+    display: flex !important;
+    position: fixed !important;
+    bottom: max(5px, env(safe-area-inset-bottom)) !important;
+    left: var(--side);
+    right: var(--right);
+    height: 37px !important;
+    min-height: 0;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .home.salon.aaa-home .aaa-footer .guide {
+    display: flex !important;
+  }
+  .home.salon.aaa-home footer.aaa-footer .guide button {
+    display: flex !important;
+    padding: 0 6px !important;
+    color: #fff;
+    font-size: 11px;
+  }
+  .home.salon.aaa-home .aaa-title h1 {
+    position: static !important;
+    transform: none !important;
+    filter: none !important;
+    animation: none !important;
+  }
+  .home.salon.aaa-home .aaa-title {
+    position: absolute !important;
+    top: 28% !important;
+    left: var(--side) !important;
+    filter: drop-shadow(0 4px 9px #000);
+  }
+  .home.salon.aaa-home .aaa-rail .aaa-btn {
+    flex-direction: row !important;
+  }
+  .aaa-home .aaa-footer .right-note {
+    display: none !important;
+  }
+  .aaa-home .aaa-footer .guide {
+    gap: 20px;
+  }
+  .aaa-home .aaa-footer button {
+    height: 32px !important;
+    min-height: 32px !important;
+  }
+  .g-showroom .g-strip-wrap {
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .g-showroom .g-strip {
+    gap: 5px;
+    padding: 4px;
+  }
+  .g-showroom .g-card {
+    width: min(28vw, 128px);
+    height: 54px;
+    display: grid;
+    grid-template-columns: auto auto;
+    place-content: center;
+    column-gap: 6px;
+    padding: 4px;
+  }
+  .g-showroom .g-card b {
+    font-size: 11px;
+  }
+  .g-showroom .g-card .g-swatch {
+    width: 26px;
+    height: 24px;
+    grid-row: span 2;
+    border-radius: 5px;
+  }
+  .g-showroom .g-card .g-swatch img {
+    width: 22px;
+  }
+  .g-showroom .g-specs {
+    right: max(12px, env(safe-area-inset-right));
+    top: auto;
+    bottom: max(80px, calc(74px + env(safe-area-inset-bottom)));
+    transform: none;
+    min-height: 0;
+    max-height: calc(100dvh - 146px - env(safe-area-inset-top));
+    width: clamp(204px, 29vw, 252px);
+    padding: 10px;
+    overflow: auto;
+    backdrop-filter: none;
+  }
+  .g-showroom .g-badge,
+  .g-showroom .g-specs dl {
+    display: none;
+  }
+  .g-showroom .g-specs strong {
+    font-size: 17px;
+    line-height: 1.2;
+    margin: 0 0 9px;
+  }
+  .g-showroom .g-spec-actions {
+    grid-template-columns: 44px 1fr;
+    gap: 5px;
+  }
+  .g-showroom .g-spec-actions button {
+    min-width: 0;
+    padding: 0 6px;
+    height: 40px;
+    min-height: 40px;
+    font-size: 10px;
+    gap: 6px;
+  }
+  .g-showroom .g-rev span {
+    display: none;
+  }
+  .g-showroom .g-specs:has(.g-custom) {
+    top: max(60px, env(safe-area-inset-top));
+    max-height: none;
+  }
+  .g-showroom .g-specs:has(.g-custom) .g-drive,
+  .g-showroom .g-specs:has(.g-custom) strong {
+    display: none;
+  }
+  .g-showroom .g-custom {
+    margin: 6px 0 0;
+    padding-top: 4px;
+    overscroll-behavior: contain;
+  }
+  .g-showroom .g-top small {
+    display: none;
+  }
+  .g-showroom .g-top h2 {
+    font-size: 18px;
+  }
+  .g-showroom .g-top {
+    gap: 7px;
+    top: max(8px, env(safe-area-inset-top));
+  }
+  .g-showroom .g-angles {
+    gap: 1px;
+  }
+  .g-showroom .g-angles button {
+    height: 39px;
+    padding: 0 9px;
+    font-size: 11px;
+    min-height: 0;
+  }
+  body.playing .hud * {
+    backdrop-filter: none !important;
+  }
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .home.salon.aaa-home .aaa-title {
+    width: 68vw !important;
+    margin: 0 !important;
+    top: 18% !important;
+    left: 16vw !important;
+  }
+  .home.salon.aaa-home nav.aaa-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    bottom: calc(var(--bottom) + 49px) !important;
+  }
+  .aaa-rail:not(.has-save) [data-act='mode-0'] {
+    grid-column: span 1;
+  }
+  .aaa-rail:not(.has-save) .gold {
+    grid-column: span 1;
+  }
+  .home.salon.aaa-home nav.aaa-rail button.aaa-btn {
+    height: 48px !important;
+    font-size: 11px !important;
+  }
+  .g-showroom .g-top h2,
+  .g-showroom .g-card .g-swatch {
+    display: none;
+  }
+  .g-showroom .g-angles button {
+    padding: 0 5px;
+    font-size: 10px;
+  }
+  .g-showroom .g-specs {
+    left: 4vw;
+    right: 4vw;
+    width: auto;
+    max-height: 40dvh;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+  .g-showroom .g-specs:has(.g-custom) {
+    top: auto;
+    max-height: 48dvh;
+  }
+  .g-showroom .g-spec-actions {
+    grid-template-columns: 44px 1fr 1fr;
+  }
+  .g-showroom .g-drive {
+    grid-column: span 1;
+  }
+  .g-showroom .g-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+@media (max-height: 345px) and (orientation: landscape) {
+  .aaa-home .aaa-title {
+    width: 176px !important;
+  }
+  .home.salon.aaa-home nav.aaa-rail button.aaa-btn,
+  .home.salon.aaa-home nav.aaa-rail button.aaa-btn.gold {
+    height: 39px !important;
+    min-height: 39px !important;
+  }
+  .g-showroom .g-specs {
+    padding: 7px;
+  }
 }

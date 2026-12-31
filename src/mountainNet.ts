@@ -25,9 +25,25 @@ export const TOLL_STATION = 13640
 // plus second station near Source Est (11480) and Station Olive (17300)
 export const GAS_STATIONS = [
   { s: 13290, side: -1 as const, d: -24, name: 'AURÉVOLT Fuel · Rivière', length: 68, depth: 36, yaw: 0 },
-  { s: 11480, side: -1 as const, d: -58.2, name: 'AURÉVOLT Fuel · Source Est', length: 58, depth: 34, yaw: 0 },
-  { s: 17300, side: -1 as const, d: -57.36, name: 'AURÉVOLT Fuel · Mont Olive', length: 58, depth: 34, yaw: 0 },
-  {s:28280,side:-1 as const,d:-48.89,name:'Aire du Bois',length:24,depth:12,yaw:0},
+  {
+    s: 11480,
+    side: -1 as const,
+    d: -58.2,
+    name: 'AURÉVOLT Fuel · Source Est',
+    length: 58,
+    depth: 34,
+    yaw: 0,
+  },
+  {
+    s: 17300,
+    side: -1 as const,
+    d: -57.36,
+    name: 'AURÉVOLT Fuel · Mont Olive',
+    length: 58,
+    depth: 34,
+    yaw: 0,
+  },
+  { s: 28280, side: -1 as const, d: -48.89, name: 'Aire du Bois', length: 24, depth: 12, yaw: 0 },
 ] as const
 
 export function tollBulge(s: number) {
@@ -294,18 +310,75 @@ export const MOUNTAIN_POIS: MountainPOI[] = [
 ]
 
 export const VILLAGE_HOUSES: VillageHouse[] = [
-  { id: 'hc-1', name: 'Chalet du Soleil', branchId: 'summit-village-west', sOff: 0.45, side: -1, style: 'chalet', stories: 2, driveLen: 7.5 },
-  { id: 'hc-2', name: 'Maison Roche', branchId: 'summit-village-west', sOff: 0.51, side: -1, style: 'stone', stories: 2, driveLen: 7.5 },
-  { id: 'hc-3', name: 'Refuge des Pins', branchId: 'summit-village-west', sOff: 0.57, side: -1, style: 'timber', stories: 1, driveLen: 7.5 },
-  { id: 'hc-4', name: 'Auberge du Col', branchId: 'hameau-upper-lane', sOff: 0.25, side: 1, style: 'balcony', stories: 2, driveLen: 7.5 },
-  { id: 'hc-5', name: 'Villa Alpine', branchId: 'hameau-upper-lane', sOff: 0.50, side: 1, style: 'stone', stories: 2, driveLen: 7.5 },
-  { id: 'hc-6', name: 'Cabane Fleur', branchId: 'hameau-upper-lane', sOff: 0.75, side: 1, style: 'chalet', stories: 1, driveLen: 7.5 },
+  {
+    id: 'hc-1',
+    name: 'Chalet du Soleil',
+    branchId: 'summit-village-west',
+    sOff: 0.45,
+    side: -1,
+    style: 'chalet',
+    stories: 2,
+    driveLen: 7.5,
+  },
+  {
+    id: 'hc-2',
+    name: 'Maison Roche',
+    branchId: 'summit-village-west',
+    sOff: 0.51,
+    side: -1,
+    style: 'stone',
+    stories: 2,
+    driveLen: 7.5,
+  },
+  {
+    id: 'hc-3',
+    name: 'Refuge des Pins',
+    branchId: 'summit-village-west',
+    sOff: 0.57,
+    side: -1,
+    style: 'timber',
+    stories: 1,
+    driveLen: 7.5,
+  },
+  {
+    id: 'hc-4',
+    name: 'Auberge du Col',
+    branchId: 'hameau-upper-lane',
+    sOff: 0.25,
+    side: 1,
+    style: 'balcony',
+    stories: 2,
+    driveLen: 7.5,
+  },
+  {
+    id: 'hc-5',
+    name: 'Villa Alpine',
+    branchId: 'hameau-upper-lane',
+    sOff: 0.5,
+    side: 1,
+    style: 'stone',
+    stories: 2,
+    driveLen: 7.5,
+  },
+  {
+    id: 'hc-6',
+    name: 'Cabane Fleur',
+    branchId: 'hameau-upper-lane',
+    sOff: 0.75,
+    side: 1,
+    style: 'chalet',
+    stories: 1,
+    driveLen: 7.5,
+  },
 ]
 
 // Helper: Catmull-Rom interpolation in (ds, dd, dy)
 function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
-  const t2 = t * t, t3 = t2 * t
-  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  const t2 = t * t,
+    t3 = t2 * t
+  return (
+    0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  )
 }
 
 export type BranchSample = {
@@ -326,7 +399,11 @@ for (const b of MOUNTAIN_BRANCHES) {
   if (b.openEnd) OPENINGS.push({ s: b.anchorS + last[0], side: b.openEnd === 'left' ? -1 : 1 })
 }
 // Also open left guardrail for the flagship Gas Station forecourt
-OPENINGS.push({ s: GAS_STATIONS[0].s - 22, side: -1 }, { s: GAS_STATIONS[0].s, side: -1 }, { s: GAS_STATIONS[0].s + 22, side: -1 })
+OPENINGS.push(
+  { s: GAS_STATIONS[0].s - 22, side: -1 },
+  { s: GAS_STATIONS[0].s, side: -1 },
+  { s: GAS_STATIONS[0].s + 22, side: -1 },
+)
 
 export function hasMountainExit(s: number, side: -1 | 1) {
   const u = ((s % 32000) + 32000) % 32000
@@ -360,26 +437,31 @@ export function sampleBranchSD(b: MountainRoadDef, t: number): { s: number; d: n
 }
 
 // The map uses the same sampled splines as the tyre contacts.
-export function branchOffset(id:string,s:number):number {
-  const u=((s%32000)+32000)%32000
-  const b=MOUNTAIN_BRANCHES.find(b=>b.id===id)
-  if(!b)return 0
-  if(u<b.anchorS+b.points[0][0]||u>b.anchorS+Math.max(...b.points.map(p=>p[0]))){
-    return b.openStart?0:branchOffset('summit-village-west',s)
+export function branchOffset(id: string, s: number): number {
+  const u = ((s % 32000) + 32000) % 32000
+  const b = MOUNTAIN_BRANCHES.find((b) => b.id === id)
+  if (!b) return 0
+  if (u < b.anchorS + b.points[0][0] || u > b.anchorS + Math.max(...b.points.map((p) => p[0]))) {
+    return b.openStart ? 0 : branchOffset('summit-village-west', s)
   }
-  let low=0,high=b.id==='eagle-ridge-rock'?5/6:1
-  for(let n=0;n<13;n++){
-    const t=(low+high)*.5
-    if(sampleBranchSD(b,t).s<u)low=t
-    else high=t
+  let low = 0,
+    high = b.id === 'eagle-ridge-rock' ? 5 / 6 : 1
+  for (let n = 0; n < 13; n++) {
+    const t = (low + high) * 0.5
+    if (sampleBranchSD(b, t).s < u) low = t
+    else high = t
   }
-  return sampleBranchSD(b,(low+high)*.5).d
+  return sampleBranchSD(b, (low + high) * 0.5).d
 }
 
 // Pre-sampled spatial grid in (s, d) space for ultra-fast O(1) queries at 120Hz physics & terrain meshing!
 type SegSD = {
-  s0: number; d0: number; dy0: number
-  s1: number; d1: number; dy1: number
+  s0: number
+  d0: number
+  dy0: number
+  s1: number
+  d1: number
+  dy1: number
   len2: number
   hw: number
   surface: MountainRoadDef['surface']
@@ -399,8 +481,12 @@ for (const b of MOUNTAIN_BRANCHES) {
     const ds = cur.s - prev.s
     const dd = cur.d - prev.d
     const seg: SegSD = {
-      s0: prev.s, d0: prev.d, dy0: prev.dy,
-      s1: cur.s, d1: cur.d, dy1: cur.dy,
+      s0: prev.s,
+      d0: prev.d,
+      dy0: prev.dy,
+      s1: cur.s,
+      d1: cur.d,
+      dy1: cur.dy,
       len2: ds * ds + dd * dd || 1,
       hw: b.halfWidth,
       surface: b.surface,
@@ -449,7 +535,7 @@ export function queryMountainSD(s: number, d: number, maxReach = 20): MountainHi
     const t = Math.max(0, Math.min(1, ((u - seg.s0) * ds + (d - seg.d0) * dd) / seg.len2))
     const ps = seg.s0 + ds * t
     const pd = seg.d0 + dd * t
-    const dist = (u-ps)**2+(d-pd)**2
+    const dist = (u - ps) ** 2 + (d - pd) ** 2
     if (dist < bestDist) {
       bestDist = dist
       best = seg

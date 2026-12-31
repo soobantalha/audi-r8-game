@@ -6,6 +6,9 @@ import { district } from '../src/places'
 import { buildSection, size } from '../src/land'
 
 test('posted limits follow the route zones and every sign sits on a transition', () => {
+  assert.equal(limitAt(TOLL), 30)
+  assert.equal(limitAt(TOLL - 129), 60)
+  assert.equal(limitAt(TOLL + 129), 60)
   assert.equal(limitAt(6400), 50)
   assert.equal(limitAt(18500), 90)
   assert.equal(limitAt(3310), 60)

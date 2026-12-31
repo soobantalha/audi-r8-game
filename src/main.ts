@@ -1,6 +1,6 @@
 import { ramp, trail } from './network'
 import { SPECS as models } from './vehicle'
-import { villagePlateau } from './mountainNet'
+import { villagePlateau, GAS_STATIONS } from './mountainNet'
 import { closeDirectory, showDirectory } from './destinations'
 import {
   activeHome,
@@ -897,12 +897,14 @@ function updateHUD() {
   if (limit) {
     const detour = trail(car.s) && Math.abs(car.d - trail(car.s)) < 3
     const slip = ramp(car.s) && Math.abs(car.d - ramp(car.s)) < 4
-    limit.textContent =
-      car.surface === 'sand'
-        ? 'SAND'
-        : detour
-          ? 'TRAIL'
-          : 'LIMIT ' + (slip ? 60 : onLane(car.s, car.d) ? 30 : limitAt(car.s))
+    const atStation = GAS_STATIONS.some(st => Math.abs(local(car.s) - st.s) < st.length / 2 && Math.abs(car.d - st.d) < st.depth / 2)
+    if (car.surface === 'sand') limit.textContent = 'SAND'
+    else if (atStation) limit.textContent = 'FUEL'
+    else if (villagePlateau(car.s, car.d) || car.surface === 'stone') limit.textContent = 'LIMIT 20'
+    else if (slip) limit.textContent = 'LIMIT 60'
+    else if (onLane(car.s,car.d)) limit.textContent = 'LIMIT 30'
+    else if (detour || !['asphalt','snow'].includes(car.surface)) limit.textContent = 'TRAIL'
+    else limit.textContent = 'LIMIT ' + limitAt(car.s)
   }
   $('#count').textContent = countdown ? String(Math.ceil(countdown)) : ''
   document.querySelector('[data-act=leftSignal]')?.classList.toggle('active', sim.indicator === 1)

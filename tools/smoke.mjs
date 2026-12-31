@@ -51,7 +51,9 @@ try {
     timeout: 60000,
   })
   await p.waitForSelector('#boot', { state: 'detached' })
-  await shot('home')
+  await p.waitForSelector('.home')
+  await p.waitForSelector('body.live')
+  await shot('home', 1300)
   if (mobile) {
     await p.setViewportSize({ width: 390, height: 844 })
     await shot('portrait')

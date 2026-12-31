@@ -441,7 +441,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
     const W = 8.4 + (hi % 2) * 1.4
     const L = 10.6 + (hi % 3) * 1.5
     // Stone foundation terrace anchored deeply into hillside + accessible gravel driveway connecting cleanly to road
-    addLocal('pavers', -side * (vh.driveLen * 0.5 + 0.5), 0.01, 0, vh.driveLen + 3.2, 0.16, 6.4)
+    addLocal('pavers', -side * (vh.driveLen * 0.5 + 1.1), -0.077, 0, vh.driveLen + 4.4, 0.16, 6.4)
     addLocal('masonry', 0, -2.5, 0, W + 0.6, 5.9, L + 0.6)
     addLocal(wallMat, 0, H * 0.5 + 0.25, 0, W, H, L)
     if (vh.stories === 2) {
@@ -489,7 +489,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
     }
     if (hi === 0 || hi===5) {
       const carP = road(lap + pt.s+2.1, pt.d + side * (vh.driveLen * .84))
-      prop('tourer', carP.x, groundY + 0.09, carP.z, -carP.a + (side > 0 ? Math.PI : 0), 1, 1, 1, 0, 0)
+      prop('tourer', carP.x, groundY + 0.003, carP.z, -carP.a + (side > 0 ? Math.PI : 0), 1, 1, 1, 0, 0)
     }
     // Window frames and shutters on the two elevations seen on approach.
     for(const end of [-1,1]){

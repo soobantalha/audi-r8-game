@@ -2,7 +2,7 @@
 
 /* ---------- Landing ---------- */
 #art {
-  background-image: url('/grand-tour.webp');
+  background-image: url('/bonnet.svg'), url('/grand-tour.webp');
   background-size: cover;
   background-position: 66% 50%;
   filter: saturate(0.94) contrast(1.05);

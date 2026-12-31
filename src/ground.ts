@@ -1,4 +1,4 @@
-import { branchGrade,plazaWidth } from './grading'
+import { branchGrade, plazaWidth } from './grading'
 import { terrainHeight } from './terrain'
 import { gasForecourt, hasMountainExit, queryMountainSD, tollBulge, villagePlateau } from './mountainNet'
 import {
@@ -23,7 +23,7 @@ export function surfaceAt(s: number, d: number) {
     return !tunnel(s) && isSnow(s) > 0.65 ? 'snow' : 'asphalt'
   if (tollBulge(s) > 0.05 && Math.abs(d) < 15.5) return 'asphalt'
   if (gasForecourt(s) > 0.05 && d < 0 && d > -42) return 'stone'
-  if (d>w && d<62 && meadow(s)>.7) return d<w+1.3?'gravel':'grass'
+  if (d > w && d < 62 && meadow(s) > 0.7) return d < w + 1.3 ? 'gravel' : 'grass'
   if (d > 5.6 && beachAccess(s)) return 'sand'
   const b = spur(s),
     r = ramp(s),
@@ -54,12 +54,12 @@ export function heightAt(s: number, d: number) {
     (ramp(s) && Math.abs(d - ramp(s)) < 4)
   )
     return p.y
-  if (tollBulge(s) > 0.05 && Math.abs(d) < plazaWidth(s,tollBulge(s))) return p.y + 0.02
-  if (gasForecourt(s) > 0.05 && d < 0 && d > -w-38*gasForecourt(s)) return p.y + 0.02
+  if (tollBulge(s) > 0.05 && Math.abs(d) < plazaWidth(s, tollBulge(s))) return p.y + 0.02
+  if (gasForecourt(s) > 0.05 && d < 0 && d > -w - 38 * gasForecourt(s)) return p.y + 0.02
   const mt = queryMountainSD(s, d, 16)
-  if (mt && mt.dist < mt.hw + 2.5) return branchGrade(s,d,mt.dy)+.026
+  if (mt && mt.dist < mt.hw + 2.5) return branchGrade(s, d, mt.dy) + 0.026
   const plat = villagePlateau(s, d)
-  if (plat && plat.blend > 0.5) return branchGrade(s,d,plat.dy)-.10
+  if (plat && plat.blend > 0.5) return branchGrade(s, d, plat.dy) - 0.033
   if (d > 0 && beachAccess(s)) return p.y + (Math.abs(d - sandRoute(s)) < 2.46 ? 0.013 : -0.1)
   if (d > 0 && turnout(s) && d < w + turnout(s) + 1.65) return p.y + 0.015
   const t = trail(s)
@@ -81,11 +81,12 @@ export function fixedBarrier(s: number, d: number, prior: number) {
     u = local(s)
   if (tunnel(s)) return Math.abs(d) > w + 0.58
   // Raised islands are 4.7 m apart. All six channels remain accessible.
-  if(Math.abs(u-13640)<14.5 && Math.abs(d)<15.5 && Math.abs(d-4.7*Math.round(d/4.7))<1.42)return true
-  if(Math.abs(d)>w-.4){
-    const mt=queryMountainSD(s,d,7)
-    if(mt&&mt.dist<mt.hw+2.2)return false
-    if(villagePlateau(s,d))return false
+  if (Math.abs(u - 13640) < 14.5 && Math.abs(d) < 15.5 && Math.abs(d - 4.7 * Math.round(d / 4.7)) < 1.42)
+    return true
+  if (Math.abs(d) > w - 0.4) {
+    const mt = queryMountainSD(s, d, 7)
+    if (mt && mt.dist < mt.hw + 2.2) return false
+    if (villagePlateau(s, d)) return false
   }
   if (b && d > 0 && b < 11) return d > Math.max(w + 0.6, b + 2.88)
   if (b > 10.4 && d > b * 0.5) return Math.abs(d - b) > 2.9
@@ -94,9 +95,9 @@ export function fixedBarrier(s: number, d: number, prior: number) {
   if (elevated(s) && d < 0) return d < -w - 0.58
   if (bridge(s)) return Math.abs(d) > w - 0.06
   if (u > 1760 && u < 4600 && d < -w - 0.58 && !hasMountainExit(s, -1)) return true
-  if (d>0 && meadow(s)>.7) return false
+  if (d > 0 && meadow(s) > 0.7) return false
   if (d > 0 && beachAccess(s)) return d > strand(s) - 1.15
-  if (tollBulge(s) > 0.05) return Math.abs(d) > plazaWidth(s,tollBulge(s))+.35
+  if (tollBulge(s) > 0.05) return Math.abs(d) > plazaWidth(s, tollBulge(s)) + 0.35
   if (gasForecourt(s) > 0.05 && d < 0) return false
   const edge = w + 1.55
   if (d < -edge + 0.92 && hasMountainExit(s, -1)) return false

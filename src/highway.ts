@@ -10,6 +10,9 @@ export const SIGNALS = [5930, 7850, 11370, 14090, 16970, 19210, 21770, 24650, 27
 // Posted speed limit in km/h for every part of the route.
 export function limitAt(s: number) {
   const u = wrap(s)
+  const plazaDistance = Math.abs(u - TOLL)
+  if (plazaDistance < 82) return 30
+  if (plazaDistance < 185) return 60
   if (freeway(u) > 0.8 || express(u) > 0.8) return 110
   if (district(u)) return 50
   if (isSnow(u) > 0.25) return 60

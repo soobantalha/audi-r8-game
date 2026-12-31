@@ -4,7 +4,7 @@
 
 **Start Game** joins the riverside motorway about 575 m before the toll. **Free Roam** starts in Val Fleuri. Both entrances lead into the same world.
 
-Drive the Audi R8, Toyota Fortuner, or Land Rover Defender 130 on a 32 km through route from the Alps to Rivière Claire, the coast and the forest, plus 10 interconnected mountain off-road branches leading to viewpoints, camps, muddy forest tracks and the mountain-top village **Hameau des Cimes**. Its profile repeats beyond the last station. Eleven village and city branches are each about 1.1 km long. For secondary routes, take the fork over Lake Serein, the Échangeur des Aigles bypass or a signed forest track. The road network is longer than the main route.
+Drive the AURÉVOLT Véloce V10, Altis or Montclair 130 on a 32 km through route from the Alps to Rivière Claire, the coast and the forest, plus 10 interconnected mountain off-road branches leading to viewpoints, camps, muddy forest tracks and the mountain-top village **Hameau des Cimes**. Its profile repeats beyond the last station. Eleven village and city branches are each about 1.1 km long. For secondary routes, take the fork over Lake Serein, the Échangeur des Aigles bypass or a signed forest track. The road network is longer than the main route.
 
 **Open World** starts on the village road in Val Fleuri. Follow the first uphill fork to Chalet Lumière or follow the village street back onto the highway. Keep driving for the high pass, river valley and seaside. The 22 named houses each have a climbing driveway, a level courtyard and another exit onto the village road. Pull over anywhere in the courtyard and drive off whenever you like. Buildings are exteriors.
 
@@ -12,7 +12,9 @@ Every lap also has **Péage de la Rivière** (using the 6-lane toll plaza model 
 
 At **Échangeur des Aigles**, the previously added overpass/interchange GLB has been removed while preserving the smooth lower two-way bypass on solid terrain. At **Port Lumière**, turn off the six-lane expressway to find a hotel, shopping arcade, service workshop, café and restaurant. The buildings have exterior access and parking.
 
-In **Garage → Vehicle**, select **Audi R8**, **Toyota Fortuner**, or **Land Rover Defender 130**. All three have body paint, glass tint, lights and plate settings, custom specs, sound preview and surface-reactive physics. The R8 also has rim, brake, leather and wheel options. Use **H** or tap the horn. The custom sound is synthesized.
+In **Garage**, select **Véloce V10** (R8), **Altis** (Fortuner) or **Montclair 130** (Defender). Your existing car and paint remain in your saved profile. The Montclair driving camera sits on the left. Use **H** or tap the horn. For a hill drive, choose **Village** on the World Map. For the service area choose **Fuel**, pull up under the canopy and stop to refuel.
+
+Engine loops and horns blend licensed field recordings with Web Audio synthesis. The Véloce blends two R8 engine loops. The Altis uses a Hilux diesel and the Montclair uses a Grand Cherokee. Both SUVs use separate Camry horn recordings. Full attribution and processing details are in [the credits](public/ALPINE-CREDITS.txt). Sand rolling noise is muted.
 
 Try searching the map for these places.
 
@@ -82,9 +84,9 @@ In **Garage**, select an angle or drag to orbit. Change body colour and finish, 
 
 | Files | Purpose |
 | --- | --- |
-| src/main.ts, src/ui.ts, src/style.css, src/salon.css, src/premium.css | Screens, input, scoring, controls and the premium HUD and landing style |
+| src/main.ts, src/ui.ts, src/style.css, src/salon.css, src/premium.css, src/edition.css | Screens, input, scoring, controls and the premium HUD and landing style |
 | src/highway.ts, src/traffic.ts, src/fleet.ts | Toll plaza, signals, speed limit signs, speed cameras and the mixed traffic fleet |
-| src/car.ts, src/vehicle.ts, src/ground.ts, src/network.ts | Vehicle rig, materials and dynamics for the R8 and the Toyota Fortuner |
+| src/car.ts, src/vehicle.ts, src/ground.ts, src/network.ts | Vehicle rigs, materials, terrain contact and dynamics for the three playable cars |
 | src/fx.ts | Shared sun uniforms, procedural shader noise, leaf translucency and surface weathering |
 | src/route.ts, src/map.ts, src/land.ts, src/world.ts, src/terrain.ts, src/foliage.ts | Road coordinates, map, terrain, scenery and traffic |
 | src/render.ts, src/clouds.ts, src/foothills.ts, src/reflections.ts, worker modules | Cameras, garage, lighting, clouds, weather and photo effects |
@@ -93,6 +95,8 @@ In **Garage**, select an angle or drag to orbit. Change body colour and finish, 
 | public/car/fortuner.glb, public/car/defender.glb | Optimised copies of the owner-supplied Toyota Fortuner and Land Rover Defender 130 |
 | public/models/toll_plaza.glb, public/models/gas_station.glb | Optimised copies of the owner-supplied toll plaza and gas station environments |
 | tools/user-assets.mjs, tools/integrate-downloads.mjs, tools/trail-assets.ps1, tools/inspect-assets.mjs | Reduce triangles, convert textures to WebP and compress supplied models |
+
+Run `node tools/road-lod.mjs` after changing the full resolution Fortuner, plaza or station files. The smaller driving variants ship alongside the detailed models. See `src/grading.ts` for the shared road and terrain elevations and `src/mountainNet.ts` for the routes to the summit.
 
 Run `node tools/traffic.mjs` to regenerate the smaller shared vehicle model for parked cars and traffic from the playable car. The playable vehicle is included. Rebuild from the matching 167-group source with `npm run car -- "path/to/r8.obj"`. Keep the grille, trim and aluminium images in public/car/r8.textures. The converter assigns material groups and pivots using that specific hierarchy. Other exports require rig mapping. The game does not import arbitrary FBX, Blender or OBJ files at runtime.
 
@@ -120,6 +124,8 @@ node tools/gameplay.mjs
 `npm test` also checks the posted limits, sign placement, toll furniture, camera and signal stations and the signal cycle.
 
 These checks use isolated profiles. Mobile tests emulate touch and phone dimensions in Chromium. The gameplay test imports final-checkpoint fixtures to verify scoring. The physics tests drive two complete stretches and both directions of the spur.
+
+Use `node --import tsx tools/circuit.ts` to simulate a complete 32 km drive with the Montclair and streamed static collisions. The check fails if the vehicle leaves the carriageway, gets stuck or hits a static obstacle.
 
 Run `node --import tsx tools/tour.mjs` to drive from saved positions across several regions, or `node --import tsx tools/open-world.mjs` for touch search, travel, navigation and save migration. The physics tests steer through the villages, all 22 private drives in both directions, 28 public parking areas and eight scenic pull-offs.
 
