@@ -368,7 +368,7 @@ export const about = () =>
         <article><h4>Graphics &amp; Performance</h4><p>Adaptive dynamic resolution, worker-based terrain &amp; road streaming, GPU instancing, quality presets from Battery Saver to Ultra, and lightweight mobile resource packs.</p></article>
         <article><h4>Privacy &amp; Data</h4><p>No account required. Names, settings and progress stay locally in <code>localStorage</code>; Photo Mode snapshots stay in IndexedDB. Reset anytime inside Profile.</p></article>
         <article><h4>Terms of Use</h4><p>Provided &ldquo;as is&rdquo; for personal, non-commercial play. Third-party models, panoramas and audio remain under their respective licences.</p></article>
-        <article><h4>Contact &amp; Support</h4><p>Email: <a href="mailto:soobantalhatechnologies@gmail.com">soobantalhatechnologies@gmail.com</a> · Source: <a href="https://github.com/soobantalha/audi-r8-game" target="_blank" rel="noopener noreferrer">github.com/soobantalha/audi-r8-game ↗</a></p></article>
+        <article><h4>Contact &amp; Support</h4><p>Email: <a href="mailto:soobantalhatechnologies@gmail.com">soobantalhatechnologies@gmail.com</a><br>Instagram: <a href="https://www.instagram.com/developer_sooban/" target="_blank" rel="noopener noreferrer">@developer_sooban ↗</a> · <a href="https://www.instagram.com/soobantalha.technologies/" target="_blank" rel="noopener noreferrer">@soobantalha.technologies ↗</a></p></article>
       </div>
       <div class="actions">${btn('garage', 'Open Garage', 'Warehouse')}${btn('map', 'World Map', 'Map')}${btn('credits', 'Licenses &amp; Attributions', 'Info', 'primary')}</div>
     </div>`,
