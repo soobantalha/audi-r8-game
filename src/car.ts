@@ -79,6 +79,13 @@ export class Car {
     clearcoat: 1,
     clearcoatRoughness: 0.105,
   })
+  fPaint = new T.MeshPhysicalMaterial({
+    metalness: 0.34,
+    roughness: 0.34,
+    clearcoat: 0.52,
+    clearcoatRoughness: 0.26,
+    envMapIntensity: 0.85,
+  })
   rim = mat('#393939', 0.73, 0.31)
   caliper = mat('#e92419', 0.4, 0.4)
   leather = mat('#81312b')
@@ -269,8 +276,7 @@ export class Car {
     logo.colorSpace=T.SRGBColorSpace
     logo.anisotropy=4
     const emblem=new T.MeshBasicMaterial({map:logo,transparent:true,alphaTest:.3,toneMapped:false})
-    const black=mat('#0e131b',.62,.3)
-    // Fit the faceplate to the visible body at each grille / tailgate station.
+    // Subtle OEM-scale emblem fitting cleanly on each grille/tailgate without oversizing
     for(const [index,shell] of [this.r8,this.fortuner,this.defender].entries()){
       shell.updateWorldMatrix(true,true)
       const parts:T.Mesh[]=[]
@@ -280,16 +286,10 @@ export class Car {
         const ray=new T.Raycaster(new T.Vector3(0,y,sign*4),new T.Vector3(0,0,-sign))
         const surface=ray.intersectObjects(parts,false).find(h=>h.distance<2.2)
         if(!surface)continue
-        const z=surface.point.z+sign*.012,w=[.22,.236,.25][index]
-        const width=index===1&&sign<0?.226:index===0?.173:.185
-        if(index===1 || index===0&&sign>0){
-          const back=new T.Mesh(new T.CylinderGeometry(.5,.5,.024,24).rotateX(Math.PI/2),black)
-          back.position.set(0,y,z)
-          back.scale.set(w,index===1&&sign<0?.165:.123,1)
-          shell.add(back)
-        }
+        const z=surface.point.z+sign*.01
+        const width=index===1?(sign<0?.112:.092):index===0?.095:.102
         const crest=new T.Mesh(new T.PlaneGeometry(width,width*.84),emblem)
-        crest.position.set(0,y,z+sign*.017)
+        crest.position.set(0,y,z+sign*.008)
         crest.rotation.y=sign<0?Math.PI:0
         shell.add(crest)
       }
@@ -298,16 +298,16 @@ export class Car {
       const crest = new T.Mesh(new T.PlaneGeometry(w,w*.84),emblem)
       crest.position.set(x,y,z)
       crest.rotation.x=-.25
-      const boss = new T.Mesh(new T.CircleGeometry(w*.68,32),new T.MeshBasicMaterial({color:'#121a23'}))
+      const boss = new T.Mesh(new T.CircleGeometry(w*.62,24),new T.MeshBasicMaterial({color:'#121820'}))
       boss.position.set(x,y,z-.002)
       boss.rotation.copy(crest.rotation)
       boss.scale.y=.86
       part.add(boss,crest)
     }
-    cabinBadge(this.steering,0,0,.105,.072)
+    cabinBadge(this.steering,0,0,.105,.042)
     const wheel=this.dashboard.find(item=>item.name==='STEER_HR')
-    if(wheel)cabinBadge(wheel.pivot,0,.041,.064,.074)
-    cabinBadge(this.defender,-.438,1.278,-.375,.074)
+    if(wheel)cabinBadge(wheel.pivot,0,.041,.064,.04)
+    cabinBadge(this.defender,-.438,1.278,-.375,.038)
     // Passenger dash trim follows the sloping edge of the moulded inset.
     const plaque=canvasMap(1024,184)
     const trim=plaque.ctx
@@ -464,7 +464,7 @@ export class Car {
     scene.traverse((o) => {
       if (!(o instanceof T.Mesh)) return
       const m = o.material as T.MeshStandardMaterial
-      if (m.name === 'body' || m.name === 'carpaint') o.material = this.paint
+      if (m.name === 'body' || m.name === 'carpaint') o.material = this.fPaint
       else if (m.name === 'windows_glass') o.material = this.glass
       else if (m.name === 'r_glass') {
         m.depthWrite = false
@@ -536,6 +536,11 @@ export class Car {
     this.fortuner.visible = fort
     this.defender.visible = def
     this.paint.color.set(c.paint)
+    this.fPaint.color.set(c.paint)
+    this.fPaint.roughness = [0.34, 0.72, 0.42, 0.16][c.finish] ?? 0.34
+    this.fPaint.clearcoat = [0.54, 0.04, 0.32, 0.92][c.finish] ?? 0.54
+    this.fPaint.clearcoatRoughness = [0.24, 0.55, 0.32, 0.1][c.finish] ?? 0.24
+    this.fPaint.metalness = [0.32, 0.14, 0.28, 0.85][c.finish] ?? 0.32
     if (this.dPaint) {
       this.dPaint.color.set(c.paint)
       this.dPaint.roughness = [0.245, 0.67, 0.29, 0.11][c.finish] ?? 0.2

@@ -50,8 +50,8 @@ export const bindings = {
   horn: 'KeyH',
 }
 export const stock = {
-  model: 0,
-  paint: '#b4beca',
+  model: 2,
+  paint: '#8e897f',
   finish: 0,
   wheels: 0,
   rims: '#43474a',

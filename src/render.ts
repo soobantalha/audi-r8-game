@@ -30,23 +30,22 @@ export const photoDefault = {
 export type View = 'drive' | 'garage' | 'photo' | 'hero'
 const up = new T.Vector3(0, 1, 0)
 function studio() {
-  // Luxury architectural showroom matching the dark-walnut, brushed-brass & circular halo motif!
+  // Luxury architectural showroom: obsidian basalt floor, warm walnut slats & champagne-brass halo
   const g = new T.Group(),
-    floor = mat('#1d2024', 0.55, 0.22),
-    wood = mat('#593b25', 0.08, 0.62),
+    floor = mat('#111317', 0.45, 0.24),
+    wood = mat('#3c291b', 0.08, 0.68),
     gold = new T.MeshStandardMaterial({
-      color: '#e5c188',
+      color: '#e7be7c',
       emissive: '#d8aa64',
-      emissiveIntensity: 0.35,
-      metalness: 0.88,
-      roughness: 0.26,
+      emissiveIntensity: 0.42,
+      metalness: 0.9,
+      roughness: 0.22,
     }),
     tube = new T.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false })
-  box(g, floor, 40, 0.2, 40, 0, -0.11, 0)
-  box(g, mat('#15171a', 0.2, 0.5), 40, 0.14, 40, 0, 6.2, 0)
-  // Curved cylindrical wood-slat & dark-glass showroom backdrop
+  box(g, floor, 42, 0.2, 42, 0, -0.11, 0)
+  box(g, mat('#0d0f12', 0.2, 0.55), 42, 0.14, 42, 0, 6.2, 0)
   const wallGeo = new T.CylinderGeometry(14.5, 14.5, 6.3, 48, 1, true)
-  const wallMesh = new T.Mesh(wallGeo, new T.MeshStandardMaterial({ color: '#22201d', roughness: 0.55, metalness: 0.2, side: T.BackSide }))
+  const wallMesh = new T.Mesh(wallGeo, new T.MeshStandardMaterial({ color: '#141312', roughness: 0.62, metalness: 0.18, side: T.BackSide }))
   wallMesh.position.y = 3.1
   g.add(wallMesh)
   for (let i = 0; i < 42; i++) {
@@ -54,21 +53,20 @@ function studio() {
     const slat = box(g, i % 6 === 0 ? gold : wood, 0.12, 6.2, 0.24, Math.cos(a) * 14.1, 3.1, Math.sin(a) * 14.1)
     slat.rotation.y = -a + Math.PI / 2
   }
-  // Glowing circular halo ceiling + floor pedestal turntable ring!
-  const halo = new T.Mesh(new T.TorusGeometry(4.4, 0.09, 12, 64), tube)
+  const halo = new T.Mesh(new T.TorusGeometry(4.4, 0.085, 12, 64), tube)
   halo.rotation.x = Math.PI / 2
   halo.position.y = 5.92
   g.add(halo)
-  const innerHalo = new T.Mesh(new T.TorusGeometry(2.6, 0.055, 10, 64), tube)
+  const innerHalo = new T.Mesh(new T.TorusGeometry(2.6, 0.05, 10, 64), tube)
   innerHalo.rotation.x = Math.PI / 2
   innerHalo.position.y = 5.94
   g.add(innerHalo)
-  const ring = new T.Mesh(new T.TorusGeometry(3.45, 0.045, 10, 72), tube)
+  const ring = new T.Mesh(new T.TorusGeometry(3.45, 0.048, 10, 72), gold)
   ring.rotation.x = Math.PI / 2
-  ring.position.y = 0.02
+  ring.position.y = 0.024
   g.add(ring)
-  const ped = new T.Mesh(new T.CylinderGeometry(3.4, 3.55, 0.06, 64), mat('#26292e', 0.65, 0.2))
-  ped.position.y = -0.028
+  const ped = new T.Mesh(new T.CylinderGeometry(3.42, 3.58, 0.055, 64), mat('#171a20', 0.52, 0.22))
+  ped.position.y = -0.024
   g.add(ped)
   // Rear wall AURÉVOLT DRIVE brass plaque
   const plaque = canvasMap(768, 256)
@@ -102,16 +100,16 @@ function studio() {
   const mirror = new Reflector(new T.PlaneGeometry(28, 28), {
     textureHeight: 512,
     textureWidth: 512,
-    color: 0x22201d,
+    color: 0x16181c,
     clipBias: 0.001,
   })
   mirror.rotation.x = -Math.PI / 2
   mirror.position.y = -0.002
   g.add(mirror)
-  // Dark warm basalt surround ring framing the illuminated turntable
+  // Dark obsidian basalt surround ring framing the illuminated turntable
   const darkCap = new T.Mesh(
     new T.RingGeometry(3.48, 16, 64),
-    new T.MeshStandardMaterial({ color: '#181613', roughness: 0.28, metalness: 0.35 }),
+    new T.MeshStandardMaterial({ color: '#0d0f12', roughness: 0.24, metalness: 0.42 }),
   )
   darkCap.rotation.x = -Math.PI / 2
   darkCap.position.y = 0.004

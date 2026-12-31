@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#080a0d" />
+    <title>Play · AURÉVOLT DRIVE — SOOBAN TALHA TECHNOLOGIES</title>
+    <link rel="icon" href="./crest.svg" />
+    <style>
+      body {
+        margin: 0;
+        background: #080a0d;
+        color: #f4f6f9;
+        overflow: hidden;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        font: 700 12px Arial;
+        letter-spacing: 3px;
+        background: #080a0d;
+        z-index: 9999;
+      }
+    </style>
+  </head>
+  <body>
+    <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+      <defs>
+        <clipPath id="st-cut" clipPathUnits="objectBoundingBox">
+          <path d="M.37 .275 L.77 .271 .711 .34 .65 .34 .646 .478 .582 .543 .582 .34 .386 .34 C.334 .342 .332 .393 .385 .393 L.468 .393 Q.571 .398 .571 .475 L.567 .565 .503 .636 .504 .488 Q.503 .457 .461 .457 L.372 .457 C.239 .458 .234 .288 .37 .275 M.292 .474 .418 .474 .49 .546 .49 .68 Z"/>
+        </clipPath>
+      </defs>
+    </svg>
+    <div id="art"></div>
+    <canvas id="scene" aria-label="AURÉVOLT DRIVE"></canvas>
+    <canvas id="glass"></canvas>
+    <div id="ui"></div>
+    <div id="boot">
+      <img class="insignia" alt="" src="./crest.svg" />
+      <img class="reveal" src="./aurevolt.svg" alt="AURÉVOLT DRIVE" />
+      <span>SOOBAN TALHA TECHNOLOGIES</span>
+      <progress value="7" max="100"></progress>
+      <small>Loading 3D World…</small>
+    </div>
+    <div role="status" id="notice"></div>
+    <script type="module" src="/src/play.ts"></script>
+  </body>
+</html>

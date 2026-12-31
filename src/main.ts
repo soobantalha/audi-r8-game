@@ -1,4 +1,5 @@
 import { ramp, trail } from './network'
+import { installErrorRadar, track } from './analytics'
 import { SPECS as models } from './vehicle'
 import { villagePlateau, GAS_STATIONS } from './mountainNet'
 import { closeDirectory, showDirectory } from './destinations'
@@ -422,7 +423,7 @@ function act(action: string) {
     case 'resetOnb':
       d.setup = false
       save()
-      location.reload()
+      location.href = './index.html'
       break
     case 'rev':
       audio.revPreview(d.car.model)
@@ -439,11 +440,16 @@ function act(action: string) {
         render()
         audio.revPreview(m)
         setNotice(models[m].name)
+        track({ type: 'car', name: d.name, car: models[m].name, mode: modes[mode()].name })
       }
       break
     }
     case 'gcat':
       UI.setGarageCat(arg)
+      render()
+      break
+    case 'stab':
+      UI.setSettingsTab(arg)
       render()
       break
     case 'gcustom':
@@ -1278,7 +1284,47 @@ async function start() {
     sceneReady = true
     if (boot.isConnected) status(100, 'Ready')
     render()
-    if (pending) {
+    installErrorRadar(() => ({
+      name: d.name,
+      mode: modes[mode()].name,
+      car: models[d.car.model]?.name ?? 'Montclair 130',
+    }))
+    track({
+      type: 'session',
+      name: d.name,
+      mode: modes[mode()].name,
+      car: models[d.car.model]?.name ?? 'Montclair 130',
+    })
+    const params = new URLSearchParams(location.search)
+    const carParam = params.get('car')
+    if (carParam !== null && ['0', '1', '2'].includes(carParam)) {
+      d.car.model = Number(carParam)
+      sim.car.apply()
+      save()
+    }
+    const go = params.get('go')
+    if (go === 'garage') act('garage')
+    else if (go === 'map') act('map')
+    else if (go === 'photo') act('photo')
+    else if (go === 'settings') act('settings')
+    else if (go === 'freeroam') act('mode-0')
+    else if (go === 'village') {
+      d.run = { valid: true, mode: 0, s: 9535, d: 74, angle: 0, time: 0, gate: 0, penalty: 0 }
+      save()
+      act('continue')
+    } else if (go === 'summit') {
+      d.run = { valid: true, mode: 0, s: 9732, d: 98, angle: -0.4, time: 0, gate: 0, penalty: 0 }
+      save()
+      act('continue')
+    } else if (go === 'fuel') {
+      d.run = { valid: true, mode: 0, s: 13245, d: -3.5, angle: -0.25, time: 0, gate: 0, penalty: 0 }
+      save()
+      act('continue')
+    } else if (go === 'toll') {
+      d.run = { valid: true, mode: 0, s: 13598, d: 2.35, angle: 0, time: 0, gate: 0, penalty: 0 }
+      save()
+      act('continue')
+    } else if (pending) {
       const a = pending
       pending = ''
       setNotice('')

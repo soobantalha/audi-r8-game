@@ -54,6 +54,7 @@ export function home(){
   const names=['Véloce V10','Altis','Montclair 130']
   return `<section class="home cockpit-home">
     <header>${brand}<div class="suite-tools">
+    <a class="profile-tool landing-back" href="./index.html" aria-label="Landing website">${i('House')}<span>Landing</span></a>
     <button class="profile-tool" data-act="profile" aria-label="Player profile">${i('UserRound')}<span>${escape(d.name)}<small>LVL ${two(level())}</small></span></button>
     ${round('mute',d.muted?'Enable sound':'Mute sound',d.muted?'VolumeX':'Volume2')}${round('fullscreen','Fullscreen',document.fullscreenElement?'Minimize':'Maximize','fs')}
     </div></header>
@@ -126,39 +127,58 @@ export const setup = () =>
     '',
     'First drive',
   )
-export const settings = () =>
-  panel(
+let settingsTab: 'gfx' | 'audio' | 'ctrl' | 'disp' | 'world' = 'gfx'
+export const setSettingsTab = (t: string) => (settingsTab = (t as typeof settingsTab) || 'gfx')
+export const settings = () => {
+  const tabs: [typeof settingsTab, string, Icon][] = [
+    ['gfx', 'Graphics', 'Gauge'],
+    ['audio', 'Audio', 'Headphones'],
+    ['ctrl', 'Controls', 'Gamepad2'],
+    ['disp', 'Display', 'Maximize'],
+    ['world', 'World', 'Sun'],
+  ]
+  const body =
+    settingsTab === 'gfx'
+      ? select('quality', 'Graphics preset', levels) +
+        toggle('adaptive', 'Dynamic resolution') +
+        range('res', 'Render scale', 0.5, 1.35, 0.05) +
+        select('fps', 'Frame limit', ['Automatic', '30 FPS', '45 FPS', '60 FPS']) +
+        toggle('shadows', 'Sun shadows') +
+        toggle('traffic', 'Road traffic') +
+        range('density', 'Traffic density', 0, 1, 0.05)
+      : settingsTab === 'audio'
+        ? toggle('muted', 'Mute all') +
+          range('master', 'Master volume') +
+          range('engine', 'Engine & turbo') +
+          range('music', 'Music') +
+          range('environment', 'Environment & tires') +
+          range('ui', 'Menu sounds')
+        : settingsTab === 'ctrl'
+          ? select('control', 'Control layout', ['Automatic', 'Touch', 'Keyboard / pad']) +
+            select('camera', 'Default camera', cameras) +
+            toggle('manual', 'Manual transmission') +
+            toggle('abs', 'Anti-lock brakes') +
+            toggle('tc', 'Traction control') +
+            toggle('esc', 'Stability control') +
+            range('steering', 'Steering sensitivity', 0.4, 1.6, 0.05) +
+            range('smoothing', 'Steering response', 3, 20, 1) +
+            range('deadzone', 'Controller dead zone', 0.02, 0.4, 0.01)
+          : settingsTab === 'disp'
+            ? select('lang', 'Menu language', ['English', 'Deutsch']) +
+              toggle('mph', 'Use MPH') +
+              toggle('hud', 'Detailed HUD') +
+              toggle('shake', 'Camera shake') +
+              toggle('contrast', 'High contrast') +
+              range('scale', 'Menu text size', 0.8, 1.2, 0.05)
+            : conditions()
+  return panel(
     tr('Settings', 'Einstellungen'),
-    prefs() +
-      `<h3>Display</h3>` +
-      toggle('adaptive', 'Dynamic resolution') +
-      range('res', 'Render scale', 0.5, 1.35, 0.05) +
-      select('fps', 'Frame limit', ['Automatic', '30 FPS', '45 FPS', '60 FPS']) +
-      toggle('shadows', 'Sun shadows') +
-      toggle('traffic', 'Road traffic') +
-      range('density', 'Traffic density', 0, 1, 0.05) +
-      toggle('hud', 'Detailed HUD') +
-      toggle('shake', 'Camera shake') +
-      toggle('contrast', 'High contrast') +
-      range('scale', 'Menu text size', 0.8, 1.2, 0.05) +
-      '<h3>Driving</h3>' +
-      toggle('mph', 'Use MPH') +
-      toggle('manual', 'Manual transmission') +
-      toggle('abs', 'Anti-lock brakes') +
-      toggle('tc', 'Traction control') +
-      toggle('esc', 'Stability control') +
-      range('steering', 'Steering sensitivity', 0.4, 1.6, 0.05) +
-      range('smoothing', 'Steering response', 3, 20, 1) +
-      range('deadzone', 'Controller dead zone', 0.02, 0.4, 0.01) +
-      '<h3>Audio</h3>' +
-      toggle('muted', 'Mute all') +
-      range('engine', 'Engine') +
-      range('environment', 'Environment') +
-      range('ui', 'Menu sounds') +
-      '<h3>World</h3>' +
-      conditions() +
-      `<div class="actions">${btn('fullscreen', document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize')}${btn('controls', 'Controls', 'Gamepad2')}${btn('credits', 'Licenses', 'Info')}${btn('resetOnb', 'Reset onboarding', 'RotateCcw')}${btn('back', 'Done', 'Check', 'primary')}</div>`,
+    `<div class="stab-bar">${tabs.map(([k, lbl, ic]) => `<button class="${settingsTab === k ? 'active' : ''}" data-act="stab-${k}">${i(ic)}<span>${lbl}</span></button>`).join('')}</div>` +
+      `<div class="stab-body">${body}</div>` +
+      `<div class="actions">${btn('fullscreen', document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize')}${btn('controls', 'Keys', 'Keyboard')}${btn('resetOnb', 'Reset name', 'RotateCcw')}${btn('back', 'Done', 'Check', 'primary')}</div>`,
+    'wide-panel',
   )
+}
 export const controls = () =>
   panel(
     'Controls',
@@ -227,7 +247,10 @@ const modeIcons: Icon[] = [
 export const gameModes = () =>
   panel(
     tr('Game Modes', 'Spielmodi'),
-    `<div class="modes">${modes.map((m, j) => btn('mode-' + j, `<span><b>${m.name}</b><em>${m.desc}</em><small>${m.xp ? m.end - m.start + ' M &nbsp;·&nbsp; ' + m.xp + ' XP' : 'OPEN ROAD'}${d.best[j] ? ' &nbsp; PB ' + time(d.best[j]) : ''}</small></span>${i('ChevronRight')}`, modeIcons[j], 'mode')).join('')}${btn('photo', '<span><b>Photo Mode</b><em>Compose a shot with a free orbit camera.</em><small>PHOTO STUDIO</small></span>' + i('ChevronRight'), 'Camera', 'mode')}</div>`,
+    `<div class="modes">${[0, 1, 3, 2, 6].map((j) => {
+      const m = modes[j]
+      return btn('mode-' + j, `<span><b>${m.name}</b><em>${m.desc}</em><small>${m.xp ? m.end - m.start + ' M · ' + m.xp + ' XP' : 'OPEN ROAM'}${d.best[j] ? ' · PB ' + time(d.best[j]) : ''}</small></span>${i('ChevronRight')}`, modeIcons[j], 'mode')
+    }).join('')}${btn('photo', '<span><b>Photo Studio</b><em>Free orbit camera, lens blur & colour grades.</em><small>PHOTO STUDIO</small></span>' + i('ChevronRight'), 'Camera', 'mode')}</div>`,
     'wide-panel',
   )
 export const missions = [
@@ -348,7 +371,7 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
           ([name, c]) =>
             `<button data-act="paint-${c}" aria-label="${name}" title="${name}" style="background:${c}" class="${c === d.car.paint ? 'checked' : ''}"></button>`,
         )
-        .join('')}</div>${color('paint', 'Custom colour')}${select('car.finish', 'Finish', ['Metallic', 'Matte', 'Satin', ...(level() > 1 ? ['Chrome'] : [])], d.car.finish)}${d.car.model === 0 ? select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) + color('rims', 'Wheels') + color('brakes', 'Calipers') + color('leather', 'Interior') : ''}${color('led', 'Headlights')}${range('car.tint', 'Glass tint', 0.12, 0.94, 0.02, d.car.tint)}${row('Plate', `<input data-field="car.plate" type="text" value="${escape(d.car.plate)}" maxlength="9">`)}<div class="actions">${btn('stock', 'Factory', 'RotateCcw')}${btn('gcustom', 'Done', 'Check', 'primary')}</div></div>`
+        .join('')}</div>${color('paint', 'Custom colour')}${select('car.finish', 'Paint finish', ['Metallic', 'Matte', 'Satin', ...(level() > 1 ? ['Chrome'] : [])], d.car.finish)}${d.car.model === 0 ? select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) : ''}${color('rims', 'Wheel finish')}${color('brakes', 'Calipers')}${d.car.model === 0 ? color('leather', 'Interior') : ''}${color('led', 'Headlights')}${range('car.tint', 'Glass tint', 0.12, 0.94, 0.02, d.car.tint)}${row('Plate', `<input data-field="car.plate" type="text" value="${escape(d.car.plate)}" maxlength="9">`)}<div class="actions">${btn('stock', 'Factory', 'RotateCcw')}${btn('gcustom', 'Done', 'Check', 'primary')}</div></div>`
     : ''
 
   return `<div class="studio g-showroom">
@@ -394,8 +417,8 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
     <div class="g-strip">
       ${visibleFleet
         .map(
-          (v) => `<button class="g-card ${v.id === d.car.model ? 'active' : ''} " data-act="pickCar-${v.id}">
-            <span class="g-swatch" style="background:linear-gradient(135deg,${v.swatch},#161a20)"><img src="./crest.svg" width="28" alt=""></span>
+          (v) => `<button class="g-card ${v.id === d.car.model ? 'active' : ''}" data-act="pickCar-${v.id}">
+            <span class="g-swatch g-thumb"><img src="./thumbs/${v.id === 2 ? 'montclair' : v.id === 1 ? 'altis' : 'veloce'}.png" alt="${v.name}"></span>
             <b>${v.name}</b>
             <small>${v.drive}</small>
           </button>`,

@@ -4,104 +4,239 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#080a0d" />
+    <meta name="description" content="AURÉVOLT DRIVE by SOOBAN TALHA TECHNOLOGIES — A premium browser-based open-world alpine and coastal driving simulator." />
     <meta name="google-site-verification" content="4BDDXS2yt8nxlysyoEk3UzFg4qKsxu1z49c7sbjl4Po" />
     <title>AURÉVOLT DRIVE — SOOBAN TALHA TECHNOLOGIES</title>
     <link rel="icon" href="./crest.svg" />
-    <link rel="preload" as="image" href="./bonnet.svg" />
-    <link rel="preload" as="image" href="./grand-tour.webp" />
-    <style>
-      body {
-        margin: 0;
-        background: #080a0d;
-        color: #f4f6f9;
-      }
-      #boot {
-        position: fixed;
-        inset: 0;
-        display: grid;
-        place-content: center;
-        text-align: center;
-        font: 700 12px Arial;
-        letter-spacing: 3px;
-      }
-    </style>
+    <link rel="preload" as="image" href="./hero-landing.jpg" />
   </head>
-  <body class="entry-open">
-    <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><clipPath id="st-cut" clipPathUnits="objectBoundingBox"><path d="M.37 .275 L.77 .271 .711 .34 .65 .34 .646 .478 .582 .543 .582 .34 .386 .34 C.334 .342 .332 .393 .385 .393 L.468 .393 Q.571 .398 .571 .475 L.567 .565 .503 .636 .504 .488 Q.503 .457 .461 .457 L.372 .457 C.239 .458 .234 .288 .37 .275 M.292 .474 .418 .474 .49 .546 .49 .68 Z"/></clipPath></defs></svg>
-    <section id="welcome" aria-label="AURÉVOLT DRIVE Onboarding">
-      <header>
-        <span class="studio-id"><i><img src="./st.png" alt=""></i><span>SOOBAN TALHA<small>TECHNOLOGIES</small></span></span>
-        <div class="onb-head-links">
-          <a href="./licenses.html#about-sec" class="lic-link ghost">About</a>
-          <a href="./licenses.html" class="lic-link">Credits &amp; licenses <span aria-hidden="true">↗</span></a>
+  <body>
+    <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+      <defs>
+        <clipPath id="st-cut" clipPathUnits="objectBoundingBox">
+          <path d="M.37 .275 L.77 .271 .711 .34 .65 .34 .646 .478 .582 .543 .582 .34 .386 .34 C.334 .342 .332 .393 .385 .393 L.468 .393 Q.571 .398 .571 .475 L.567 .565 .503 .636 .504 .488 Q.503 .457 .461 .457 L.372 .457 C.239 .458 .234 .288 .37 .275 M.292 .474 .418 .474 .49 .546 .49 .68 Z"/>
+        </clipPath>
+      </defs>
+    </svg>
+
+    <!-- Fixed Luxury Navigation (no sign-in required) -->
+    <header class="lp-nav" id="lpNav">
+      <a class="lp-brand" href="#home" aria-label="AURÉVOLT DRIVE Home">
+        <span class="lp-st"><i><img src="./st.png" alt="" /></i></span>
+        <span class="lp-brand-txt">SOOBAN TALHA<small>TECHNOLOGIES</small></span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <a href="#home" class="active">Home</a>
+        <a href="#about">About</a>
+        <a href="#vehicles">Vehicles</a>
+        <a href="#features">Features</a>
+        <a href="#world">World</a>
+        <a href="#gallery">Gallery</a>
+        <a href="./licenses.html">License</a>
+        <a href="#support">Support</a>
+      </nav>
+      <a class="lp-play-mini" href="./play.html" data-launch="menu">Play Now <span>→</span></a>
+    </header>
+
+    <!-- HERO SECTION -->
+    <section class="lp-hero" id="home">
+      <div class="lp-hero-bg" aria-hidden="true"></div>
+      <div class="lp-hero-vignette" aria-hidden="true"></div>
+      <div class="lp-hero-glow" aria-hidden="true"></div>
+
+      <!-- Subtle floating left feature icon chips -->
+      <div class="lp-hero-rails" aria-label="Key highlights">
+        <a href="#world"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg><span>Open World</span></a>
+        <a href="#vehicles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 17h14M6 12l2-5h8l2 5M4 17v-3a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg><span>Off-Road</span></a>
+        <a href="#features"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2m10-10h-2M4 12H2m15.5-7.5-1.5 1.5M8 16l-1.5 1.5m0-11L8 8m9.5 8 1.5 1.5"/></svg><span>Weather</span></a>
+        <a href="#features"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6"/></svg><span>120 Hz Physics</span></a>
+        <a href="./play.html?go=photo" data-launch="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Photo Mode</span></a>
+      </div>
+
+      <!-- Center Title + Wordmark -->
+      <div class="lp-hero-center">
+        <span class="lp-eyebrow">SOOBAN TALHA TECHNOLOGIES</span>
+        <h1><img src="./aurevolt.svg" alt="AURÉVOLT DRIVE" /></h1>
+        <p class="lp-tag">A PREMIUM OPEN-WORLD DRIVING EXPERIENCE</p>
+      </div>
+
+      <!-- Bottom Action Dock -->
+      <div class="lp-hero-dock">
+        <a class="lp-side-card" href="./play.html?go=village" data-launch="village">
+          <img src="./gallery/village.jpg" alt="" />
+          <span><small>EXPLORE</small><strong>Mountain Village</strong></span>
+          <i>→</i>
+        </a>
+
+        <div class="lp-cta-cluster">
+          <button type="button" class="lp-start-btn" id="lpStart">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>
+            <span>START GAME</span>
+          </button>
+          <div class="lp-quick-row">
+            <a href="./play.html?go=freeroam" data-launch="freeroam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m10 14 6-6-2 6-4 4z"/></svg>Free Roam</a>
+            <a href="./play.html?go=garage" data-launch="garage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20V8l9-4 9 4v12M7 20v-7h10v7"/></svg>Garage</a>
+            <a href="./play.html?go=map" data-launch="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14m6-12v14"/></svg>World Map</a>
+            <a href="./play.html?go=photo" data-launch="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Photo Mode</a>
+            <a href="./play.html?go=settings" data-launch="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</a>
+          </div>
         </div>
-      </header>
-      <main>
-        <h1><img src="./aurevolt.svg" alt="AURÉVOLT DRIVE"></h1>
-        <p class="onb-kicker">Alpine &amp; Coastal Open-World Driving Simulator</p>
-        <form id="entry">
-          <label for="driver-name">Driver name</label>
-          <div class="onb-name-row">
-            <input id="driver-name" type="text" autocomplete="nickname" placeholder="Your driver nickname" maxlength="18" required enterkeyhint="go" aria-describedby="entry-message">
-            <button type="submit" id="onb-submit">Enter game <span aria-hidden="true">→</span></button>
-          </div>
-          <div class="onb-prefs" id="onb-prefs">
-            <div class="onb-group">
-              <span>Preferred Vehicle</span>
-              <div class="onb-chips" data-opt="model">
-                <button type="button" data-val="2" aria-pressed="true">Montclair 130</button>
-                <button type="button" data-val="1" aria-pressed="false">Altis SUV</button>
-                <button type="button" data-val="0" aria-pressed="false">Véloce V10</button>
-              </div>
-            </div>
-            <div class="onb-group">
-              <span>Driving Style</span>
-              <div class="onb-chips" data-opt="style">
-                <button type="button" data-val="cruise" aria-pressed="true">Relaxed Cruise</button>
-                <button type="button" data-val="offroad" aria-pressed="false">Off-Road</button>
-                <button type="button" data-val="perf" aria-pressed="false">Performance</button>
-              </div>
-            </div>
-            <div class="onb-group">
-              <span>Controls</span>
-              <div class="onb-chips" data-opt="control">
-                <button type="button" data-val="0" aria-pressed="true">Auto</button>
-                <button type="button" data-val="1" aria-pressed="false">Touch</button>
-                <button type="button" data-val="2" aria-pressed="false">Keyboard</button>
-              </div>
-            </div>
-            <div class="onb-group">
-              <span>Graphics</span>
-              <div class="onb-chips" data-opt="perf">
-                <button type="button" data-val="low" aria-pressed="false">Performance</button>
-                <button type="button" data-val="bal" aria-pressed="true">Balanced</button>
-                <button type="button" data-val="hi" aria-pressed="false">High Quality</button>
-              </div>
-            </div>
-          </div>
-          <div class="onb-meta">
-            <small role="status" id="entry-message">Saved locally on this device · Preferences can be changed later in Settings</small>
-            <button type="button" class="onb-skip" id="onb-skip">Skip setup</button>
-          </div>
-        </form>
-      </main>
-      <footer>
-        <span><b></b>32 km Highway + Mountain Trails</span>
-        <span>Véloce V10 · Altis · Montclair 130</span>
-      </footer>
+
+        <a class="lp-side-card" href="./play.html?go=fuel" data-launch="fuel">
+          <img src="./gallery/fuel.jpg" alt="" />
+          <span><small>REFUEL · EXPLORE</small><strong>Aurévolt Fuel</strong></span>
+          <i>→</i>
+        </a>
+      </div>
     </section>
-    <div id="art"></div>
-    <canvas id="scene" aria-label="AURÉVOLT DRIVE"></canvas><canvas id="glass"></canvas>
-    <div id="ui"></div>
-    <div id="boot" hidden>
-      <img class="insignia" alt="" src="./crest.svg" /><img
-        class="reveal"
-        src="./aurevolt.svg"
-        alt="AURÉVOLT DRIVE"
-      /><span>SOOBAN TALHA TECHNOLOGIES</span><progress value="7" max="100"></progress
-      ><small>Loading</small>
+
+    <!-- ABOUT -->
+    <section class="lp-sec" id="about">
+      <div class="lp-sec-head">
+        <span class="lp-eyebrow">ABOUT THE EXPERIENCE</span>
+        <h2>Built for the open road.</h2>
+      </div>
+      <div class="lp-bento">
+        <article>
+          <span class="lp-num">32 KM</span>
+          <h3>Alpine-to-Coast Loop</h3>
+          <p>Seamless highway threading past Swiss peaks, rivers, coastal bays, tunnels and a 6-lane toll plaza.</p>
+        </article>
+        <article>
+          <span class="lp-num">10+</span>
+          <h3>Mountain Off-Road Trails</h3>
+          <p>Gravel, dirt, mud and rock branches climbing straight from the highway to summit viewpoints.</p>
+        </article>
+        <article>
+          <span class="lp-num">120 Hz</span>
+          <h3>Grounded Vehicle Physics</h3>
+          <p>Four-corner suspension, anti-roll, surface friction matrix, smooth actuators and fuel refuelling.</p>
+        </article>
+        <article>
+          <span class="lp-num">NO LOGIN</span>
+          <h3>Instant Browser Play</h3>
+          <p>Runs locally on WebGL 2 with Meshopt compression and adaptive quality presets across devices.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- VEHICLES -->
+    <section class="lp-sec" id="vehicles">
+      <div class="lp-sec-head">
+        <span class="lp-eyebrow">SHOWROOM FLEET</span>
+        <h2>Three machines. Distinct character.</h2>
+      </div>
+      <div class="lp-fleet">
+        <a class="lp-car" href="./play.html?go=garage&car=2" data-launch="garage">
+          <div class="lp-car-img"><img src="./thumbs/montclair.png" alt="Montclair 130" /></div>
+          <div class="lp-car-body">
+            <span class="lp-badge">DEFAULT · 4WD</span>
+            <h3>Montclair 130</h3>
+            <div class="lp-specs"><span>296 hp</span><span>650 Nm</span><span>Off-Road</span></div>
+          </div>
+        </a>
+        <a class="lp-car" href="./play.html?go=garage&car=1" data-launch="garage">
+          <div class="lp-car-img"><img src="./thumbs/altis.png" alt="Altis SUV" /></div>
+          <div class="lp-car-body">
+            <span class="lp-badge">ALL-TERRAIN · 4WD</span>
+            <h3>Altis SUV</h3>
+            <div class="lp-specs"><span>201 hp</span><span>500 Nm</span><span>SUV</span></div>
+          </div>
+        </a>
+        <a class="lp-car" href="./play.html?go=garage&car=0" data-launch="garage">
+          <div class="lp-car-img"><img src="./thumbs/veloce.png" alt="Véloce V10" /></div>
+          <div class="lp-car-body">
+            <span class="lp-badge">MID-ENGINE · AWD</span>
+            <h3>Véloce V10</h3>
+            <div class="lp-specs"><span>602 hp</span><span>560 Nm</span><span>Sports</span></div>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="lp-sec" id="features">
+      <div class="lp-sec-head">
+        <span class="lp-eyebrow">REALISM &amp; SYSTEMS</span>
+        <h2>Every detail responds.</h2>
+      </div>
+      <div class="lp-feat-grid">
+        <div><i></i><h4>Dynamic Weather &amp; Time</h4><p>Clear dawn, golden hour, fog, rain, thunderstorms and alpine snow.</p></div>
+        <div><i></i><h4>Surface-Driven Particles</h4><p>Dry dust, loose gravel stones, wet mud splashes and road spray.</p></div>
+        <div><i></i><h4>Live Audio Profiles</h4><p>Distinct RPM-mapped loops, gear shifts, wind, gravel and twin-tone horns.</p></div>
+        <div><i></i><h4>Luxury 3D Garage</h4><p>Orbitable showroom with paint finishes, rim colours, tint, lights &amp; plates.</p></div>
+        <div><i></i><h4>Photo Studio</h4><p>Aperture blur, focal distance, lens mm, colour grades and local album.</p></div>
+        <div><i></i><h4>Mobile &amp; Desktop Ready</h4><p>Responsive landscape &amp; portrait layouts with multi-touch wheel &amp; pedals.</p></div>
+      </div>
+    </section>
+
+    <!-- OPEN WORLD & GALLERY -->
+    <section class="lp-sec" id="world">
+      <div class="lp-sec-head">
+        <span class="lp-eyebrow">DESTINATION HIGHLIGHTS</span>
+        <h2>Hameau des Cimes &amp; Eagle Summit</h2>
+      </div>
+      <div class="lp-gallery" id="gallery">
+        <a href="./play.html?go=village" data-launch="village"><img src="./gallery/village.jpg" alt="Hameau des Cimes village" /><span>Hameau des Cimes</span></a>
+        <a href="./play.html?go=summit" data-launch="summit"><img src="./gallery/summit.jpg" alt="Alpine lookout view" /><span>Eagle Summit Viewpoint</span></a>
+        <a href="./play.html?go=fuel" data-launch="fuel"><img src="./gallery/fuel.jpg" alt="Aurévolt Fuel station" /><span>Aurévolt Fuel Station</span></a>
+        <a href="./play.html?go=toll" data-launch="toll"><img src="./gallery/toll.jpg" alt="Péage de la Rivière toll plaza" /><span>Péage de la Rivière</span></a>
+      </div>
+    </section>
+
+    <!-- STUDIO, SUPPORT, PRIVACY & TERMS -->
+    <section class="lp-sec" id="support">
+      <div class="lp-legal-grid">
+        <article>
+          <span class="lp-eyebrow">STUDIO</span>
+          <h3>SOOBAN TALHA TECHNOLOGIES</h3>
+          <p>Independent browser-game engineering and 3D automotive simulation design.</p>
+          <a href="https://github.com/soobantalha/audi-r8-game" target="_blank" rel="noopener noreferrer">GitHub &amp; Support ↗</a>
+        </article>
+        <article>
+          <span class="lp-eyebrow">PRIVACY</span>
+          <h3>Local-First Data</h3>
+          <p>No account or password needed. Your driver nickname, settings and garage stay in <code>localStorage</code>. Optional anonymized telemetry uses only your display name, mode, car and error summaries.</p>
+        </article>
+        <article>
+          <span class="lp-eyebrow">TERMS &amp; LICENSES</span>
+          <h3>Verified Attributions</h3>
+          <p>Provided &ldquo;as is&rdquo; for non-commercial play. All 3D models, panoramas and audio recordings remain under their original licences.</p>
+          <a href="./licenses.html">Open Credits &amp; Licenses ↗</a>
+        </article>
+      </div>
+    </section>
+
+    <footer class="lp-footer">
+      <div class="lp-foot-id">
+        <img src="./aurevolt.svg" alt="AURÉVOLT DRIVE" />
+        <small>SOOBAN TALHA TECHNOLOGIES</small>
+      </div>
+      <div class="lp-foot-links">
+        <a href="#home">Home</a>
+        <a href="#about">About</a>
+        <a href="#vehicles">Vehicles</a>
+        <a href="./licenses.html">Licenses</a>
+        <a href="./licenses.html#privacy-sec">Privacy</a>
+        <a href="./licenses.html#terms-sec">Terms</a>
+        <a href="./play.html">Launch Game</a>
+      </div>
+    </footer>
+
+    <!-- Minimal First-Time Name Modal (ONLY asks nickname; no sign-in) -->
+    <div class="lp-modal" id="nameModal" hidden role="dialog" aria-modal="true" aria-labelledby="nameModalTitle">
+      <div class="lp-modal-card">
+        <img src="./crest.svg" alt="" width="44" />
+        <h2 id="nameModalTitle">Enter your driver name</h2>
+        <p>Saved locally on this device. No account or password required.</p>
+        <form id="nameForm">
+          <input id="lpName" type="text" maxlength="18" placeholder="Your nickname" autocomplete="nickname" required />
+          <button type="submit" class="lp-start-btn compact"><span>LAUNCH DRIVE →</span></button>
+        </form>
+        <button type="button" class="lp-modal-close" id="nameSkip">Continue as Driver</button>
+      </div>
     </div>
-    <div role="status" id="notice"></div>
-    <script type="module" src="/src/entry.ts"></script>
+
+    <script type="module" src="/src/landing.ts"></script>
   </body>
 </html>

@@ -551,3 +551,68 @@ body.live .aaa-home:before {
   }
 }
 
+/* === 7. TABBED SETTINGS, REAL GARAGE THUMBS & LANDING LINK === */
+.stab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 5px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.stab-bar button {
+  flex: 1 1 88px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font: 650 11.5px/1 Inter, Arial, sans-serif;
+  letter-spacing: 0.06em;
+  color: #b8c2ce;
+  border: 1px solid transparent;
+  gap: 7px;
+}
+.stab-bar button svg {
+  width: 15px;
+  height: 15px;
+  color: #e7be7c;
+}
+.stab-bar button.active {
+  background: rgba(231, 190, 124, 0.2);
+  border-color: rgba(231, 190, 124, 0.65);
+  color: #ffe8b8;
+}
+.stab-body {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.g-swatch.g-thumb {
+  overflow: hidden;
+  padding: 0;
+  height: 54px;
+  background: #101216;
+}
+.g-swatch.g-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.g-card {
+  flex: 0 0 132px;
+}
+.landing-back {
+  text-decoration: none;
+  color: #f0f3f7;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.landing-back svg {
+  width: 16px;
+  height: 16px;
+  color: #e7be7c;
+}
+
+

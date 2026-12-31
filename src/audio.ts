@@ -18,6 +18,7 @@ export class Sound {
   gravel!: GainNode
   spray!: GainNode
   rattle!: GainNode
+  turbo!: GainNode
   private running = false
   private throttle = 0
   private recorded = new Map<string, AudioBuffer>()
@@ -190,6 +191,7 @@ export class Sound {
     this.gravel = noise(904, 0.82)
     this.spray = noise(3450, 1.47)
     this.rattle = noise(186, 2.65)
+    this.turbo = noise(2150, 9.5)
     this.wind = noise(710, 0.5)
     this.squeal = noise(1590, 27)
     this.music.loop = true
@@ -326,6 +328,14 @@ export class Sound {
             (sampled ? 0.45 : 1) *
             (0.84 + 0.16 * Math.sin(a.currentTime * (defender ? 15 : 22)))
         : 0,
+    )
+    set(
+      this.turbo.gain,
+      drive && defender
+        ? data.engine * clamp(load * (v.rpm / 3600)) * 0.042
+        : drive && diesel
+          ? data.engine * clamp(load * (v.rpm / 4000)) * 0.02
+          : 0,
     )
     set(
       this.filter.frequency,

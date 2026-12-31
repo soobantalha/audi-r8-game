@@ -207,13 +207,20 @@ export class Atlas {
       mid = mini ? v : road(this.focus ?? base + length / 2)
     const k = mini ? w / 230 : Math.min(h / 26000, w / 6400) * this.zoom
     if (!mini) {
-      // Rich alpine topographic gradient backdrop so the map reads like a premium satellite atlas
+      // Topographic contour rings & rich alpine satellite backdrop for instant spatial clarity
       const grad = c.createRadialGradient(w * 0.5, h * 0.48, 20, w * 0.5, h * 0.48, Math.max(w, h) * 0.72)
-      grad.addColorStop(0, '#22332c')
-      grad.addColorStop(0.55, '#192626')
-      grad.addColorStop(1, '#10181d')
+      grad.addColorStop(0, '#1f322a')
+      grad.addColorStop(0.55, '#152223')
+      grad.addColorStop(1, '#0c1216')
       c.fillStyle = grad
       c.fillRect(0, 0, w, h)
+      c.strokeStyle = 'rgba(231,190,124,0.065)'
+      c.lineWidth = 1
+      for (let r = 80; r < Math.max(w, h); r += 78) {
+        c.beginPath()
+        c.ellipse(w * 0.5 + (this.dx % 90) * 0.25, h * 0.48 + (this.dy % 90) * 0.25, r * 1.15, r * 0.78, 0.2, 0, Math.PI * 2)
+        c.stroke()
+      }
     }
     const project = (s: number, d = 0) => {
       const p = road(s, d),
@@ -453,24 +460,35 @@ export class Atlas {
         if (category.endsWith('parking')) continue
         const p = project(base + s)
         if (p.x < 10 || p.x > w - 10 || p.y < 14 || p.y > h - 14) continue
+        const major = category === 'Village' || category === 'Toll' || category === 'Petrol' || category === 'Viewpoint'
+        const rad = major ? 9.5 : 5.5
         c.beginPath()
-        c.arc(p.x, p.y, category === 'Village' || category === 'Toll' ? 6 : 4.5, 0, Math.PI * 2)
+        c.arc(p.x, p.y, rad, 0, Math.PI * 2)
         c.fillStyle = poiTone(category)
         c.fill()
-        c.strokeStyle = '#10191d'
-        c.lineWidth = 1.4
+        c.strokeStyle = '#0c1116'
+        c.lineWidth = 1.8
         c.stroke()
-        if (placedLabels.some(([lx, ly]) => Math.abs(lx - p.x) < 120 && Math.abs(ly - p.y) < 19)) continue
+        if (major) {
+          c.fillStyle = '#0b0e12'
+          c.textAlign = 'center'
+          c.font = 'bold 10px Inter,Arial'
+          const glyph = category === 'Petrol' ? 'F' : category === 'Toll' ? 'T' : category === 'Village' ? 'H' : '★'
+          c.fillText(glyph, p.x, p.y + 3.5)
+        }
+        // Keep map clean & visual: show text labels only for major spots or when zoomed in
+        if (!major && this.zoom < 10) continue
+        if (placedLabels.some(([lx, ly]) => Math.abs(lx - p.x) < 126 && Math.abs(ly - p.y) < 22)) continue
         placedLabels.push([p.x, p.y])
-        c.font = 'bold 11px Inter,Arial'
-        c.lineWidth = 4
-        c.strokeStyle = '#0c1317'
+        c.font = 'bold 10.5px Inter,Arial'
+        c.lineWidth = 3.5
+        c.strokeStyle = '#090d11'
         c.fillStyle = '#fff5e6'
         const left = p.x > w * 0.62
         c.textAlign = left ? 'right' : 'left'
-        const x = p.x + (left ? -11 : 11)
-        c.strokeText(name, x, p.y + 4)
-        c.fillText(name, x, p.y + 4)
+        const x = p.x + (left ? -13 : 13)
+        c.strokeText(name, x, p.y + 3.5)
+        c.fillText(name, x, p.y + 3.5)
       }
     }
     const goal = check ?? this.waypoint

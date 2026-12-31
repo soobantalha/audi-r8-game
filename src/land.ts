@@ -535,16 +535,25 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
     const p = road(lap + poi.s, poi.d+side*(poi.kind==='Camp'?8:7.5))
     const gy = surface(lap+poi.s,poi.d+side*(poi.kind==='Camp'?8:7.5)).y
     if (poi.kind === 'Viewpoint') {
-      // Wooden viewing terrace + railing + bench + brass binocular post
-      prop('masonry',p.x,gy-3,p.z,-p.a,7.38,6,6.5)
-      prop('timber', p.x, gy + 0.04, p.z, -p.a, 7.6, 0.25, 6.8)
-      for (let x = -3.4; x <= 3.4; x += 1.7)
-        prop('timber', p.x + Math.cos(p.a) * x, gy + 0.65, p.z + Math.sin(p.a) * x, -p.a, 0.14, 1.15, 0.14)
-      prop('timber', p.x, gy + 1.18, p.z + 3.1, -p.a, 7.4, 0.12, 0.14)
-      prop('iron', p.x, gy + 0.82, p.z + 2.2, -p.a, 0.12, 1.35, 0.12)
-      prop('brass', p.x, gy + 1.52, p.z + 2.2, -p.a, 0.28, 0.18, 0.42)
-      prop('lightbox', p.x - 3.2, gy + 2.4, p.z - 2.6, -p.a, 0.34, 0.36, 0.34)
-      prop('iron', p.x - 3.2, gy + 1.2, p.z - 2.6, -p.a, 0.1, 2.4, 0.1)
+      // Grand panoramic summit terrace with flat vehicle parking pad, timber deck, balustrade, bench, twin binoculars & lanterns
+      prop('pavers', p.x - side * 4.5, gy - 0.04, p.z, -p.a, 13.5, 0.22, 11.5)
+      prop('masonry', p.x, gy - 3.0, p.z, -p.a, 10.6, 6.0, 9.2)
+      prop('timber', p.x, gy + 0.06, p.z, -p.a, 11.0, 0.28, 9.6)
+      for (let x = -4.8; x <= 4.8; x += 2.4)
+        prop('timber', p.x + Math.cos(p.a) * x, gy + 0.68, p.z + Math.sin(p.a) * x, -p.a, 0.16, 1.2, 0.16)
+      prop('timber', p.x, gy + 1.25, p.z + 4.3, -p.a, 10.4, 0.14, 0.16)
+      prop('timber', p.x, gy + 0.72, p.z + 4.3, -p.a, 10.4, 0.1, 0.1)
+      for (const bx of [-2.3, 2.3]) {
+        prop('iron', p.x + bx, gy + 0.88, p.z + 3.1, -p.a, 0.13, 1.48, 0.13)
+        prop('brass', p.x + bx, gy + 1.64, p.z + 3.1, -p.a, 0.34, 0.22, 0.48)
+      }
+      prop('timber', p.x, gy + 0.48, p.z - 2.3, -p.a, 3.2, 0.12, 0.65)
+      prop('masonry', p.x - 1.3, gy + 0.25, p.z - 2.3, -p.a, 0.35, 0.5, 0.55)
+      prop('masonry', p.x + 1.3, gy + 0.25, p.z - 2.3, -p.a, 0.35, 0.5, 0.55)
+      for (const lx of [-4.8, 4.8]) {
+        prop('iron', p.x + lx, gy + 1.45, p.z - 4.0, -p.a, 0.12, 2.8, 0.12)
+        prop('lightbox', p.x + lx, gy + 2.95, p.z - 4.0, -p.a, 0.38, 0.42, 0.38)
+      }
     } else if (poi.kind === 'Camp') {
       // Cozy mountain camp with two A-frame tents, logs, and glowing campfire!
       prop('awning', p.x - 3.5, gy + 0.9, p.z - 2.4, 0.4, 2.6, 1.7, 3.2)

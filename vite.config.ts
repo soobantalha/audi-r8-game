@@ -1,13 +1,24 @@
 import { defineConfig } from 'vite'
 import { gameAssets } from './tools/game-assets.mjs'
 export default defineConfig({
-  plugins:[gameAssets()],
+  plugins: [gameAssets()],
   base: './',
   build: {
-    copyPublicDir:false,
+    copyPublicDir: false,
     target: 'es2022',
     chunkSizeWarningLimit: 600,
-    rollupOptions: { output: { manualChunks: { ui: ['react', 'react-dom/client'], engine: ['three'] } } },
+    rollupOptions: {
+      input: {
+        index: 'index.html',
+        play: 'play.html',
+      },
+      output: {
+        manualChunks: {
+          ui: ['react', 'react-dom/client'],
+          engine: ['three'],
+        },
+      },
+    },
   },
   worker: { format: 'es' },
 })
