@@ -10,7 +10,6 @@ addEventListener('scroll', () => {
 const modal = document.getElementById('nameModal')!
 const nameInput = document.getElementById('lpName') as HTMLInputElement
 const nameForm = document.getElementById('nameForm') as HTMLFormElement
-const nameSkip = document.getElementById('nameSkip')!
 const startBtn = document.getElementById('lpStart')!
 
 let pendingHref = './play.html'
@@ -74,7 +73,6 @@ nameForm.addEventListener('submit', (e) => {
   nameInput.setCustomValidity('')
   saveNameAndGo(clean, pendingHref)
 })
-nameSkip.addEventListener('click', () => saveNameAndGo('Driver', pendingHref))
 modal.addEventListener('click', (e) => {
   if (e.target === modal) modal.hidden = true
 })

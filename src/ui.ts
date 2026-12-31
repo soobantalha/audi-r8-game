@@ -69,7 +69,7 @@ export function home(){
     ${btn('settings',tr('Settings','Einstellungen'),'Settings')}
     </nav></main>
     <aside aria-label="Vehicle selection">${names.map((n,m)=>`<button data-act="pickCar-${m}" aria-pressed="${d.car.model===m}"><small>0${m+1}</small>${n}</button>`).join('')}</aside>
-    <footer>${btn('modes',tr('Game modes','Spielmodi'),'Flag')}${btn('about','About','BookOpen')}${btn('controls',tr('Controls','Steuerung'),'Gamepad2')}${btn('credits','Licenses','Info')}
+    <footer>${btn('modes',tr('Game modes','Spielmodi'),'Flag')}${btn('controls',tr('Controls','Steuerung'),'Gamepad2')}
     ${btn('conditions',weather[d.weather]+' · '+clock(),weatherIcon(),'when')}</footer>
   </section>`
 }
@@ -288,7 +288,7 @@ export function worldMap(v: Vehicle) {
   ]
   return panel(
     'World Map',
-    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore">${btn('site-0', 'Chalet')}${btn('site-8', 'Summit')}${btn('loc-' + locations.findIndex((v) => v[0] === 9575), 'Village')}${btn('loc-' + locations.findIndex((v) => v[0] === 13290), 'Fuel')}${btn('loc-' + locations.findIndex((v) => v[0] === 19680), 'Seaside')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
+    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore map-pills">${btn('site-0', 'Chalet')}${btn('site-8', 'Summit')}${btn('loc-' + locations.findIndex((v) => v[0] === 9575), 'Village')}${btn('loc-' + locations.findIndex((v) => v[0] === 13290), 'Fuel')}${btn('loc-' + locations.findIndex((v) => v[0] === 19680), 'Coast')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
     'map-panel',
     '32 km + Mountain Network &nbsp; / &nbsp; ' + region(v.s)[1],
   )

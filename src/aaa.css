@@ -614,5 +614,16 @@ body.live .aaa-home:before {
   height: 16px;
   color: #e7be7c;
 }
+.explore.map-pills {
+  left: 12px !important;
+  right: auto !important;
+  max-width: 68%;
+  gap: 5px;
+}
+.explore.map-pills button {
+  padding: 6px 11px !important;
+  font-size: 11px !important;
+}
+
 
 

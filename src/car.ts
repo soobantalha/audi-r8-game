@@ -378,7 +378,7 @@ export class Car {
           metalness: 0.25,
         })
         o.material = this.dTailMat
-      } else if (nm === 'light___tinted' || nm === 'material_37' || nm === 'filmate') {
+      } else if (nm === 'light___tinted') {
         this.dHeadMat ??= new T.MeshStandardMaterial({
           color: '#f2f9ff',
           emissive: '#e8f5ff',
@@ -387,6 +387,12 @@ export class Car {
           metalness: 0.3,
         })
         o.material = this.dHeadMat
+      } else if (nm === 'material_37' || nm === 'filmate' || nm === 'material_26') {
+        // Dark satin graphite so Defender lower bumper inserts & grille vents stop glowing white!
+        m.color.set('#22262c')
+        m.metalness = 0.55
+        m.roughness = 0.48
+        m.envMapIntensity = 0.55
       } else if (nm === 'Indicator_lights' || nm === 'Rear_indicator_lights__tinted') {
         o.material = this.indicatorMat
       } else if(nm==='interior'){
@@ -401,11 +407,11 @@ export class Car {
         m.metalness = 0.02
       } else if (nm === 'caliper') {
         o.material = mat('#2a2d32', 0.65, 0.36)
-      } else if (nm === '23defender_VPLEP0447' || nm === 'white_part') {
-        m.color.set(nm === 'white_part' ? '#3a4048' : '#2d3238')
+      } else if (nm === '23defender_VPLEP0447' || nm === 'white_part' || nm === '23defender_VPLEP0434' || nm === 'housing' || nm === 'tex_0') {
+        m.color.set(nm === 'white_part' ? '#2c3138' : '#2a2f36')
         m.metalness = 0.52
         m.roughness = 0.46
-        m.envMapIntensity = 0.65
+        m.envMapIntensity = 0.58
       } else if (nm === 'crome' || nm === 'Crom' || nm === 'crom' || nm === 'Crom_0' || nm === 'crm_frame') {
         m.roughness = 0.18
         m.metalness = 0.92

@@ -1,7 +1,8 @@
 // Privacy-friendly telemetry sender driven by VITE_ANALYTICS_URL in .env.
-// Sends only driver display nickname, game mode, selected vehicle, device type, and runtime errors.
+// Sends only driver display nickname, game mode, selected/driven vehicle, device type, playtime, FPS, and runtime errors.
 const ENDPOINT = (import.meta.env.VITE_ANALYTICS_URL as string | undefined)?.trim() || ''
 const SESSION = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
+const START_MS = Date.now()
 
 function deviceType() {
   const w = Math.min(window.screen?.width || innerWidth, innerWidth)
@@ -12,10 +13,12 @@ function deviceType() {
 }
 
 export type TelemetryPayload = {
-  type: 'session' | 'mode' | 'car' | 'error'
+  type: 'session' | 'heartbeat' | 'mode' | 'car' | 'error'
   name?: string
   mode?: string
   car?: string
+  playSec?: number
+  fps?: number
   detail?: string
   message?: string
   source?: string
@@ -26,6 +29,7 @@ export function track(payload: TelemetryPayload) {
   try {
     const body = JSON.stringify({
       ...payload,
+      playSec: payload.playSec ?? Math.round((Date.now() - START_MS) / 1000),
       device: deviceType(),
       screen: `${innerWidth}x${innerHeight}`,
       session: SESSION,

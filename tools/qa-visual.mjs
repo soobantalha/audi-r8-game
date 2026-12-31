@@ -132,6 +132,7 @@ try {
     await c.close()
   }
 
+  await shotAt(1335, 68, 0.25, '.qa/15-camp-fixed.png')
   await shotAt(9732, 98, -0.4, '.qa/14-eagle-summit.png')
   await shotAt(9535, 74, 0, '.qa/06-mountain-village.png')
   await shotAt(13245, -3.5, -0.25, '.qa/04-gas-station.png')

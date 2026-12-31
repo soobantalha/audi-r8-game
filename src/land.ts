@@ -555,13 +555,26 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         prop('lightbox', p.x + lx, gy + 2.95, p.z - 4.0, -p.a, 0.38, 0.42, 0.38)
       }
     } else if (poi.kind === 'Camp') {
-      // Cozy mountain camp with two A-frame tents, logs, and glowing campfire!
-      prop('awning', p.x - 3.5, gy + 0.9, p.z - 2.4, 0.4, 2.6, 1.7, 3.2)
-      prop('linen', p.x + 3.8, gy + 0.85, p.z - 1.5, -0.5, 2.4, 1.6, 3.0)
-      prop('rock', p.x, gy + 0.15, p.z + 1.2, 0, 1.2, 0.35, 1.2)
-      prop('lightbox', p.x, gy + 0.35, p.z + 1.2, 0, 0.52, 0.48, 0.52)
-      prop('timber', p.x - 1.6, gy + 0.28, p.z + 1.2, 0.1, 1.8, 0.36, 0.38)
-      prop('timber', p.x + 1.6, gy + 0.28, p.z + 1.2, -0.1, 1.8, 0.36, 0.38)
+      // Grounded alpine camp terrace anchored deeply into hillside with pitched A-frame tents, ridge poles, stone fire pit & benches (no floating boxes!)
+      prop('masonry', p.x, gy - 2.6, p.z, -p.a, 12.6, 5.2, 10.6)
+      prop('pavers', p.x, gy + 0.02, p.z, -p.a, 12.8, 0.16, 10.8)
+      const tent = (tx: number, tz: number, rot: number, matKey: string) => {
+        const cs = Math.cos(rot), sn = Math.sin(rot)
+        const tw = 2.6, tl = 3.2
+        prop(matKey, p.x + tx + cs * 0.68, gy + 0.88, p.z + tz + sn * 0.68, rot, 1.55, 0.09, tl, 0, 0.82)
+        prop(matKey, p.x + tx - cs * 0.68, gy + 0.88, p.z + tz - sn * 0.68, rot, 1.55, 0.09, tl, 0, -0.82)
+        prop('timber', p.x + tx, gy + 1.48, p.z + tz, rot, 0.1, 0.1, tl + 0.25)
+        prop('timber', p.x + tx, gy + 0.72, p.z + tz + cs * (tl * 0.5), rot, 0.09, 1.5, 0.09)
+        prop('timber', p.x + tx, gy + 0.72, p.z + tz - cs * (tl * 0.5), rot, 0.09, 1.5, 0.09)
+        prop('timber', p.x + tx, gy + 0.08, p.z + tz, rot, tw * 0.9, 0.12, tl * 0.96)
+      }
+      tent(-3.4, -2.0, 0.25, 'timber')
+      tent(3.4, -1.6, -0.35, 'awning')
+      // Stone campfire ring + warm lantern + log benches flush on camp deck
+      prop('masonry', p.x, gy + 0.18, p.z + 2.1, 0, 1.35, 0.28, 1.35)
+      prop('lightbox', p.x, gy + 0.42, p.z + 2.1, 0, 0.46, 0.36, 0.46)
+      prop('timber', p.x - 1.9, gy + 0.26, p.z + 2.1, 0.12, 1.7, 0.32, 0.36)
+      prop('timber', p.x + 1.9, gy + 0.26, p.z + 2.1, -0.12, 1.7, 0.32, 0.36)
     } else if (poi.kind === 'Cabin') {
       prop('masonry', p.x, gy - 0.3, p.z, -p.a, 7.2, 1.4, 8.8)
       prop('timber', p.x, gy + 2.0, p.z, -p.a, 6.8, 3.6, 8.2)
