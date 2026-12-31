@@ -1,8 +1,10 @@
 import {newID} from './driver'
 
 // Keep the preference on this browser. Importing a save never grants consent.
-const endpoint = (import.meta.env.VITE_ANALYTICS_URL || '').trim()
-export const configured = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint) || endpoint==='/api/telemetry'
+// This is the public submission URL, never an editor link or a credential.
+// Set VITE_ANALYTICS_URL to an empty string to disable reports on a fork.
+const endpoint = (import.meta.env.VITE_ANALYTICS_URL ?? 'https://script.google.com/macros/s/AKfycbxmexKTMuUBbw483GNYJpalzLFO1KgymLjW6N7T7HrsYXhLG0lIZo03uTJheElo9vLELg/exec').trim()
+export const configured = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint) 
 const key='av-share-v2'
 const queueKey='av-outbox-v2'
 const read=(name:string)=>{try{return localStorage.getItem(name)}catch{return null}}
@@ -72,6 +74,7 @@ export function telemetryFrame(dt:number){
 }
 export function track(type:Kind,message=''){
   if(!enabled||!context)return
+  if(read(key)!=='yes'){enabled=false;queue=[];setStatus('Off');return}
   const ctx=context()
   if(!ctx.name||ctx.name==='Driver 01')return
   if(profile!==ctx.playerId){

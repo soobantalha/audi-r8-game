@@ -10,6 +10,7 @@ var tabs = {
   Sessions:['Session ID','Player ID','Driver','Started','Last seen','Mode','Car','Device','Seconds','Metres','FPS','Last event','Sequence','Errors'],
   Players:['Player ID','Driver','First seen','Last seen','Sessions','Time · h','Distance · km','Best FPS','Last car','Last device']
 };
+function setupAnalytics(){return installDashboard_()}
 function onOpen(){
   SpreadsheetApp.getUi().createMenu('AURÉVOLT').addItem('Open dashboard','openDashboard').addItem('Refresh layout','setupAnalytics').addToUi();
 }
@@ -19,16 +20,23 @@ function book_(){
   if(!id)throw Error('Run setupAnalytics in the editor first');
   return SpreadsheetApp.openById(id);
 }
-function setupAnalytics(){
+function installDashboard_(){
   var lock=LockService.getScriptLock();lock.waitLock(20000);
   try {
     var props=PropertiesService.getScriptProperties();
-    var ss=props.getProperty('SHEET_ID')?book_():SpreadsheetApp.getActiveSpreadsheet()||SpreadsheetApp.create('AURÉVOLT DRIVE · Analytics');
+    var ss=props.getProperty('SHEET_ID')?book_():SpreadsheetApp.getActiveSpreadsheet();
+    if(!ss)throw Error('Open the game Sheet and use Extensions > Apps Script, or set SHEET_ID in script properties.');
     props.setProperty('SHEET_ID',ss.getId());
     Object.keys(tabs).forEach(function(key){
       var head=tabs[key],sh=ss.getSheetByName(key)||ss.insertSheet(key);
       var row=sh.getRange(1,1,1,head.length),prior=row.getValues()[0];
-      if(prior.some(function(h,i){return h && h!==head[i]}))throw Error('Preserve existing data by renaming the conflicting tab '+key+' first.');
+      if(prior.some(function(h,i){return h && h!==head[i]})){
+        // Keep older schemas intact. Only rotate our own known legacy event logs.
+        if((key!=='Events'&&key!=='Errors')||String(prior[0]).toLowerCase()!=='timestamp')throw Error('Conflicting tab '+key);
+        sh.setName(key+' archive '+Date.now());
+        sh=ss.insertSheet(key);
+        row=sh.getRange(1,1,1,head.length);
+      }
       row.setValues([head]).setBackground('#112438').setFontColor('#93e4da').setFontWeight('bold').setVerticalAlignment('middle');
       sh.setRowHeight(1,38);sh.setFrozenRows(1);sh.setTabColor(key==='Errors'?'#e37564':'#36b4a9');
       sh.setColumnWidths(1,head.length,132);
@@ -39,8 +47,10 @@ function setupAnalytics(){
       if(!sh.getFilter())sh.getRange(1,1,sh.getMaxRows(),head.length).createFilter();
     });
     dashboard_(ss);
-    props.setProperty('AV_SCHEMA',String(SCHEMA));
     SpreadsheetApp.flush();
+    var visible=ss.getSheetByName('Drive HQ').getRange('A1:L34').getDisplayValues();
+    if(visible.some(function(row){return row.some(function(cell){return /^#(REF!|ERROR!|VALUE!|NAME\?|DIV\/0!)/.test(cell)})}))throw Error('Dashboard formula error');
+    props.setProperty('AV_SCHEMA',String(SCHEMA));
     Logger.log(ss.getUrl());
     return ss.getUrl();
   } finally {lock.releaseLock()}
