@@ -401,17 +401,18 @@ export class Car {
         m.metalness = 0.02
       } else if (nm === 'caliper') {
         o.material = mat('#2a2d32', 0.65, 0.36)
-      } else if (nm === '23defender_VPLEP0447') {
-        m.color.set('#5a6066')
-        m.metalness = 0.65
-        m.roughness = 0.42
+      } else if (nm === '23defender_VPLEP0447' || nm === 'white_part') {
+        m.color.set(nm === 'white_part' ? '#3a4048' : '#2d3238')
+        m.metalness = 0.52
+        m.roughness = 0.46
+        m.envMapIntensity = 0.65
       } else if (nm === 'crome' || nm === 'Crom' || nm === 'crom' || nm === 'Crom_0' || nm === 'crm_frame') {
         m.roughness = 0.18
         m.metalness = 0.92
       } else if (m.transparent) {
         m.depthWrite = false
       }
-      if (m.map) m.map.anisotropy = mobile ? 4 : 8
+      if (m.map) m.map.anisotropy = mobile ? 2 : 6
       o.castShadow = !(o.material as T.MeshStandardMaterial).transparent
       o.receiveShadow = true
     })
@@ -485,7 +486,7 @@ export class Car {
       } else if (m.name === 'indicator_signal' || m.name === 'ind_tailighjt')
         o.material = this.indicatorMat
       else if (m.transparent) m.depthWrite = false
-      if (m.map) m.map.anisotropy = mobile ? 4 : 8
+      if (m.map) m.map.anisotropy = mobile ? 2 : 6
       o.castShadow = !(o.material as T.MeshStandardMaterial).transparent
       o.receiveShadow = true
     })

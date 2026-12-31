@@ -65,6 +65,8 @@ const defaults = {
   version: 2,
   geography: 3,
   setup: false,
+  prefCat: 'all',
+  prefStyle: 'cruise',
   name: 'Driver 01',
   lang: 0,
   quality: mobile
@@ -74,9 +76,10 @@ const defaults = {
           ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 6) >= 6
         ? 3
         : 2
-    : navigator.hardwareConcurrency < 6
-      ? 6
-      : 7,
+    : navigator.hardwareConcurrency >= 12 &&
+        ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) >= 16
+      ? 7
+      : 6,
   camera: 0,
   control: 0,
   steering: 1,
@@ -102,7 +105,7 @@ const defaults = {
   adaptive: true,
   shadows: true,
   traffic: true,
-  density: 0.55,
+  density: 0.45,
   cycle: true,
   dynamic: false,
   weather: 0,

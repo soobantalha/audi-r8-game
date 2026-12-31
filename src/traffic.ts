@@ -106,7 +106,7 @@ export function trafficStep(
     }
     if (gap <= 0 || Math.abs(d - offset) > 2.06) return
     if (room < 12 + speed * 1.5 && other + 1 < target) overtake = true
-    const safe = Math.max(0, room - 2.4)
+    const safe = Math.max(0, room - 4.2)
     clear = Math.min(clear, safe)
     target = Math.min(
       target,
@@ -143,9 +143,9 @@ export function trafficStep(
 
 export function spawnDriver(u: Driver, id: number, player: number, others: Driver[], initial: boolean) {
   // Pool slots enter outside the visible range. Never move an active car on impact.
-  let s = player + (initial ? (id % 2 ? 1 : -1) * (44 + Math.floor(id / 2) * 29) : -u.dir * 398)
-  for (let j = 0; j < 24 && others.some((a) => a !== u && a.dir === u.dir && Math.abs(a.s - s) < 29); j++)
-    s -= u.dir * 31
+  let s = player + (initial ? (id % 2 ? 1 : -1) * (62 + Math.floor(id / 2) * 38) : -u.dir * 420)
+  for (let j = 0; j < 24 && others.some((a) => a !== u && a.dir === u.dir && Math.abs(a.s - s) < 38); j++)
+    s -= u.dir * 38
   Object.assign(u, {
     s,
     speed: (Math.min(1, u.pace) * limitAt(s)) / 3.6,

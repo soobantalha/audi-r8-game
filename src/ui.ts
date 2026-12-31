@@ -68,7 +68,7 @@ export function home(){
     ${btn('settings',tr('Settings','Einstellungen'),'Settings')}
     </nav></main>
     <aside aria-label="Vehicle selection">${names.map((n,m)=>`<button data-act="pickCar-${m}" aria-pressed="${d.car.model===m}"><small>0${m+1}</small>${n}</button>`).join('')}</aside>
-    <footer>${btn('modes',tr('Game modes','Spielmodi'),'Flag')}${btn('controls',tr('Controls','Steuerung'),'Gamepad2')}${btn('credits','Licenses','Info')}
+    <footer>${btn('modes',tr('Game modes','Spielmodi'),'Flag')}${btn('about','About','BookOpen')}${btn('controls',tr('Controls','Steuerung'),'Gamepad2')}${btn('credits','Licenses','Info')}
     ${btn('conditions',weather[d.weather]+' · '+clock(),weatherIcon(),'when')}</footer>
   </section>`
 }
@@ -157,7 +157,7 @@ export const settings = () =>
       range('ui', 'Menu sounds') +
       '<h3>World</h3>' +
       conditions() +
-      `<div class="actions">${btn('controls', 'Controls', 'Gamepad2')}${btn('credits', 'Licenses', 'Info')}${btn('back', 'Done', 'Check', 'primary')}</div>`,
+      `<div class="actions">${btn('fullscreen', document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize')}${btn('controls', 'Controls', 'Gamepad2')}${btn('credits', 'Licenses', 'Info')}${btn('resetOnb', 'Reset onboarding', 'RotateCcw')}${btn('back', 'Done', 'Check', 'primary')}</div>`,
   )
 export const controls = () =>
   panel(
@@ -194,7 +194,26 @@ export const controls = () =>
 export const credits = () =>
   panel(
     'Credits &amp; licenses',
-    `<iframe title="Asset credits and licenses" style="width:100%;height:58dvh;display:block;border:0" src="./licenses.html?embed"></iframe>`,
+    `<iframe title="Asset credits and licenses" style="width:100%;height:58dvh;display:block;border:0;border-radius:10px" src="./licenses.html?embed"></iframe>`,
+    'wide-panel',
+  )
+export const about = () =>
+  panel(
+    'About AURÉVOLT DRIVE',
+    `<div class="about-wrap">
+      <p class="about-lead">A browser-based open-world driving simulator built by <strong>SOOBAN TALHA TECHNOLOGIES</strong> using WebGL 2, Three.js, Meshopt compression and a 120 Hz fixed-timestep vehicle physics engine.</p>
+      <div class="about-grid">
+        <article><h4>Open World &amp; Off-Road</h4><p>Explore a 32 km alpine-to-coast loop featuring mountain switchbacks, dirt, gravel, mud and rock trails, a flat mountain-top village (<em>Hameau des Cimes</em>), three fuel stations and a 6-lane toll plaza.</p></article>
+        <article><h4>Garage &amp; Vehicles</h4><p>Three playable vehicles with tuned physics, surface-specific traction, distinct synthesized &amp; sampled audio, custom paint, tint, plates and camera inspection: <em>Véloce V10</em>, <em>Altis</em> and <em>Montclair 130</em>.</p></article>
+        <article><h4>Graphics &amp; Performance</h4><p>Adaptive dynamic resolution, worker-based terrain &amp; road streaming, GPU instancing, quality presets from Battery Saver to Ultra, and lightweight mobile resource packs.</p></article>
+        <article><h4>Privacy &amp; Data</h4><p>No account required. Names, settings and progress stay locally in <code>localStorage</code>; Photo Mode snapshots stay in IndexedDB. Reset anytime inside Profile.</p></article>
+        <article><h4>Terms of Use</h4><p>Provided &ldquo;as is&rdquo; for personal, non-commercial play. Third-party models, panoramas and audio remain under their respective licences.</p></article>
+        <article><h4>Contact &amp; Support</h4><p>Source repository &amp; issue tracker: <a href="https://github.com/soobantalha/audi-r8-game" target="_blank" rel="noopener noreferrer">github.com/soobantalha/audi-r8-game ↗</a></p></article>
+      </div>
+      <div class="actions">${btn('garage', 'Open Garage', 'Warehouse')}${btn('map', 'World Map', 'Map')}${btn('credits', 'Licenses &amp; Attributions', 'Info', 'primary')}</div>
+    </div>`,
+    'wide-panel',
+    'SOOBAN TALHA TECHNOLOGIES',
   )
 const modeIcons: Icon[] = [
   'Compass',
@@ -272,6 +291,10 @@ const SHOWROOM_FLEET: {
   id: number
   name: string
   brand: string
+  catLabel: string
+  engine: string
+  weight: string
+  capability: string
   cats: GarageCat[]
   playable: boolean
   power: string
@@ -280,10 +303,9 @@ const SHOWROOM_FLEET: {
   drive: string
   swatch: string
 }[] = [
-  { id: 2, name: 'Montclair 130', brand: 'AURÉVOLT', cats: ['all', 'suv', 'luxury', 'offroad'], playable: true, power: '300 hp', torque: '650 Nm', zero100: '7.5 s', drive: '4WD', swatch: '#7e786c' },
-  { id: 1, name: 'Altis', brand: 'AURÉVOLT', cats: ['all', 'suv', 'indian', 'offroad'], playable: true, power: '204 hp', torque: '500 Nm', zero100: '9.4 s', drive: '4WD', swatch: '#e8e8e4' },
-  { id: 0, name: 'Véloce V10', brand: 'AURÉVOLT', cats: ['all', 'sports', 'luxury'], playable: true, power: '610 hp', torque: '560 Nm', zero100: '3.2 s', drive: 'AWD', swatch: '#b4beca' },
-
+  { id: 2, name: 'Montclair 130', brand: 'SOOBAN · OFF-ROAD', catLabel: 'Expedition SUV', engine: '3.0L I6 Diesel (tuned)', weight: '2,492 kg', capability: 'High · Mud / Rock', cats: ['all', 'suv', 'luxury', 'offroad'], playable: true, power: '296 hp', torque: '650 Nm', zero100: '7.5 s', drive: '4WD', swatch: '#6a665d' },
+  { id: 1, name: 'Altis', brand: 'SOOBAN · SUV', catLabel: 'All-Terrain SUV', engine: '2.8L I4 Diesel (tuned)', weight: '2,160 kg', capability: 'Strong · Gravel / Dirt', cats: ['all', 'suv', 'indian', 'offroad'], playable: true, power: '201 hp', torque: '500 Nm', zero100: '9.4 s', drive: '4WD', swatch: '#d9dde2' },
+  { id: 0, name: 'Véloce V10', brand: 'SOOBAN · GT', catLabel: 'Mid-Engine Coupé', engine: '5.2L V10 (tuned)', weight: '1,630 kg', capability: 'Tarmac / Track', cats: ['all', 'sports', 'luxury'], playable: true, power: '602 hp', torque: '560 Nm', zero100: '3.2 s', drive: 'AWD', swatch: '#a8b2be' },
 ]
 
 export function studio(view: number, photo: boolean, p: typeof photoDefault) {
@@ -349,13 +371,17 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
   <button class="g-arrow left" data-act="gprev" aria-label="Previous vehicle">${i('ChevronLeft')}</button>
   <button class="g-arrow right" data-act="gnext" aria-label="Next vehicle">${i('ChevronRight')}</button>
   <aside class="g-specs">
-    <div class="g-badge">${active.brand.toUpperCase()}</div>
+    <div class="g-badge">${active.brand}</div>
     <strong>${active.name}</strong>
+    <small class="g-cat-sub">${active.catLabel}</small>
     <dl>
+      <div><dt>Engine</dt><dd>${active.engine}</dd></div>
       <div><dt>Power</dt><dd>${active.power}</dd></div>
       <div><dt>Torque</dt><dd>${active.torque}</dd></div>
       <div><dt>0–100</dt><dd>${active.zero100}</dd></div>
+      <div><dt>Weight</dt><dd>${active.weight}</dd></div>
       <div><dt>Drive</dt><dd>${active.drive}</dd></div>
+      <div><dt>Terrain</dt><dd>${active.capability}</dd></div>
     </dl>
     <div class="g-spec-actions">
       <button class="g-rev" data-act="rev">${i('Volume2')}<span>Sound</span></button>

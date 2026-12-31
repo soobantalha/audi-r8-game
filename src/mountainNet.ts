@@ -561,10 +561,10 @@ export function queryMountainSD(s: number, d: number, maxReach = 20): MountainHi
 /** Also check flat plateau around Hameau des Cimes village center so every house driveway is drivable! */
 export function villagePlateau(s: number, d: number): { dy: number; blend: number } | null {
   const u = ((s % 32000) + 32000) % 32000
-  const ds = (u - 9575) / 121
-  const dd = (d - 82) / 45
+  const ds = (u - 9575) / 155
+  const dd = (d - 82) / 48
   const r2 = ds * ds + dd * dd
   if (r2 >= 1) return null
-  const w = Math.max(0, Math.min(1, (1 - Math.sqrt(r2)) / 0.28))
+  const w = Math.max(0, Math.min(1, (1 - Math.sqrt(r2)) / 0.25))
   return { dy: 23.0, blend: w * w * (3 - 2 * w) }
 }

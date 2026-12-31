@@ -160,6 +160,9 @@ function render() {
     case 'credits':
       ui.innerHTML = UI.credits()
       break
+    case 'about':
+      ui.innerHTML = UI.about()
+      break
     case 'conditions':
       ui.innerHTML = UI.panel(
         'World conditions',
@@ -378,6 +381,7 @@ function act(action: string) {
     case 'settings':
     case 'profile':
     case 'credits':
+    case 'about':
     case 'controls':
     case 'conditions':
     case 'gallery':
@@ -414,6 +418,11 @@ function act(action: string) {
           ? document.exitFullscreen()
           : document.documentElement.requestFullscreen?.()
       )?.catch(() => setNotice('Fullscreen is unavailable here.'))
+      break
+    case 'resetOnb':
+      d.setup = false
+      save()
+      location.reload()
       break
     case 'rev':
       audio.revPreview(d.car.model)

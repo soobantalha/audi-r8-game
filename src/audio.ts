@@ -64,8 +64,8 @@ export class Sound {
       if(model===0)source.connect(volume).connect(this.master)
       else{
         const warmth=a.createBiquadFilter(),intake=a.createBiquadFilter()
-        warmth.type='lowshelf';warmth.frequency.value=150;warmth.gain.value=2.5
-        intake.type='lowpass';intake.frequency.value=2200;intake.Q.value=.38
+        warmth.type='lowshelf';warmth.frequency.value=model===2?115:165;warmth.gain.value=model===2?5.0:2.8
+        intake.type='lowpass';intake.frequency.value=model===2?1680:2350;intake.Q.value=model===2?.55:.42
         source.connect(warmth).connect(intake).connect(volume).connect(this.master)
       }
       source.start()
@@ -87,12 +87,16 @@ export class Sound {
       )
     }
     source.playbackRate.setTargetAtTime(
-      diesel ? .94 + rev*(1.10-.18*rev) + load*.036 : .72+rev*1.34,
+      model === 2
+        ? 0.8 + rev * (0.98 - 0.14 * rev) + load * 0.045
+        : diesel
+          ? 0.96 + rev * (1.16 - 0.16 * rev) + load * 0.036
+          : 0.72 + rev * 1.34,
       a.currentTime,
       0.064,
     )
     volume.gain.setTargetAtTime(
-      data.engine * (diesel ? .36+.24*load+.085*rev : .46+.34*load+.11*rev) * Math.sqrt(blend),
+      data.engine * (model === 2 ? 0.42 + 0.28 * load + 0.1 * rev : diesel ? 0.34 + 0.22 * load + 0.08 * rev : 0.46 + 0.34 * load + 0.11 * rev) * Math.sqrt(blend),
       a.currentTime,
       0.058,
     )
@@ -316,10 +320,11 @@ export class Sound {
     this.rev.forEach((o, i) => set(o.frequency, (v.rpm / 60) * harmonics[i]))
     set(
       this.rattle.gain,
-      drive && !sampled && (diesel || defender)
+      drive && (diesel || defender)
         ? data.engine *
-            ((defender ? 0.026 : 0.038) + load * 0.035) *
-            (0.84 + 0.16 * Math.sin(a.currentTime * (defender ? 17 : 21)))
+            ((defender ? 0.014 : 0.022) + load * (defender ? 0.02 : 0.026)) *
+            (sampled ? 0.45 : 1) *
+            (0.84 + 0.16 * Math.sin(a.currentTime * (defender ? 15 : 22)))
         : 0,
     )
     set(

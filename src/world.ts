@@ -998,7 +998,9 @@ export class World {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const [{ scene }, fort] = await Promise.all([
       loadPart(loader,'shared',1),
-      mobile ? Promise.resolve(null) : loader.loadAsync('./car/fortuner-traffic.glb').catch(() => null),
+      mobile || preset().rank <= 2
+        ? Promise.resolve(null)
+        : loader.loadAsync('./car/fortuner-mobile-drive.glb').catch(() => null),
     ])
     const shadow = canvasMap(64, 128)
     shadow.ctx.filter = 'blur(5px)'
