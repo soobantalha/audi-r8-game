@@ -1,7 +1,7 @@
 Swiss mountain horizon
 Gornergrat - 360°-Panorama.JPG, H. Zell, 10 August 2008
 https://commons.wikimedia.org/wiki/File:Gornergrat_-_360%C2%B0-Panorama.JPG
-The cropped and resized panorama files (gornergrat.webp and gornergrat_s.webp), including mirrored and colour-graded displays of this panorama, are shared under the original CC BY-SA 3.0 licence.
+The cropped and resized panorama files (gornergrat_8k.webp, gornergrat.webp and gornergrat_s.webp), including mirrored and colour-graded displays of this panorama, are shared under the original CC BY-SA 3.0 licence.
 https://creativecommons.org/licenses/by-sa/3.0/
 
 Forested shoreline
@@ -11,6 +11,11 @@ The cropped and resized brienz.webp and its mirrored, faded display are shared u
 https://creativecommons.org/licenses/by-sa/4.0/
 
 Additional models and materials by Poly Haven, CC0
+https://polyhaven.com/a/kloppenheim_06_puresky
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/aerial_rocks_02
+https://polyhaven.com/a/grass_path_2
+https://polyhaven.com/a/snow_02
 https://polyhaven.com/a/rock_07
 https://polyhaven.com/a/fir_tree_01
 https://polyhaven.com/a/rock_face_03
@@ -47,8 +52,8 @@ https://freesound.org/people/iainmccurdy/sounds/643125/
 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 
 Altis engine and horn
-4WD Engine & Rev.wav by Alex_hears_things (Toyota Hilux diesel)
-https://freesound.org/people/Alex_hears_things/sounds/379914/
+djeep_idle.wav by Mihacappy (diesel Grand Cherokee), retuned for Altis
+https://freesound.org/people/Mihacappy/sounds/840649/
 CAR Horn_EU3.wav by ebuzer (Camry)
 https://freesound.org/people/ebuzer/sounds/563897/
 CC0 https://creativecommons.org/publicdomain/zero/1.0/
@@ -59,3 +64,32 @@ https://freesound.org/people/Mihacappy/sounds/840649/
 camry horn.wav by vacuumfan7072 (Camry)
 https://freesound.org/people/vacuumfan7072/sounds/322130/
 CC0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Sketchfab models
+
+Toyota Fortuner 2021
+Asadawut.Kaewma (https://sketchfab.com/Asadawut.Kaewma)
+https://sketchfab.com/3d-models/toyota-fortuner-2021-a70b997f11b7482e9affbf318a508f85
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Reduced mesh detail, compressed textures, fitted wheel pivots, paint and badges.
+
+Indian Highway Toll Plaza | 3D Environment
+Ram Surya (https://sketchfab.com/ramsurya)
+https://sketchfab.com/3d-models/indian-highway-toll-plaza-3d-environment-8689c842e37e4c8ca27da4e813eaee26
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Optimised geometry, removed original road and signs, realigned the booths, animated barriers and added new lane signs.
+
+Land Rover Defender 130 Outbound Custom (2024)
+geyges (https://sketchfab.com/geyges)
+https://sketchfab.com/3d-models/land-rover-defender-130-outbound-custom-2024-a7129469a82f45f8bfc082085fbb949d
+SKETCHFAB Standard (https://sketchfab.com/licenses)
+Optimised geometry and textures, rigged wheels, adjusted paint, lights and badges.
+
+Gas_station_5
+sherif shawky (https://sketchfab.com/shawky.sherif1)
+https://sketchfab.com/3d-models/gas-station-5-0ec6ea0b0f3d47e794653357308d6f9e
+SKETCHFAB Standard (https://sketchfab.com/licenses)
+Scaled, compressed and fitted to roadside forecourts with new fascia.
+
+Véloce V10 and derived traffic mesh
+Supplied KeyShot R8 OBJ. Creator and redistribution rights unverified. Converted to GLB with revised materials, badges and wheel rig.

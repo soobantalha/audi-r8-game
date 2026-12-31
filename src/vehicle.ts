@@ -320,10 +320,10 @@ export class Vehicle {
           ? 500 - 207 * clamp((this.rpm - 2650) / 1960) ** 1.4 - 140 * clamp((1550 - this.rpm) / 790)
           : 551 - 235 * ((this.rpm - 5900) / 5900) ** 2
 
-    const drive =
-      (this.shift > 0 || targetRpm > spec.redline - 50 || (reverse && b > 13)
-        ? 0
-        : ((gas * torque * ratio * 0.9) / wheel) * (reverse ? -1 : 1)) * (u.boost ? 1.13 : 1)
+    // Feed torque back progressively through the clutch after a shift.
+    const clutch = this.shift>0 ? .08+.92*Math.pow(1-this.shift/.15,2) : 1
+    const limiter = clamp((spec.redline-targetRpm)/155) * (reverse ? clamp((13-b)/.75) : 1)
+    const drive = (gas*torque*ratio*.9/wheel)*(reverse?-1:1)*(u.boost?1.13:1)*clutch*limiter
 
     const normal = mass * 9.81 + 1.55 * b * b
     const front = clamp(spec.frontBias - (this.ax * spec.cgHeight) / 9.81 / base, 0.25, 0.72)
@@ -401,7 +401,7 @@ export class Vehicle {
       const d = this.d,
         s = this.s
       const solid = obstacles?.penetration(this.x, this.y, this.z, this.heading, suv) ?? 0
-      const prevSolid = obstacles?.penetration(previous.x, this.y, previous.z, this.heading, suv) ?? 0
+      const prevSolid = solid > 0 ? (obstacles?.penetration(previous.x, this.y, previous.z, this.heading, suv) ?? 0) : 0
       const obstructed = solid > 0 && solid > prevSolid
       let unsuitable = false
       if ((this.surface === 'dirt' || this.surface === 'rock') && Math.abs(d) > width(s) + 2 && !onMountain) {
@@ -504,11 +504,13 @@ export class Vehicle {
       this.vel[i] += h * ((deflection - this.spring[i]) * spec.springK - this.vel[i] * spec.damperC + bar)
       this.spring[i] += h * this.vel[i]
     }
-    const y = this.contacts.map((c, i) => c + this.spring[i])
-    const ease = explore ? 1 - Math.exp(-h * (suv ? 22 : 34)) : 1
-    this.y = mix(this.y, (y[0] + y[1] + y[2] + y[3]) / 4, ease)
-    this.pitch = mix(this.pitch, Math.atan((y[0] + y[1] - y[2] - y[3]) / (2 * base)), ease)
-    this.roll = mix(this.roll, Math.atan((y[1] + y[3] - y[0] - y[2]) / (4 * half)), ease)
+    const fl=this.contacts[0]+this.spring[0], fr=this.contacts[1]+this.spring[1]
+    const rl=this.contacts[2]+this.spring[2], rr=this.contacts[3]+this.spring[3]
+    const ease = 1 - Math.exp(-h * (suv ? 22 : 34))
+    const settle = 1-Math.exp(-h*(suv?13:18))
+    this.y = mix(this.y, (fl+fr+rl+rr)/4, ease)
+    this.pitch = mix(this.pitch, Math.atan((fl+fr-rl-rr)/(2*base)), settle)
+    this.roll = mix(this.roll, Math.atan((fr+rr-fl-rl)/(4*half)), settle)
     return crash
   }
 }

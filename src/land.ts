@@ -111,7 +111,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
   for (const side of [-1, 1]) {
     if (side === -1)
       for (let a = first; a < end; a += 8)
-        if (!district(a + 4) || lane(a + 4) < -9)
+        if (tollBulge(a+4)<.015 && gasForecourt(a+4)<.015 && (!district(a + 4) || lane(a + 4) < -9))
           strip('stripe', a, a + 8, 2, [-0.36, -0.2], 'edge', 0.027, side)
     strip('grit', first, end, 2, [-0.01, 1.65], 'edge', -0.012, side)
     for (let s = first; s < end; s += 8) {

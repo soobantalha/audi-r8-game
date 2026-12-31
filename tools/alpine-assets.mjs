@@ -36,6 +36,12 @@ for (const asset of process.argv.slice(2)) {
       .toFile('public/brienz.webp')
     continue
   }
+  if (asset === 'panorama-8k') {
+    // Retain the source horizon at native density, including additional peaks to the east.
+    await sharp('.qa/gornergrat.jpg').extract({left:0, top:0, width:8192, height:901})
+      .webp({quality:96}).toFile('public/gornergrat_8k.webp')
+    continue
+  }
   if (asset === 'local') {
     await preparePanorama('.qa/gornergrat.jpg')
     continue

@@ -21,6 +21,8 @@ import './premium.css'
 import './touring.css'
 import './aaa.css'
 import './edition.css'
+import './dashboard.css'
+import { driverName } from './driver'
 import {
   data as d,
   mobile,
@@ -48,7 +50,8 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySele
 const ui = $('#ui'),
   audio = new Sound(),
   atlas = new Atlas(),
-  car = new Vehicle()
+  car = new Vehicle(),
+  showcase = new Vehicle()
 let sim: Simulation,
   sceneReady = false,
   failed = false
@@ -287,6 +290,8 @@ function launch(j: number, s = modes[j].start, resume = false) {
   }
   checkpoints = gates(j)
   car.reset(s, run().d, run().angle)
+  acc = 0
+  last = performance.now()
   countdown = modes[j].gold && !resume ? 3 : 0
   sim.light = d.hour < 6 || d.hour >= 18
   sim.indicator = 0
@@ -340,7 +345,6 @@ function act(action: string) {
       'continue',
       'restart',
       'go',
-      'guest',
       'navigate',
       'travel',
       'drive',
@@ -350,7 +354,7 @@ function act(action: string) {
     return
   if (id === 'mode' || id === 'start' || id === 'continue' || id === 'navigate' || id === 'travel') {
     nextAction = id === 'start' ? 'autoroute' : action
-    if (!d.setup) {
+    if (!driverName(d.name)) {
       show('setup')
       return
     }
@@ -359,9 +363,9 @@ function act(action: string) {
   }
   switch (id) {
     case 'go':
-    case 'guest':
+      if (!driverName(d.name)) { setNotice('Enter a driver name'); return }
       d.setup = true
-      d.name = d.name.trim() || 'Driver 01'
+      d.name = driverName(d.name)
       save()
       begin(nextAction)
       break
@@ -416,6 +420,7 @@ function act(action: string) {
       setNotice(models[d.car.model].name)
       break
     case 'pickCar': {
+      if(!ready(action))return
       const m = Number(arg)
       if (m >= 0 && m <= 2) {
         d.car.model = m
@@ -574,7 +579,10 @@ function act(action: string) {
       show('confirm')
       break
     case 'erase':
+      const nickname = d.name
       restore()
+      d.name = nickname
+      d.setup = true
       void gallery('clear').catch(() => {})
       reapply()
       break
@@ -594,7 +602,7 @@ function begin(action: string) {
   const [id, arg] = action.split('-')
   if (id === 'autoroute') {
     atlas.clear()
-    launch(0, 13064)
+    launch(0, 12872)
   } else if (id === 'travel') {
     const s = atlas.waypoint ?? 0
     const village = atlas.sideRoad
@@ -668,6 +676,11 @@ ui.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement,
     key = el.dataset.field
   if (!key) return
+  if (key === 'name') {
+    const valid=driverName(el.value)
+    if (valid) {d.name=valid; save()}
+    return
+  }
   const [group, name] = key.split('.')
   const obj: any = group === 'car' ? d.car : group === 'photo' ? sim.photo : d
   const value =
@@ -696,8 +709,8 @@ ui.addEventListener('input', (e) => {
 })
 ui.addEventListener('change', async (e) => {
   const el = e.target as HTMLInputElement
-  if (el.dataset.field === 'name' && !d.name.trim()) {
-    d.name = 'Driver 01'
+  if (el.dataset.field === 'name') {
+    if (!driverName(el.value)) setNotice('Please keep a valid driver name')
     el.value = d.name
     save()
   }
@@ -705,6 +718,8 @@ ui.addEventListener('change', async (e) => {
     try {
       if (el.files[0].size > 200000) throw Error('Invalid save')
       const loaded = parse(await el.files[0].text())
+      loaded.name = driverName(loaded.name) || d.name
+      loaded.setup = true
       Object.assign(d, loaded)
       reapply()
       setNotice('Save imported')
@@ -774,7 +789,7 @@ const prior = new Vehicle(),
   function interpolate() {
     Object.assign(visual, car)
     if (
-      Math.abs(prior.s - car.s) < 1 &&
+      Math.abs(prior.s - car.s) < 2 &&
       Math.abs(prior.d - car.d) < 1 &&
       Math.abs(car.heading - prior.heading) < 0.5
     ) {
@@ -1136,13 +1151,18 @@ let last = 0,
   acc = 0,
   lastHUD = 0,
   lastAudio = 0
-let lastHero=-1000, lastHeroModel=-1
+let lastHero=-1000, lastHeroModel=-1, deadline=0, previousCap=0
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (document.hidden) return
   const delta = (now - last) / 1000,
     cap = activeScene() ? (sim?.lowPower ? 24 : preset().fps) : 20
-  if (delta < 1 / cap - 0.001) return
+  // Retain the fractional time after a late display frame.
+  const interval = 1000/cap
+  if(previousCap!==cap || now-deadline>interval) deadline=now
+  previousCap=cap
+  if(now+1.1<deadline)return
+  deadline+=interval
   last = now
   const dt = Math.min(0.15, delta)
   readInput()
@@ -1163,7 +1183,9 @@ function frame(now: number) {
     if (now-lastHero < (mobile?100:48) && lastHeroModel===d.car.model)return
     lastHero=now
     lastHeroModel=d.car.model
-    sim.frame(car, dt, 'hero', 0, undefined, 0)
+    showcase.model=d.car.model
+    showcase.suv=d.car.model!==0
+    sim.frame(showcase, dt, 'hero', 0, undefined, 0)
     return
   }
   if (playing()) {
@@ -1226,6 +1248,7 @@ async function start() {
   const boot = $('#boot'),
     progress = $<HTMLProgressElement>('#boot progress')
   car.reset(run().s, run().d, run().angle)
+  showcase.reset(12872, 1.85)
   render()
   requestAnimationFrame(frame)
   function status(n: number, label: string) {

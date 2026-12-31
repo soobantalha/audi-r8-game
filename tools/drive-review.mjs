@@ -1,3 +1,4 @@
+import { enterGame } from './enter.mjs'
 import { chromium } from 'playwright-core'
 import { mkdirSync } from 'node:fs'
 import { road } from '../src/route.ts'
@@ -71,6 +72,7 @@ try {
       },
     )
     await p.goto(process.env.TEST_URL || 'http://127.0.0.1:4896/')
+    await enterGame(p)
     await p.waitForFunction(() => document.body.classList.contains('live'), null, { timeout: 65000 })
     await p.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 45000 })
     await p.waitForTimeout(1300)

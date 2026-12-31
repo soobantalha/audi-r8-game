@@ -5,7 +5,7 @@ mkdirSync('public/sounds', { recursive: true })
 for (const [name, source, start, length, pitch, loop] of [
   ['veloce-idle', 457733, 16.4, 3.7, 1, true],
   ['veloce', 457733, 47.1, 3.3, 1, true],
-  ['altis', 379914, 54.4, 2.77, 1, true],
+  ['altis', 840649, 0.31, 3.9, 0.985, true],
   ['montclair', 840649, 0.31, 3.9, 1, true],
   ['veloce-horn', 643125, 3.78, 0.8, 1.065, false],
   ['altis-horn', 563897, 0, 0.6, 1, false],

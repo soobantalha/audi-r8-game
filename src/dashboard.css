@@ -1,0 +1,378 @@
+.home.cockpit-home {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  --edge: max(5vw, env(safe-area-inset-left));
+  --far: max(5vw, env(safe-area-inset-right));
+  --base: max(3.2dvh, env(safe-area-inset-bottom));
+  font-family: 'Inter Variable', sans-serif;
+  animation: enter 0.36s ease-out;
+}
+.home.cockpit-home:before,
+body.live .home.cockpit-home:before {
+  display: block;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #040b13eb, #091320bd 24%, transparent 58%),
+    linear-gradient(0deg, #040810f5, transparent 31%, transparent 75%, #051222aa);
+}
+.cockpit-home header,
+.cockpit-home footer {
+  left: var(--edge);
+  right: var(--far);
+}
+.cockpit-home header {
+  top: max(3.6dvh, env(safe-area-inset-top));
+  height: auto;
+}
+.cockpit-home .suite-tools,
+.profile-tool {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+.cockpit-home .suite-tools button {
+  min-height: 45px;
+  min-width: 45px;
+  height: auto;
+  width: auto;
+  border: 1px solid #cddff44d;
+  border-radius: 30px;
+  backdrop-filter: blur(18px);
+  background: #07142385;
+  font-size: 14px;
+}
+.cockpit-home .profile-tool {
+  padding: 7px 21px 7px 15px;
+  text-align: left;
+  font-weight: 670;
+}
+.profile-tool span {
+  max-width: 15em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-tool small {
+  display: block;
+  font-size: 9px;
+  color: #ace1ff;
+  letter-spacing: 0.18em;
+  margin-top: 1px;
+}
+.home.cockpit-home main {
+  width: min(36vw, 55dvh, 600px);
+  left: var(--edge);
+  top: 50.5%;
+  position: absolute;
+  transform: translateY(-50%);
+  padding: 0;
+}
+.cockpit-home .dash-word h1 {
+  width: 100%;
+  margin: 0 0 4.3dvh;
+}
+.cockpit-home .wordmark {
+  width: 100%;
+  display: block;
+}
+.cockpit-home nav {
+  width: 100%;
+  font-family: 'Inter Variable', sans-serif;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(6px, 1.15dvh, 14px);
+}
+.cockpit-home nav button,
+.cockpit-home aside {
+  border-radius: 12px;
+  color: #eef5ff;
+  background: linear-gradient(115deg, #203145b0, #080f1bc9);
+  box-shadow:
+    0 8px 24px #0002,
+    inset 0 1px #ffffff0c;
+  border: 1px solid #c4dbf738;
+  backdrop-filter: blur(16px);
+}
+.cockpit-home nav button {
+  text-transform: none;
+  text-shadow: none;
+  font-family: inherit;
+  height: clamp(45px, 7.2dvh, 76px);
+  justify-content: flex-start;
+  font-size: clamp(13px, 1.05vw, 18px);
+  letter-spacing: -0.014em;
+  font-weight: 610;
+  padding: 0 clamp(12px, 1.65vw, 32px);
+  gap: 1vw;
+  white-space: nowrap;
+}
+.cockpit-home nav button svg,
+.cockpit-home footer svg {
+  color: #b7dcff;
+  width: 1.38em;
+  height: 1.38em;
+  stroke-width: 1.7;
+}
+.cockpit-home nav button.ignite {
+  grid-column: 1/-1;
+  height: clamp(50px, 8.2dvh, 94px);
+  background: linear-gradient(110deg, #f3faff, #a6d4ff);
+  color: #071320;
+  font-size: clamp(16px, 1.25vw, 22px);
+  font-weight: 780;
+}
+.cockpit-home .ignite svg {
+  color: inherit;
+  fill: currentColor;
+  width: 1.14em;
+}
+.cockpit-home .ignite:after {
+  content: '→';
+  font-size: 1.4em;
+  margin-left: auto;
+  font-weight: 500;
+}
+.cockpit-home nav button:last-child:nth-child(even) {
+  grid-column: 1/-1;
+}
+.cockpit-home aside {
+  display: flex;
+  position: absolute;
+  right: var(--far);
+  bottom: 16%;
+  padding: 5px;
+  gap: 4px;
+}
+.cockpit-home aside button {
+  padding: 0 17px;
+  height: 46px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.cockpit-home aside small {
+  opacity: 0.65;
+  font-size: 10px;
+}
+.cockpit-home aside [aria-pressed='true'] {
+  background: #e3f2ff;
+  color: #0d1d31;
+}
+.cockpit-home footer {
+  bottom: var(--base);
+  height: auto;
+  display: flex;
+  justify-content: flex-start;
+  gap: 2vw;
+  border-top: 1px solid #ffffff36;
+  padding-top: 1.2vh;
+}
+.cockpit-home footer button {
+  height: 44px;
+  font-size: clamp(12px, 1vw, 17px);
+  font-weight: 600;
+  padding: 0 6px;
+}
+.cockpit-home .when {
+  margin-left: auto;
+}
+@media (hover: hover) {
+  .cockpit-home button:hover {
+    background: #2f4969;
+    color: white;
+    transform: translateY(-2px);
+  }
+  .cockpit-home nav .ignite:hover {
+    filter: brightness(1.12);
+  }
+}
+@media (max-width: 1030px), (max-height: 610px) {
+  .home.cockpit-home {
+    --edge: max(3vw, env(safe-area-inset-left));
+    --far: max(3vw, env(safe-area-inset-right));
+    --base: max(1vh, env(safe-area-inset-bottom));
+  }
+  .cockpit-home .suite-tools {
+    gap: 6px;
+  }
+  .cockpit-home .suite-tools button {
+    min-width: 42px;
+    min-height: 42px;
+    font-size: 13px;
+  }
+  .cockpit-home header {
+    top: max(2vh, env(safe-area-inset-top));
+  }
+  .home.cockpit-home main {
+    width: 39vw;
+    top: 50%;
+  }
+  .cockpit-home .dash-word h1 {
+    width: 78%;
+    margin-bottom: 2vh;
+  }
+  .cockpit-home nav {
+    gap: 6px;
+  }
+  .cockpit-home nav button,
+  .cockpit-home nav button.ignite {
+    height: clamp(41px, 9.4vh, 53px);
+    border-radius: 9px;
+    padding-inline: 11px;
+    font-size: clamp(12px, 1.55vw, 15px);
+  }
+  .cockpit-home aside {
+    padding: 3px;
+    bottom: 14%;
+    gap: 0;
+  }
+  .cockpit-home aside button {
+    padding-inline: 12px;
+    font-size: 12px;
+    height: 41px;
+  }
+  .cockpit-home aside small {
+    display: none;
+  }
+  .cockpit-home footer {
+    padding-top: 0;
+    gap: 2vw;
+  }
+  .cockpit-home footer button {
+    height: 40px;
+    font-size: 12px;
+  }
+  .cockpit-home .studio-id {
+    font-size: 11px;
+  }
+  .cockpit-home nav button,
+  .cockpit-home aside,
+  .cockpit-home .suite-tools button {
+    backdrop-filter: none;
+    background-color: #081426bb;
+  }
+}
+@media (max-height: 485px) and (orientation: landscape) {
+  .cockpit-home .dash-word h1 {
+    width: min(65%, 40vh);
+  }
+  .cockpit-home nav button svg {
+    width: 15px;
+  }
+  .cockpit-home nav button {
+    padding-inline: 9px;
+  }
+  .cockpit-home nav button.ignite {
+    grid-column: auto;
+  }
+  .cockpit-home nav button:last-child:nth-child(even) {
+    grid-column: auto;
+  }
+  .cockpit-home nav button.ignite:after {
+    display: none;
+  }
+  .cockpit-home nav button:first-child:nth-last-child(7) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  .cockpit-home .dash-word {
+    display: none;
+  }
+  .cockpit-home aside button {
+    padding-inline: 8px;
+  }
+  .cockpit-home footer .when {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .home.cockpit-home:before,
+  body.live .home.cockpit-home:before {
+    background: linear-gradient(0deg, #040812 9%, #060e20a8 35%, transparent 56%, #030912cf);
+  }
+  .cockpit-home .fs {
+    display: none;
+  }
+  .cockpit-home .profile-tool span {
+    max-width: 19vw;
+  }
+  .cockpit-home .profile-tool {
+    padding: 6px 12px;
+    gap: 6px;
+  }
+  .home.cockpit-home main {
+    inset: 0;
+    position: absolute;
+    transform: none;
+    width: auto;
+    pointer-events: none;
+  }
+  .cockpit-home .dash-word h1 {
+    width: min(70vw, 38vh);
+    margin: 0 auto;
+  }
+  .cockpit-home .dash-word {
+    position: absolute;
+    top: 13%;
+    width: 100%;
+  }
+  .cockpit-home nav {
+    position: absolute;
+    width: auto;
+    left: var(--edge);
+    right: var(--far);
+    bottom: calc(var(--base) + 53px);
+    pointer-events: auto;
+    gap: 5px;
+  }
+  .cockpit-home nav button,
+  .cockpit-home nav button.ignite {
+    font-size: 13px;
+    height: clamp(40px, 5.7dvh, 56px);
+    gap: 10px;
+  }
+  .cockpit-home aside {
+    bottom: calc(var(--base) + 79px + 4 * clamp(40px, 5.7dvh, 56px));
+    left: var(--edge);
+    right: var(--far);
+  }
+  .cockpit-home aside button {
+    flex: 1;
+    padding: 0;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .cockpit-home footer {
+    justify-content: space-between;
+    gap: 0;
+  }
+  .cockpit-home footer button {
+    font-size: 11px;
+    padding: 0 3px;
+  }
+  .cockpit-home footer .when {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 680px) {
+  .cockpit-home nav button:last-child:nth-child(even) {
+    grid-column: auto;
+  }
+  .cockpit-home .dash-word {
+    top: 11%;
+  }
+  .cockpit-home .dash-word h1 {
+    width: 45%;
+  }
+  .cockpit-home nav button.ignite {
+    grid-column: auto;
+  }
+  .cockpit-home nav button.ignite:after {
+    display: none;
+  }
+  .cockpit-home nav button:first-child:nth-last-child(7) {
+    grid-column: 1/-1;
+  }
+}

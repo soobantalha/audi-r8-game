@@ -1,3 +1,4 @@
+import { enterGame } from './enter.mjs'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -29,6 +30,7 @@ try {
       .first()
       .click()
   await p.goto(process.env.TEST_URL || 'http://127.0.0.1:4896/', { waitUntil: 'networkidle' })
+  await enterGame(p)
   await p.locator('#boot').waitFor({ state: 'detached' })
   const args = sequence ? ['420-5-17.25-0-2'] : process.argv.slice(2)
   for (const arg of args.length

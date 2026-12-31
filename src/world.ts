@@ -5,6 +5,7 @@ import { GAS_STATIONS } from './mountainNet'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { architecture, Riviera } from './riviera'
 import * as T from 'three'
+import {loadPart} from './resources'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { leafGlow, GLSL_NOISE } from './fx'
 import { buildTerrain, tileSize } from './terrain'
@@ -244,7 +245,7 @@ export class World {
     const asphalt = mat('#c8c8c8', 0.04, 0.89)
     asphalt.map = stream('asphalt_02_Diffuse')
     asphalt.normalMap = stream('asphalt_02_nor_gl', false)
-    asphalt.normalScale.setScalar(0.46)
+    asphalt.normalScale.setScalar(mobile?.39:.56)
     asphalt.roughnessMap = asphalt.metalnessMap = asphalt.aoMap = stream('asphalt_02_arm', false)
     asphalt.aoMapIntensity = 0.05
     asphalt.displacementMap = stream('asphalt_02_Displacement', false)
@@ -282,8 +283,11 @@ export class World {
    diffuseColor.rgb*=asphalt*(.91+.26*patches-.14*track+.09*shoulder);
    diffuseColor.rgb*=1.-.19*patchBand*smoothstep(.27,.36,band)*smoothstep(.1,.26,uv.x);
    diffuseColor.rgb+=vec3(.022,.016,.011)*shoulder*wear;
-   float procRoad=fxFbm(uv*vec2(2.7,1.05)+vec2(3.1,7.7));
-   diffuseColor.rgb*=mix(.85,1.11,procRoad);
+   float procRoad=${mobile?'mix(patches,band,.4)':'fxFbm(uv*vec2(2.7,1.05)+vec2(3.1,7.7))'};
+   float detailFade = 1. - smoothstep(9.,42.,length(vViewPosition));
+   float grainLight = clamp((grit-.35)*.25,-.058,.092);
+   diffuseColor.rgb*=mix(.85,1.11,procRoad)*(1.+grainLight*detailFade);
+   diffuseColor.rgb*=1.-.085*detailFade*track;
    float rain=wet*smoothstep(.16,.57,1.-patches);
    diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.6*rain),vec3(.72,.79,.83),snow*(1.-.83*track)*smoothstep(.32,.88,patches));`,
           )
@@ -363,6 +367,9 @@ export class World {
     vec3 grass=texture2D(meadow,groundUV/4.7).rgb*vec3(.46,.70,.38);
     vec3 floorTex=texture2D(map,macroUV*2.3).rgb*vec3(.59,.65,.5);
     vec3 meadowColor=mix(floorTex,grass,smoothstep(.12,.82,vColor.r+.23*vColor.b));
+    float meadowMoisture=smoothstep(.14,.77, mineral.g*.65+vColor.b*.58);
+    meadowColor*=mix(vec3(1.11,1.04,.83),vec3(.68,.93,.92),meadowMoisture);
+    rock*=.86+.31*smoothstep(.09,.57,bed.g+mineral.r*.46);
     float exposure=1.-smoothstep(.63,.91,N.y+.26*(vColor.b-.5));
     float alpine=smoothstep(.03,.98,vColor.g+snow+.24*(vColor.r-.5));
     vec3 base=mix(meadowColor,rock,exposure);
@@ -376,7 +383,7 @@ export class World {
     snowColor*=vec3(.86,.93,1.);
     alpine*=1.-.5*exposure*smoothstep(.46,.78,bed.r+vColor.b*.43);
     diffuseColor.rgb=cloud*mix(base,snowColor,alpine*smoothstep(.29,.8,N.y+.19*(vColor.b-.5)));
-    float fProc=fxFbm(vPos.xz*.094+vPos.y*.061);
+    float fProc=${mobile?'clamp(.41*mineral.g+.39*bed.r+.35*vColor.r+.18,0.,1.)':'fxFbm(vPos.xz*.094+vPos.y*.061)'};
     float fProc2=fxNoise(vPos.xz*1.31+vPos.y*.77);
     diffuseColor.rgb*=mix(.86,1.11,fProc)*(.95+.1*fProc2);
     diffuseColor.rgb+=vec3(.028,.033,.04)*fProc2*alpine;`,
@@ -725,12 +732,8 @@ export class World {
     this.group.add(this.gate, this.cones)
     this.worker.onmessage = ({ data: d }) => {
       if (d.version !== this.version) return
-      if (d.tile) {
-        this.addTerrain(d.tile)
-        return
-      }
-      this.pending.delete(d.id)
-      if (Math.abs(d.id - this.center) <= preset().radius) this.insert(d)
+      if(d.tile) this.inbox.push(d)
+      else this.inbox.unshift(d)
     }
     // Animated toll barriers fallback group (hidden once real GLB toll plaza loads)
     const armWhite = mat('#f3f1ea', 0.1, 0.45),
@@ -773,11 +776,11 @@ export class World {
     this.loadingInfrastructure = true
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const [tollGltf, gasGltf] = await Promise.all([
-      loader.loadAsync(mobile?'./models/toll_plaza-drive.glb':'./models/toll_plaza.glb').catch((e) => {
+      loader.loadAsync(mobile||preset().rank<=3?'./models/toll_plaza-drive.glb':'./models/toll_plaza.glb').catch((e) => {
         console.error('Toll plaza GLB failed', e)
         return null
       }),
-      loader.loadAsync(mobile?'./models/gas_station-drive.glb':'./models/gas_station.glb').catch((e) => {
+      loadPart(loader,'regional',1).catch((e) => {
         console.error('Gas station GLB failed', e)
         return null
       }),
@@ -788,15 +791,15 @@ export class World {
       const board=plazaLabel.ctx
       board.fillStyle='#0c403f'
       board.fillRect(0,0,2048,128)
-      board.font='600 54px Arial'
+      board.font='600 41px Arial'
       board.fillStyle='#f3e8ce'
       board.textBaseline='middle'
       board.textAlign='center'
       board.fillText('P É A G E    D E    L A    R I V I È R E',1024,64)
       for (const side of [-1,1]) for(let i=0;i<3;i++){
-        const x=1024+side*(610+i*164)
-        board.fillStyle='#a7f9cd'
-        board.fillText('↓',x,64)
+        const x=1024+side*(166+i*332)
+        board.fillStyle=side===1?'#a7f9cd':'#ff936c'
+        if(i>0) board.fillText(side===1?'↓':'×',x,64)
       }
       const fascia=new T.MeshStandardMaterial({map:plazaLabel.map,emissiveMap:plazaLabel.map,emissive:'#a6bcb9',emissiveIntensity:.45})
       for(const side of [-1,1]) {
@@ -807,11 +810,13 @@ export class World {
       }
       scene.traverse((o) => {
         if (o.name.startsWith('BARRIER_')) {
-          this.tollGlbArms.push({ node: o, laneX: o.position.x, open: 0, baseRotZ: o.rotation.z })
+          // The source exports the boom centred on the mesh rather than the hinge.
+          o.visible = false
         }
         if (!(o instanceof T.Mesh)) return
         const m = o.material as T.MeshStandardMaterial
         const nm = m.name || ''
+        if (nm.startsWith('M_DirectionSign_') || nm.startsWith('M_LED_') || nm==='M_BoomBarrierCabinet'||nm==='M_Concrete_Road') {o.visible=false;return}
         if (nm === 'M_LED_Green') {
           m.color.set('#1eff68')
           m.emissive.set('#16ff5a')
@@ -866,11 +871,26 @@ export class World {
           roughness: 0.3,
         })
       }
-      const fastTag = mkBadge('FASTag', '#147a3e', '#ffffff')
-      const cashTag = mkBadge('CASH', '#d9a41a', '#111111')
-      for (const zDir of [-1, 1]) {
-        box(scene, fastTag, 3.38, .68, 0.12, 2.35*zDir, 5.83, zDir * 10.65)
-        box(scene, cashTag, 3.38,.68, 0.12, 7.05*zDir, 5.83, zDir * 10.65)
+      const expressTag = mkBadge('EXPRESS', '#10725c', '#ffffff')
+      const cashTag = mkBadge('CASH', '#e3a945', '#111111')
+      const exitTag = mkBadge('×', '#951729', '#ffffff')
+      const steel = mat('#303840',.38,.42), white=mat('#fffaf1',.14,.46), red=unlit('#de292d')
+      for (const side of [-1,1]) for(let n=0;n<3;n++){
+        const x = side*(2.35+4.7*n)
+        // Approach boards are single-sided. No back-to-front lettering through the canopy.
+        for(const face of [1,-1]){
+          const board = new T.Mesh(new T.PlaneGeometry(3.25,.74),face===side?(n===2?cashTag:expressTag):exitTag)
+          board.position.set(x,5.85,face*10.71)
+          board.rotation.y=face===1?0:Math.PI
+          scene.add(board)
+        }
+        const pivot=new T.Group()
+        pivot.position.set(x-side*1.95,1.01,side*3.75)
+        box(scene,steel,.44,1.27,.53,pivot.position.x,.635,pivot.position.z)
+        box(pivot,white,3.72,.115,.1,side*1.86,0,0)
+        for (let k=0;k<5;k++) box(pivot,red,.31,.13,.112,side*(.4+k*.73),0,0)
+        scene.add(pivot)
+        this.tollGlbArms.push({node:pivot,laneX:-x,open:0,baseRotZ:0})
       }
       this.tollGlb = scene
       scene.visible = false
@@ -958,12 +978,26 @@ export class World {
       }
     }
   }
+  // Keep uploads within a frame budget when workers finish several sections at once.
+  private inbox: {tile?: ReturnType<typeof buildTerrain>; id: number}[] = []
+  private flushUploads(){
+    const start=performance.now()
+    while(this.inbox.length){
+      const parcel=this.inbox.shift()!
+      if(parcel.tile)this.addTerrain(parcel.tile)
+      else{
+        this.pending.delete(parcel.id)
+        if(Math.abs(parcel.id-this.center)<=preset().radius)this.insert(parcel as Section)
+      }
+      if(performance.now()-start>(mobile?1.5:3))break
+    }
+  }
   private roadTier = -1
   fleet: T.Group[] = []
   async loadFleet() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const [{ scene }, fort] = await Promise.all([
-      loader.loadAsync('./car/tourer.glb'),
+      loadPart(loader,'shared',1),
       mobile ? Promise.resolve(null) : loader.loadAsync('./car/fortuner-traffic.glb').catch(() => null),
     ])
     const shadow = canvasMap(64, 128)
@@ -1018,6 +1052,7 @@ export class World {
   }
   clear() {
     this.version++
+    this.inbox.length=0
     this.pending.clear()
     this.requests.clear()
     this.lastTile = ''
@@ -1087,6 +1122,12 @@ export class World {
         tmp.scale.set(w, h, key === 'tree' ? w : d)
         tmp.updateMatrix()
         mesh.setMatrixAt(i, tmp.matrix)
+        // Related roof and facade instances share a nearby palette.
+        if(key==='plaster'||key==='tile'||key==='timber'||key==='masonry'){
+          const tone=.5+.5*Math.cos(Math.floor(x/22)*.9+Math.floor(z/24)*1.38)
+          mesh.setColorAt(i,key==='tile'?new T.Color(.73+tone*.27,.75+tone*.12,.91-tone*.18):
+            new T.Color(.78+tone*.22,.82+tone*.12,.99-tone*.23))
+        }
         if (key === 'tree')
           mesh.setColorAt(i, new T.Color(k, k, k).lerp(new T.Color(1, 0.99, 1), isSnow(id * size) * 0.9))
       })
@@ -1116,7 +1157,7 @@ export class World {
     this.group.add(group)
   }
   stream(s: number, d = 0) {
-    if (!this.loadingInfrastructure) void this.loadInfrastructure()
+    if (!this.loadingInfrastructure && (Math.abs(local(s)-TOLL)<1150 || GAS_STATIONS.some(st=>Math.abs(local(s)-st.s)<900))) void this.loadInfrastructure()
     const center = Math.floor(s / size)
     if (this.center === center) return this.streamTerrain(s, d)
     this.upgradeTrails(s)
@@ -1146,6 +1187,7 @@ export class World {
     next?: { s: number; d: number },
   ) {
     this.stream(v.s, v.d)
+    this.flushUploads()
     const sunlight =
       clamp(Math.sin(((data.hour - 6) * Math.PI) / 12) * 2 + 0.42, 0.055, 1) * (1 - 0.42 * wet)
     this.riviera.update(v.s, t, sunlight, clamp(1 - Math.abs(data.hour - 17.8) * 0.52))
@@ -1189,16 +1231,16 @@ export class World {
       if (visible) {
         const tollP = road(lap + TOLL)
         this.tollGlb.position.set(tollP.x, tollP.y + .011, tollP.z)
-        this.tollGlb.rotation.y = -tollP.a
+        this.tollGlb.rotation.y = Math.PI-tollP.a
         for (const arm of this.tollGlbArms) {
-          const laneX=Math.sign(arm.laneX)*(2.35+4.7*Math.floor(Math.abs(arm.laneX)/4.7))
+          const laneX=arm.laneX
           const open =
             (nearToll(v.s)<18+Math.abs(v.speed)*1.6&&Math.abs(v.d-laneX)<3.3) ||
             drivers.some(u=>allowed && nearToll(u.s)<18&&Math.abs((u.d??0)-laneX)<2.9)
           if(arm.open<.48&&!open) this.obstacles.moving.push({s:lap+TOLL-Math.sign(laneX)*3.75,d:laneX,half:2.15})
           arm.open += ((open ? 1 : 0) - arm.open) * (1 - Math.exp(-dt * 9))
           const dir = arm.laneX >= 0 ? 1 : -1
-          arm.node.rotation.z = arm.baseRotZ + dir * arm.open * 1.42
+          arm.node.rotation.z = arm.baseRotZ - dir * arm.open * 1.42
         }
       }
     }

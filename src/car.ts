@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {loadPart} from './resources'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { data, mobile, preset } from './state'
@@ -122,10 +123,9 @@ export class Car {
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const [model, fort, def] = await Promise.all([
-      loader.loadAsync('./car/r8.glb').then((g) => g.scene),
+      loadPart(loader,'shared',0).then((g) => g.scene),
       loader.loadAsync(mobile && preset().rank<4?'./car/fortuner-mobile-drive.glb':mobile || preset().rank<=3 ? './car/fortuner-mobile.glb' : './car/fortuner.glb').then((g) => g.scene),
-      loader
-        .loadAsync(mobile ? './car/defender-mobile.glb' : './car/defender.glb')
+      loadPart(loader,'regional',0)
         .then((g) => g.scene)
         .catch((e) => {
           console.error('Defender GLB failed', e)
@@ -294,6 +294,39 @@ export class Car {
         shell.add(crest)
       }
     }
+    const cabinBadge = (part:T.Object3D,x:number,y:number,z:number,w:number) => {
+      const crest = new T.Mesh(new T.PlaneGeometry(w,w*.84),emblem)
+      crest.position.set(x,y,z)
+      crest.rotation.x=-.25
+      const boss = new T.Mesh(new T.CircleGeometry(w*.68,32),new T.MeshBasicMaterial({color:'#121a23'}))
+      boss.position.set(x,y,z-.002)
+      boss.rotation.copy(crest.rotation)
+      boss.scale.y=.86
+      part.add(boss,crest)
+    }
+    cabinBadge(this.steering,0,0,.105,.072)
+    const wheel=this.dashboard.find(item=>item.name==='STEER_HR')
+    if(wheel)cabinBadge(wheel.pivot,0,.041,.064,.074)
+    cabinBadge(this.defender,-.438,1.278,-.375,.074)
+    // Passenger dash trim follows the sloping edge of the moulded inset.
+    const plaque=canvasMap(1024,184)
+    const trim=plaque.ctx
+    const finish=trim.createLinearGradient(0,0,0,184)
+    finish.addColorStop(0,'#667786')
+    finish.addColorStop(.12,'#263444')
+    finish.addColorStop(.92,'#101720')
+    finish.addColorStop(1,'#4e6479')
+    trim.fillStyle=finish
+    trim.fillRect(0,0,1024,184)
+    trim.fillStyle='#d2d9de'
+    trim.textAlign='center'
+    trim.font='bold 78px Arial'
+    trim.fillText('A U R É V O L T',512,120)
+    plaque.map.anisotropy=4
+    const inlay=new T.Mesh(new T.PlaneGeometry(.489,.078),new T.MeshBasicMaterial({map:plaque.map,toneMapped:false}))
+    inlay.position.set(.516,1.135,-.733)
+    inlay.rotation.set(-.233,.016,0)
+    this.defender.add(inlay)
     this.apply()
   }
   private setupDefender(scene: T.Group, plateMat: T.Material) {
@@ -356,6 +389,13 @@ export class Car {
         o.material = this.dHeadMat
       } else if (nm === 'Indicator_lights' || nm === 'Rear_indicator_lights__tinted') {
         o.material = this.indicatorMat
+      } else if(nm==='interior'){
+        // Reuse the cabin's colour atlas to keep the gauges legible inside the shadowed shell.
+        m.emissiveMap=m.map
+        m.emissive.set('#aebdd4')
+        m.emissiveIntensity=.46
+        m.roughness=.71
+        m.envMapIntensity=.8
       } else if (nm === 'Tyre' || nm === 'Tyre_0' || nm === 'Mudflaps') {
         m.roughness = 0.88
         m.metalness = 0.02
@@ -550,7 +590,7 @@ export class Car {
   ) {
     this.root.position.set(v.x, v.y + 0.017, v.z)
     this.root.rotation.set(garage ? 0 : v.pitch, garage ? turn : -v.heading, garage ? 0 : v.roll, 'YXZ')
-    this.body.position.y = garage ? 0 : Math.sin((t * v.rpm) / 16) * 0.0008
+    this.body.position.y = 0
     const fort = this.fortuner.visible
     if (fort)
       for (const { name, pivot, axis } of this.dashboard) {

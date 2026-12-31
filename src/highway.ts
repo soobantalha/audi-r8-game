@@ -118,10 +118,10 @@ export function highwayProps(prop: Prop, start: number, end: number) {
   if (toll !== null) {
     // Physical GLB Indian Highway Toll Plaza renders at TOLL; keep lane stop bars cleanly aligned.
     const add = frame(toll, 0)
-    const lanes = width(toll) * 2
-    add('stripe', 0, 0.04, 11.8, lanes, 0.03, 0.38)
-    add('stripe', 0, 0.04, -11.8, lanes, 0.03, 0.38)
-    add('rubber', 0, 0.055, 7.2, lanes - 0.2, 0.1, 0.45)
-    add('rubber', 0, 0.055, -7.2, lanes - 0.2, 0.1, 0.45)
+    for (const side of [-1,1]) for(let lane=0;lane<3;lane++){
+      const x=side*(2.35+4.7*lane)
+      add('stripe',x,.048,side*9.9,3.65,.018,.32)
+      add('rubber',x,.054,side*7.2,3.6,.064,.34)
+    }
   }
 }

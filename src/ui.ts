@@ -48,40 +48,29 @@ export function btn(id: string, label: string, ic?: Icon, css = '') {
 export function round(id: string, label: string, ic: Icon, css = '') {
   return `<button class="round ${css}" data-act="${id}" aria-label="${label}" title="${label}">${i(ic)}</button>`
 }
-export const brand = `<div class="brand">${mark}<span>SOOBAN TALHA<small>TECHNOLOGIES</small></span></div>`
-export function home() {
-  const has = d.run.valid
-  return `<section class="home salon aaa-home">
- <header class="aaa-header">${brand}<div class="tools">
- <button class="driver" data-act="profile" aria-label="Player profile"><span class="avatar">${i('UserRound')}</span><span class="name">${escape(d.name)}<small>LVL ${two(level())}<span class="xp"><b style="width:${(d.xp % 300) / 3}%"></b></span></small></span></button>
- <span class="divider"></span>${round('mute', d.muted ? 'Enable sound' : 'Mute sound', d.muted ? 'VolumeX' : 'Volume2')}${round('fullscreen', 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'fs')}
- </div></header>
- <main class="aaa-hero">
-  <div class="aaa-title">${title}</div>
-  <nav class="aaa-rail ${has ? 'has-save' : ''}" aria-label="Main menu">
-   <button class="aaa-btn gold" data-act="start">${i('Play')}<span>${tr('START GAME', 'SPIEL STARTEN')}</span></button>
-   ${has ? `<button class="aaa-btn" data-act="continue">${i('ChevronsRight')}<span>${tr('CONTINUE', 'WEITER')}</span></button>` : ''}
-   <button class="aaa-btn" data-act="mode-0">${i('Mountain')}<span>${tr('FREE ROAM', 'FREIE FAHRT')}</span></button>
-   <button class="aaa-btn" data-act="garage">${i('Warehouse')}<span>${tr('GARAGE', 'GARAGE')}</span></button>
-   <button class="aaa-btn" data-act="map">${i('Map')}<span>${tr('WORLD MAP', 'WELTKARTE')}</span></button>
-   <button class="aaa-btn" data-act="photo">${i('Camera')}<span>${tr('PHOTO MODE', 'FOTOMODUS')}</span></button>
-   <button class="aaa-btn" data-act="settings">${i('Settings')}<span>${tr('SETTINGS', 'EINSTELLUNGEN')}</span></button>
-  </nav>
-  <div class="aaa-hero-cars" aria-label="Quick select vehicle">
-   ${[
-     [0, 'VÉLOCE'],
-     [1, 'ALTIS'],
-     [2, 'MONTCLAIR'],
-   ]
-     .map(([m, label]) => `<button class="${d.car.model === m ? 'active' : ''}" data-act="pickCar-${m}">${label}</button>`)
-     .join('')}
-  </div>
- </main>
- <footer class="aaa-footer">
-  <div class="guide">${btn('controls', tr('Controls', 'Steuerung'), 'Gamepad2', 'plain')}${btn('modes', tr('Game Modes', 'Spielmodi'), 'Flag', 'plain')}</div>
-  <div class="right-note">${btn('conditions', '<b>' + region(d.run.s)[1] + '</b>', 'MapPin', 'plain place')}<span class="divider"></span>${btn('conditions', weather[d.weather] + ' &nbsp; ' + clock(), weatherIcon(), 'plain')}</div>
- </footer>
- </section>`
+export const brand = '<div class="studio-id"><i><img src="./st.png" alt=""></i><span>SOOBAN TALHA<small>TECHNOLOGIES</small></span></div>'
+export function home(){
+  const has=d.run.valid
+  const names=['Véloce V10','Altis','Montclair 130']
+  return `<section class="home cockpit-home">
+    <header>${brand}<div class="suite-tools">
+    <button class="profile-tool" data-act="profile" aria-label="Player profile">${i('UserRound')}<span>${escape(d.name)}<small>LVL ${two(level())}</small></span></button>
+    ${round('mute',d.muted?'Enable sound':'Mute sound',d.muted?'VolumeX':'Volume2')}${round('fullscreen','Fullscreen',document.fullscreenElement?'Minimize':'Maximize','fs')}
+    </div></header>
+    <main><div class="dash-word">${title}</div>
+    <nav aria-label="Main menu">
+    ${btn(has?'continue':'start', has?tr('Continue','Weiter'):tr('Start game','Spiel starten'),'Play','ignite')}
+    ${has?btn('start',tr('Start game','Spiel starten'),'Gauge'):''}
+    ${btn('mode-0',tr('Free roam','Freie Fahrt'),'MountainSnow')}
+    ${btn('garage',tr('Garage','Garage'),'Warehouse')}
+    ${btn('map',tr('World map','Weltkarte'),'Map')}
+    ${btn('photo',tr('Photo mode','Fotomodus'),'Camera')}
+    ${btn('settings',tr('Settings','Einstellungen'),'Settings')}
+    </nav></main>
+    <aside aria-label="Vehicle selection">${names.map((n,m)=>`<button data-act="pickCar-${m}" aria-pressed="${d.car.model===m}"><small>0${m+1}</small>${n}</button>`).join('')}</aside>
+    <footer>${btn('modes',tr('Game modes','Spielmodi'),'Flag')}${btn('controls',tr('Controls','Steuerung'),'Gamepad2')}${btn('credits','Licenses','Info')}
+    ${btn('conditions',weather[d.weather]+' · '+clock(),weatherIcon(),'when')}</footer>
+  </section>`
 }
 export function panel(label: string, body: string, cls = '', sub = 'AURÉVOLT DRIVE') {
   return `<div class="shade"><section role="dialog" aria-label="${label}" class="panel ${cls}"><div class="panel-title">${mark}${round('back', 'Back', 'ArrowLeft')}<div><small>${sub}</small><h2>${label}</h2></div></div><div class="scroll">${body}</div></section></div>`
@@ -133,7 +122,7 @@ export const conditions = () =>
 export const setup = () =>
   panel(
     'Driver setup',
-    `<p>Choose your preferences or drive as a guest. Progress stays on this device.</p>${nameField() + prefs()}<div class="actions">${btn('guest', 'Skip')}${btn('go', 'Start Drive', 'ChevronsRight', 'primary')}</div>`,
+    `<p>Choose a driver name to start. Progress stays on this device.</p>${nameField() + prefs()}<div class="actions">${btn('go', 'Start Drive', 'ChevronsRight', 'primary')}</div>`,
     '',
     'First drive',
   )
@@ -168,7 +157,7 @@ export const settings = () =>
       range('ui', 'Menu sounds') +
       '<h3>World</h3>' +
       conditions() +
-      `<div class="actions">${btn('controls', 'Controls', 'Gamepad2')}${btn('credits', 'Credits', 'Info')}${btn('back', 'Done', 'Check', 'primary')}</div>`,
+      `<div class="actions">${btn('controls', 'Controls', 'Gamepad2')}${btn('credits', 'Licenses', 'Info')}${btn('back', 'Done', 'Check', 'primary')}</div>`,
   )
 export const controls = () =>
   panel(
@@ -204,8 +193,8 @@ export const controls = () =>
   )
 export const credits = () =>
   panel(
-    'Credits',
-    `<div class="credit">${brand}${title}<p>Design &amp; development by SOOBAN TALHA TECHNOLOGIES.</p><p>Built with Three.js. Drive the AURÉVOLT Véloce V10, Altis and Montclair 130. Includes owner-supplied Indian Highway Toll Plaza and AURÉVOLT Fuel Station 3D assets. Alpine materials and HDR sky by Poly Haven (CC0).</p><p>Mountain photography adapted from Gornergrat by H. Zell (CC BY-SA 3.0) and Panorama of Brienzersee by Nicojonesgodel (CC BY-SA 4.0). <a href="./ALPINE-CREDITS.txt" target="_blank" rel="noopener">Sources and licences</a>.</p><p>Inter and Barlow Condensed typefaces. Icons by Lucide.</p></div>${btn('title', 'Return to title', 'Power', 'wide')}`,
+    'Credits &amp; licenses',
+    `<iframe title="Asset credits and licenses" style="width:100%;height:58dvh;display:block;border:0" src="./licenses.html?embed"></iframe>`,
   )
 const modeIcons: Icon[] = [
   'Compass',

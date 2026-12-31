@@ -1,0 +1,309 @@
+@font-face {
+  font-family: 'Inter Variable';
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+.entry-open {
+  overflow: hidden;
+}
+#boot[hidden],
+body.entry-open #boot,
+body.entry-open #art,
+body.entry-open canvas {
+  display: none !important;
+}
+#welcome,
+.studio-id,
+.lic-link {
+  font-family: 'Inter Variable', Arial, sans-serif;
+}
+#welcome * {
+  box-sizing: border-box;
+}
+#welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  isolation: isolate;
+  overflow: auto;
+  color: #f5f7fc;
+  background: #090e17;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(4.8vh, env(safe-area-inset-top)) max(5.15vw, env(safe-area-inset-right))
+    max(4.5vh, env(safe-area-inset-bottom)) max(5.15vw, env(safe-area-inset-left));
+}
+#welcome:before,
+#welcome:after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+#welcome:before {
+  background:
+    url('/bonnet.svg') 64% 50% / cover no-repeat,
+    url('/grand-tour.webp') 64% 50% / cover no-repeat;
+}
+#welcome:after {
+  background:
+    linear-gradient(90deg, #040911ed, #070e1ad6 23%, transparent 60%),
+    linear-gradient(0deg, #040710f0, transparent 33%, transparent 77%, #05081888);
+}
+#welcome header,
+#welcome footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.studio-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 13px;
+  color: white;
+  line-height: 1.24;
+  font-size: clamp(12px, 1vw, 17px);
+  letter-spacing: 0.13em;
+  font-weight: 820;
+  white-space: nowrap;
+}
+.studio-id small {
+  font: inherit;
+  display: block;
+  color: #9edaff;
+  letter-spacing: 0.3em;
+  font-weight: 570;
+  font-size: 0.72em;
+  margin-top: 0.28em;
+}
+.studio-id i {
+  position: relative;
+  display: block;
+  width: 3.6em;
+  aspect-ratio: 1.24;
+  filter: drop-shadow(0 4px 12px #2f92ed5e);
+}
+.studio-id i img {
+  width: 198% !important;
+  height: auto !important;
+  position: absolute;
+  top: -66%;
+  left: -52%;
+  clip-path: url(#st-cut);
+}
+.lic-link {
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 44px;
+  letter-spacing: 0;
+  padding-inline: 18px;
+  border: 1px solid #ffffff48;
+  border-radius: 100px;
+  background: #090c1759;
+  backdrop-filter: blur(14px);
+}
+.lic-link:hover {
+  background: #182332;
+}
+.lic-link span {
+  font-size: 19px;
+}
+#welcome main {
+  width: clamp(380px, 35.5vw, 690px);
+  margin-left: 1.5vw;
+  padding: 42px 0 4vh;
+  animation: entry-rise 0.55s ease-out;
+}
+#welcome h1 {
+  margin: 0 0 clamp(32px, 7vh, 90px);
+  line-height: 0;
+}
+#welcome h1 img {
+  width: 100%;
+  filter: drop-shadow(0 5px 14px #00101e);
+}
+#entry {
+  width: 95%;
+}
+#entry label,
+#welcome footer {
+  text-transform: uppercase;
+  letter-spacing: 0.21em;
+  font-size: 11px;
+  font-weight: 640;
+}
+#entry label {
+  display: block;
+  color: #dae6f4;
+  margin-bottom: 12px;
+}
+#entry div {
+  display: flex;
+  background: linear-gradient(110deg, #142439d9, #080f1be3);
+  border: 1px solid #d0ebff59;
+  border-radius: 13px;
+  padding: 6px;
+  box-shadow: 0 16px 52px #0006;
+  backdrop-filter: blur(14px);
+}
+#entry div:focus-within {
+  border-color: #b5dfff;
+}
+#entry input {
+  min-width: 0;
+  flex: 1;
+  color: white;
+  outline: none;
+  padding: 0 14px;
+  font:
+    520 16px 'Inter Variable',
+    sans-serif;
+  background: none;
+  border: 0;
+  line-height: 46px;
+}
+#entry input::placeholder {
+  color: #a5b4c5;
+}
+#entry button {
+  cursor: pointer;
+  font:
+    760 14px 'Inter Variable',
+    sans-serif;
+  min-height: 50px;
+  border: 0;
+  padding: 0 18px;
+  border-radius: 8px;
+  background: linear-gradient(115deg, #fff, #c2e1fe);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: #0a1b2f;
+  transition: filter 0.2s;
+}
+#entry button:hover {
+  filter: brightness(1.12);
+}
+#entry button span {
+  font: 24px Arial;
+}
+#entry small {
+  display: block;
+  margin-top: 12px;
+  color: #bdcbdb;
+  font:
+    480 12px 'Inter Variable',
+    sans-serif;
+}
+#welcome footer {
+  color: #c7d2e2;
+  font-size: 10px;
+}
+#welcome footer b {
+  display: inline-block;
+  margin-right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #92ddff;
+  box-shadow: 0 0 15px #6dcfff;
+}
+@keyframes entry-rise {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #welcome {
+    padding: max(18px, env(safe-area-inset-top)) 5vw max(20px, env(safe-area-inset-bottom));
+  }
+  #welcome:before {
+    background-position: 76% 12%;
+    background-size: auto 69%;
+  }
+  #welcome:after {
+    background: linear-gradient(0deg, #060d19 30%, transparent 54%, #0308171f 68%, #050b19cd);
+  }
+  #welcome main {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  #welcome h1 {
+    width: 86%;
+    margin: 6vh 0 0;
+  }
+  #entry {
+    width: 100%;
+    margin: 34vh auto 3vh;
+  }
+  #entry div {
+    display: grid;
+    grid-template-columns: 100%;
+  }
+  #welcome .lic-link {
+    padding: 0 11px;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .studio-id {
+    font-size: 11px;
+    gap: 8px;
+  }
+  #welcome footer {
+    font-size: 8px;
+    letter-spacing: 0.1em;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  #welcome {
+    padding-block: 12px;
+  }
+  #welcome main {
+    width: 43vw;
+    min-width: 275px;
+    padding: 12px 0;
+  }
+  #welcome h1 {
+    margin-bottom: 18px;
+  }
+  #entry {
+    width: 97%;
+  }
+  #entry input {
+    padding-inline: 8px;
+  }
+  #entry button {
+    font-size: 12px;
+    gap: 8px;
+    padding-inline: 11px;
+    min-height: 44px;
+  }
+  #entry small {
+    margin-top: 6px;
+    font-size: 10px;
+  }
+  #welcome footer {
+    font-size: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #welcome main {
+    animation: none;
+  }
+}

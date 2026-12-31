@@ -1,3 +1,4 @@
+import { enterGame } from './enter.mjs'
 // Exercise the same Open World controls at portrait and compact landscape sizes.
 import { chromium } from 'playwright-core'
 import { lane, homeAt, approach } from '../src/places.ts'
@@ -32,7 +33,8 @@ try {
     console.log(name)
   }
   const saved = async () => page.evaluate(() => JSON.parse(localStorage.getItem('aurevolt-drive')))
-  await page.goto('http://127.0.0.1:4896/', { waitUntil: 'networkidle' })
+  await page.goto(process.env.TEST_URL || 'http://127.0.0.1:4896/', { waitUntil: 'networkidle' })
+  await enterGame(page)
   await page.waitForSelector('#boot', { state: 'detached' })
   assert.equal(
     await page.locator('[name=google-site-verification]').getAttribute('content'),
@@ -47,7 +49,6 @@ try {
   await tap('site-2')
   await shot('phone-search')
   await tap('travel')
-  await tap('guest')
   await page.waitForSelector('.hud')
   await shot('phone-portrait')
   await page.setViewportSize({ width: 667, height: 320 })

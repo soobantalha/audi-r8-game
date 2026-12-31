@@ -61,7 +61,13 @@ export class Sound {
       source.buffer = audio
       source.loop = true
       volume.gain.value = 0
-      source.connect(volume).connect(this.master)
+      if(model===0)source.connect(volume).connect(this.master)
+      else{
+        const warmth=a.createBiquadFilter(),intake=a.createBiquadFilter()
+        warmth.type='lowshelf';warmth.frequency.value=150;warmth.gain.value=2.5
+        intake.type='lowpass';intake.frequency.value=2200;intake.Q.value=.38
+        source.connect(warmth).connect(intake).connect(volume).connect(this.master)
+      }
       source.start()
       return { source, volume }
     }
@@ -70,6 +76,7 @@ export class Sound {
     if (low && !this.engineSample.idle) this.engineSample.idle = loop(low)
     const { source, volume, idle } = this.engineSample
     const rev = clamp((rpm - [850, 760, 730][model]) / [7100, 3760, 4400][model])
+    const diesel=model!==0
     const blend = idle ? clamp((rev - 0.07) * 3.5 + load * 0.2) : 1
     if (idle) {
       idle.source.playbackRate.setTargetAtTime(0.88 + rev * 2.2, a.currentTime, 0.064)
@@ -80,12 +87,12 @@ export class Sound {
       )
     }
     source.playbackRate.setTargetAtTime(
-      (model === 0 ? 0.72 : 0.94) + rev * (model === 0 ? 1.34 : 1.46),
+      diesel ? .94 + rev*(1.10-.18*rev) + load*.036 : .72+rev*1.34,
       a.currentTime,
       0.064,
     )
     volume.gain.setTargetAtTime(
-      data.engine * (0.46 + 0.34 * load + 0.11 * rev) * Math.sqrt(blend),
+      data.engine * (diesel ? .36+.24*load+.085*rev : .46+.34*load+.11*rev) * Math.sqrt(blend),
       a.currentTime,
       0.058,
     )

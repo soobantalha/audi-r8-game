@@ -1,3 +1,4 @@
+import { enterGame } from './enter.mjs'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -50,6 +51,13 @@ try {
     waitUntil: 'networkidle',
     timeout: 60000,
   })
+  await shot('arrival',700)
+  if(mobile){
+    await p.setViewportSize({width:390,height:844})
+    await shot('arrival-portrait')
+    await p.setViewportSize({width:844,height:390})
+  }
+  await enterGame(p,true)
   await p.waitForSelector('#boot', { state: 'detached' })
   await p.waitForSelector('.home')
   await p.waitForSelector('body.live')
@@ -60,8 +68,7 @@ try {
     await p.setViewportSize({ width: 844, height: 390 })
   }
   await click('start')
-  await shot('setup')
-  await click('guest')
+
   await p.waitForSelector('.hud')
   await shot('drive', 2000)
   await click('horn')
@@ -128,6 +135,8 @@ try {
   await click('pause')
   await click('home')
   await p.reload({ waitUntil: 'networkidle' })
+  assert.equal(await p.locator('#driver-name').inputValue(),'Alpine')
+  await enterGame(p)
   await p.waitForSelector('[data-act=continue]')
   const save = await p.evaluate(() => JSON.parse(localStorage.getItem('aurevolt-drive')))
   assert.equal(save.car.paint, '#c71018')

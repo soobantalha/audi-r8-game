@@ -1,3 +1,4 @@
+import { enterGame } from './enter.mjs'
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -64,6 +65,7 @@ try {
     p.on('console', (m) => { if (m.type() === 'error') errors.push('MAIN: ' + m.text()) })
     p.on('pageerror', (e) => errors.push('MAIN PAGE: ' + e.message))
     await p.goto(URL, { waitUntil: 'domcontentloaded' })
+    await enterGame(p)
     await p.waitForFunction(() => document.body.classList.contains('live'), undefined, { timeout: 60000 })
     await p.waitForTimeout(2400)
     await p.screenshot({ path: '.qa/01-landing-defender.png', timeout: 30000 })
@@ -89,6 +91,7 @@ try {
     const p = await c.newPage()
     p.on('console', (m) => { if (m.type() === 'error') errors.push(out + ': ' + m.text()) })
     await p.goto(URL, { waitUntil: 'domcontentloaded' })
+    await enterGame(p)
     await p.waitForFunction(() => document.body.classList.contains('live'), undefined, { timeout: 60000 })
     await p.click('[data-act="continue"]')
     await p.waitForTimeout(3400)

@@ -34,7 +34,8 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
           p = road(u, d),
           k = g.p.length / 3
         g.p.push(p.x, water ? road(u).y + rise : p.y + rise, p.z)
-        g.uv.push(water ? j / (n - 1) : (d - lane(u)) * 0.28, u * 0.28)
+        if (name==='road' || name==='bypass') g.uv.push(d/5.4,u/5.4)
+        else g.uv.push(water ? j / (n - 1) : (d - lane(u)) * 0.28, u * 0.28)
         if (j && u > s) g.idx.push(k - n - 1, k - n, k, k - n - 1, k, k - 1)
       }
     }
@@ -98,7 +99,11 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
       ribbon('parkingLot', s, (u) => [-width(u) - 38 * gasForecourt(u), -width(u) + 0.06], 0.019)
     if (tollBulge(s + 0.5) > 0.0001) {
       const half = (u: number) => plazaWidth(u, tollBulge(u))
-      ribbon('road', s, (u) => [-1, -0.5, 0, 0.5, 1].map((l) => l * half(u)), 0.013)
+      // Extend only the shoulders. Keeping two asphalt meshes over the same lanes caused flicker.
+      for (const side of [-1,1]) ribbon('road', s, (u) => {
+        const a = width(u)-.04, b = half(u)
+        return side===1?[a,(a+b)/2,b]:[-b,-(a+b)/2,-a]
+      }, .002)
       if (Math.abs(local(s) - 13640) > 15 && s % 6 < 3) {
         for (const lx of [-9.4, -4.7, 4.7, 9.4])
           if (Math.abs(lx) < half(s) - 1.4) ribbon('stripe', s, () => [lx - 0.075, lx + 0.075], 0.043)

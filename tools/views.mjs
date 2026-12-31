@@ -1,3 +1,4 @@
+import { enterGame } from './enter.mjs'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 await mkdir('.qa', { recursive: true })
@@ -29,6 +30,7 @@ try {
     ),
   )
   await p.goto(process.env.TEST_URL || 'http://127.0.0.1:4896/', { waitUntil: 'networkidle' })
+  await enterGame(p)
   await click('start')
   await p.waitForSelector('.hud')
   await shot('start', 2400)

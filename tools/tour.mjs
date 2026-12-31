@@ -1,3 +1,4 @@
+import { enterGame } from './enter.mjs'
 import { branchOffset } from '../src/mountainNet.ts'
 import { ramp, trail, sandRoute } from '../src/network.ts'
 import { chromium } from 'playwright-core'
@@ -37,7 +38,10 @@ try {
     console.log(name)
   }
   await p.goto(process.env.TEST_URL || 'http://127.0.0.1:4896/', { waitUntil: 'networkidle' })
+  await enterGame(p)
   await p.locator('#boot').waitFor({ state: 'detached' })
+  await p.waitForSelector('body.live')
+  await p.waitForTimeout(1400)
   await shot('ad-home')
   const args = process.argv.slice(2)
   for (const arg of args.length
@@ -58,6 +62,7 @@ try {
     const [s, camera = 0, hour = 16.5, quality = 7, main = 0, model = 0, traffic = 0, hold = 900] = arg
       .split('-')
       .map(Number)
+    const reverse=main===11
     const fork=main===7?'summit-village-west':main===9?'hameau-upper-lane':undefined
     const data = {
       version: 2,
@@ -75,7 +80,7 @@ try {
         mode: 0,
         valid: true,
         s,
-        d: fork ? branchOffset(fork,s) : main===8?-19.8:main===10?23:
+        d: reverse ? -2.35 : fork ? branchOffset(fork,s) : main===8?-19.8:main===10?23:
           main === 5
             ? sandRoute(s)
             : main === 3
@@ -85,7 +90,7 @@ try {
                 : main === 2
                   ? driveway(s)
                   : (!main && lane(s)) || (main === 6 ? 2.63 : 1.85),
-        angle: fork ? Math.atan(branchOffset(fork,s+1)-branchOffset(fork,s)):
+        angle: reverse ? Math.PI : fork ? Math.atan(branchOffset(fork,s+1)-branchOffset(fork,s)):
           main === 5
             ? Math.atan(sandRoute(s + 1) - sandRoute(s))
             : main === 3
@@ -117,7 +122,8 @@ try {
     const save = await p.evaluate(() => JSON.parse(localStorage.getItem('aurevolt-drive')))
     console.log('travelled', save.run.s - s, 'lateral position', save.run.d)
     if (main === 6) assert.ok(s < 13640 && save.run.s > 13640, 'Drive through the toll')
-    assert.ok(save.run.s > s, 'accelerates at ' + arg)
+    if(reverse)assert.ok(save.run.s < 13640 && save.run.s<s,'Return through the toll')
+    else assert.ok(save.run.s > s, 'accelerates at ' + arg)
     await click('home')
   }
   assert.deepEqual(errors, [])

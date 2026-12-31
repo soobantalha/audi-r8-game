@@ -1,3 +1,4 @@
+import { enterGame } from './enter.mjs'
 // End-to-end checks use a disposable Chrome context with local checkpoint fixtures.
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
@@ -46,6 +47,7 @@ const file = async (data) => {
 const url = process.env.TEST_URL || 'http://127.0.0.1:4896/'
 try {
   await p.goto(url, { waitUntil: 'networkidle' })
+  await enterGame(p)
   await p.locator('#boot').waitFor({ state: 'detached' })
   const original = {
     setup: true,

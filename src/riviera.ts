@@ -40,14 +40,14 @@ export function architecture() {
       const t = tex.load('./' + key + (preset().rank >= 3 ? '' : '_s') + '.webp')
       t.colorSpace = type === 'Diffuse' ? T.SRGBColorSpace : T.NoColorSpace
       t.wrapS = t.wrapT = T.RepeatWrapping
-      t.anisotropy = preset().rank >= 3 ? 8 : 3
+      t.anisotropy = preset().rank >= 3 ? 8 : 4
       sizes.set(key, t)
       return t
     }
     m.map = surface('Diffuse')
     m.normalMap = surface('nor_gl')
     m.normalScale.setScalar(0.67)
-    m.customProgramCacheKey = () => id + '-skin'
+    m.customProgramCacheKey = () => repeat>0 ? 'surface-metric' : 'surface-uv'
     m.onBeforeCompile = (s) => {
       if (repeat > 0) {
         s.uniforms.metre = { value: repeat }
@@ -76,7 +76,7 @@ export function architecture() {
   skin('brick', '#c8ad97', 'red_brick', 3)
   skin('setts', '#b1b1b2', 'cobblestone_floor_01', 0)
   skin('pavers', '#dac9ac', 'medieval_blocks_05', 3.1)
-  skin('parkingLot', '#898c92', 'asphalt_02', 0)
+  skin('parkingLot', '#c7c6c3', 'asphalt_floor', 0)
   skin('beachRoad', '#f6e1c2', 'coast_sand_01', 0)
   skin('ruts', '#cdb692', 'coast_sand_01', 0)
   skin('gravel', '#9c9382', 'asphalt_floor', 0)
@@ -117,7 +117,7 @@ export function architecture() {
     'hedge',
   ]) {
     const m = pool[key]
-    m.customProgramCacheKey = () => 'plain-' + key
+    m.customProgramCacheKey = () => 'surface-plain'
     m.onBeforeCompile = (s) => weatherSkin(s, key)
   }
   pool.hedge.map = tex.load('./leafy_grass_Diffuse_s.webp')

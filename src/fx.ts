@@ -46,9 +46,10 @@ export function leafGlow(shader: Shader) {
 // World-space surface noise for instanced architecture. It varies brightness
 // and roughness so identical walls, roofs and planks do not look repeated.
 export function weatherSkin(shader: Shader, key: string) {
-  const kick = ((key.length % 7) * 0.173).toFixed(3)
+  const kick = 'materialSeed'
+  shader.uniforms.materialSeed = {value:(key.length%7)*.173}
   shader.vertexShader =
-    `varying vec3 fxWorld;varying float fxSeed;\n` +
+    `uniform float materialSeed;varying vec3 fxWorld;varying float fxSeed;\n` +
     shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Credits &amp; licenses · AURÉVOLT DRIVE</title>
+<link rel="icon" href="./crest.svg">
+<style>
+:root{color-scheme:dark;font:16px/1.6 system-ui,sans-serif;color:#eaf3fc;background:#080e17}body{margin:0;background:radial-gradient(ellipse at 75% 0,#17345266,transparent 38rem)}main{max-width:980px;margin:auto;padding:max(24px,env(safe-area-inset-top)) 6% 54px}header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header{padding:10px 0 27px;border-bottom:1px solid #ffffff26}header img{width:min(44vw,196px)}a{color:#b9e2ff;text-decoration:none;overflow-wrap:anywhere}a:hover{text-decoration:underline}a:focus-visible{outline:2px solid white}h1{font-size:clamp(33px,5.5vw,70px);font-weight:500;letter-spacing:-.05em;margin:34px 0 4px;line-height:1.15}h2{font-size:22px;letter-spacing:-.02em;margin:30px 0 12px}p{color:#b5c4d4;max-width:75ch;margin:6px 0 10px}small,.kicker{text-transform:uppercase;font-size:11px;font-weight:680;letter-spacing:.14em;color:#90c5ea}.cards{display:grid;gap:12px;grid-template-columns:1fr 1fr}article,details{border:1px solid #b5daff26;background:linear-gradient(125deg,#172434ad,#101a28ba);border-radius:14px;padding:20px}article h3{margin:10px 0 2px;font-size:17px;line-height:1.28}article h3 a{color:#fff}article p,details p,nav{font-size:14px}.terms{font-size:12px;color:#c7dcff;border-bottom:1px solid #79a3c1}details{margin-bottom:10px}summary{cursor:pointer;font-weight:650}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 system-ui,sans-serif;color:#c7d5e5}nav{justify-content:flex-start;gap:12px 25px;margin:20px 0}footer{margin-top:44px;border-top:1px solid #ffffff28;padding-top:17px}body.inline header,body.inline h1{display:none}body.inline main{padding:1px 12px 28px}body.inline h2{margin-top:16px}
+@media(max-width:720px){.cards{grid-template-columns:1fr}header a{font-size:14px}article{padding:16px}}
+</style></head>
+<body><main><header><img src="aurevolt.svg" alt="Aurévolt Drive"><a href="./">← Back to game</a></header>
+<h1>Credits &amp; licenses</h1><p>Design and development by Sooban Talha Technologies.</p>
+<h2>Sketchfab models</h2><div id="models" class="cards"></div>
+<p>Attribution comes from the original model files. Each model retains its own terms. The game uses modified assets. Standalone redistribution of Sketchfab Standard assets is restricted.</p>
+<h2>Vehicle sources</h2>
+<p>The Véloce V10 and traffic variants use a supplied R8 KeyShot export. The original creator and distribution license have yet to be verified. The game uses a converted mesh, new paint, badges and a wheel rig.</p>
+<p>Vehicle and manufacturer names identify the source material. No affiliation or endorsement is implied.</p>
+<h2>Scenery, recordings and software</h2>
+<details open><summary>Engine recordings and horns</summary><pre id="sounds"></pre></details>
+<details><summary>Mountain photography, materials and sky</summary><pre id="nature"></pre></details>
+<details><summary>Game engine, interface and typefaces</summary><p>Three.js, Meshoptimizer, React, Lucide, Inter and Barlow Condensed. The Basis Universal transcoder by Binomial uses the <a href="basis/LICENSE.txt" target="_blank" rel="noopener">Apache 2.0 license</a>. <a href="software-notices.txt" target="_blank" rel="noopener">Read the software notices ↗</a></p></details>
+<nav><a href="ALPINE-CREDITS.txt" target="_blank" rel="noopener">Full credits ↗</a><a href="https://sketchfab.com/licenses" target="_blank" rel="noopener">Sketchfab terms ↗</a><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0 ↗</a></nav>
+<footer><small>AURÉVOLT DRIVE &nbsp; / &nbsp; SOOBAN TALHA TECHNOLOGIES</small></footer></main>
+<script>
+if (self!==top) document.body.classList.add('inline')
+function add(parent,tag,label='',url=''){
+ const element=document.createElement(tag)
+ element.textContent=label
+ if (/^https:\/\//.test(url)){element.href=url;element.target='_blank';element.rel='noopener noreferrer'}
+ parent.append(element)
+ return element
+}
+const list=document.getElementById('models')
+fetch('./model-credits.json').then(r=>r.json()).then(models=>{
+ for(const m of models){
+ const a=add(list,'article'),line=add(a,'div')
+ line.className='line'
+ add(line,'small',m.name)
+ add(line,'a',m.label+' ↗',m.terms).className='terms'
+ add(add(a,'h3'),'a',m.title+' ↗',m.source)
+ add(a,'a',m.author,m.profile)
+ add(a,'p',m.change)
+ }
+}).catch(()=>{list.textContent='Open the full credits below to view the original model notices.'})
+fetch('./ALPINE-CREDITS.txt').then(r=>r.text()).then(s=>{
+const [land,audio]=s.split('Sketchfab models')[0].split('Vehicle recordings')
+for(const [id,body] of [['sounds',audio],['nature',land]]){
+ const root=document.getElementById(id)
+ for(const part of body.trim().split(/(https:\/\/\S+)/g))if(part.startsWith('https:'))add(root,'a',part,part);else root.append(part)
+}})
+</script></body></html>
