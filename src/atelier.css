@@ -1,0 +1,123 @@
+/* Garage layout leaves the canvas free for multi-touch orbit and zoom. */
+.atelier{
+ --gap:clamp(14px,2.8vw,58px);--line:#d4e5fd30;--gold:#f2d098;
+ position:absolute;inset:0;pointer-events:none;background:linear-gradient(#050912ac,transparent 21%,transparent 59%,#080b11ee);
+ color:#f5f6f9
+}
+.atelier header,.atelier footer,.atelier aside{position:absolute;display:flex;gap:12px}
+.atelier header,.atelier footer{left:max(var(--gap),env(safe-area-inset-left));right:max(var(--gap),env(safe-area-inset-right));align-items:center}
+.atelier header{top:max(3.5dvh,env(safe-area-inset-top),10px)}
+.atelier header strong{font-size:clamp(18px,1.5vw,27px);letter-spacing:-.05em}
+.atelier .view-strip,.atelier .filters,.atelier .collection,.atelier .tune,.atelier .quick-colors{display:flex;align-items:center;gap:6px}
+.atelier .view-strip,.atelier aside,.atelier .filters{background:linear-gradient(125deg,#17212df5,#080e16f5);border:1px solid var(--line);box-shadow:0 10px 40px #0004;border-radius:16px}
+.atelier .view-strip{margin:auto;padding:4px}
+.atelier .view-strip button,.atelier .filters button,.atelier .tune button,.atelier .road,.atelier .round{height:44px;border-radius:10px;min-width:42px;gap:7px;font-size:12px;font-weight:650;padding:0 13px}
+.atelier .round{width:46px;border:1px solid var(--line);background:#09111be6}
+.atelier svg{width:18px;height:18px;flex:none}
+.atelier button[aria-pressed=true],.atelier button:hover{color:var(--gold);background:#edd29e22}
+.atelier aside{width:clamp(270px,25vw,440px);right:max(var(--gap),env(safe-area-inset-right));top:51%;transform:translateY(-50%);flex-direction:column;pointer-events:auto;padding:clamp(16px,1.7vw,34px);gap:clamp(12px,2.3dvh,30px);max-height:78dvh}
+.atelier small{color:#b6c5d2;text-transform:uppercase;font-size:10px;font-weight:690;letter-spacing:.14em}
+.atelier .spec-head small{color:var(--gold)}
+.atelier h2{font-size:clamp(26px,2.5vw,50px);line-height:1.1;letter-spacing:-.052em;text-transform:none;font-family:Inter,sans-serif;margin:6px 0 0}
+.atelier .metrics{display:grid;grid-template-columns:1fr 1fr;gap:18px 6px;border-block:1px solid var(--line);padding:20px 0}
+.atelier .metrics>div{display:flex;align-items:center;gap:10px}
+.atelier .metrics svg{color:var(--gold)}
+.atelier .metrics b{display:block;margin-top:3px;font-size:clamp(14px,1.15vw,24px);white-space:nowrap}
+.atelier .quick-colors{justify-content:space-between;gap:0}
+.atelier .quick-colors button{width:14.28%;height:40px;background:none}
+.atelier .quick-colors button:after{content:'';display:block;width:74%;aspect-ratio:1;border-radius:50%;border:1px solid #ffffff33;background:linear-gradient(150deg,#ffffff45,transparent 45%,#0004),var(--chip)}
+.atelier .quick-colors button[aria-pressed=true]:after{outline:2px solid var(--gold);outline-offset:3px}
+.atelier .tune{gap:9px}
+.atelier .tune button{border:1px solid var(--line);background-color:#26324088}
+.atelier .tune button+button{flex:1}
+.atelier button.road{background:linear-gradient(120deg,#ffe9c4,#dcaf6a);color:#121a23;height:52px;font-size:15px;letter-spacing:.12em;font-weight:850;text-transform:uppercase}
+.atelier footer{padding:0;border:0;flex-direction:column;right:30vw;bottom:max(3.6dvh,env(safe-area-inset-bottom));gap:10px}
+.atelier .filters{padding:3px}
+.atelier .filters button{height:36px}
+.atelier .collection{gap:10px;width:100%;justify-content:center}
+.atelier .g-card{display:flex;position:relative;height:clamp(70px,10dvh,120px);width:min(26%,235px);min-width:0;align-items:center;justify-content:center;flex-direction:row;gap:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:linear-gradient(135deg,#25313cdd,#0b1019ef);padding:0 10px 0 0;font-size:12px;font-weight:700}
+.atelier .g-card img{width:54%;height:auto}
+.atelier .g-card[aria-pressed=true]{color:var(--gold);border-color:#edce92;background:linear-gradient(140deg,#564634,#141921)}
+.atelier .g-custom.scroll{position:static;inset:auto;width:100%;height:auto;max-height:none;min-height:0;padding:0 5px 8px 0;margin:0;display:block;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;border:0;background:none}
+.atelier .g-custom .field{min-height:48px;font-size:12px}
+.atelier .g-custom .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.atelier .swatches button{width:100%;height:36px;border-radius:7px}
+.atelier .g-custom .actions{display:flex;gap:6px}
+.atelier .g-custom .actions button{flex:1;min-width:0;padding:0 6px;height:44px;font-size:12px}
+.atelier .g-custom h3{margin:5px 0 12px}
+.driver-id{user-select:all;font-size:12px;overflow-wrap:anywhere;max-width:61%}
+.sync{display:flex;align-items:center;gap:12px}
+.cockpit-home .landing-back span{display:none}
+.cockpit-home .profile-tool.landing-back{min-width:44px;display:grid;place-items:center;padding:0}
+#ui .hud .hud-tools .round{border-radius:13px;border:1px solid #dbeaff40;background:#09111cbb;box-shadow:inset 0 1px #fff1,0 4px 14px #0002;backdrop-filter:none}
+#ui .hud .hud-tools .round:active{background:#c8a56b;color:#0c1620}
+#ui .pause button{background-color:#18222e;border:1px solid #aff0ff26;border-radius:12px;min-height:44px}
+#ui .pause button.primary{background:#f0d09c;color:#101720}
+@media (max-width:1210px),(max-height:660px){
+ .atelier .view-strip span,.atelier .g-card span{display:none}
+ .atelier .g-card img{width:96%;height:109%;object-fit:contain}
+ .atelier .g-card{padding:0}
+ .atelier header{gap:7px}
+ .atelier aside{padding:16px;gap:10px;min-width:0;width:29vw}
+ .atelier footer{right:33vw}
+ .atelier .filters button{font-size:11px;padding:0 9px}
+ .atelier .metrics{padding:10px 0;gap:10px 4px}
+ .atelier .metrics>div{gap:6px}
+ .atelier .metrics svg{width:15px}
+}
+@media (max-height:555px) and (orientation:landscape),(max-width:940px) and (orientation:landscape){
+ .atelier{--gap:12px}
+ .atelier header{top:max(env(safe-area-inset-top),6px)}
+ .atelier header strong,.atelier .filters span,.atelier .metrics svg,.atelier .spec-head small{display:none}
+ .atelier .view-strip,.atelier .filters{padding:2px;gap:1px;border-radius:10px}
+ .atelier .view-strip button,.atelier .filters button,.atelier .round,.atelier .tune button{min-width:39px;height:38px;padding:0 7px;width:auto}
+ .atelier aside{top:calc(50% + 21px);width:29vw;max-height:calc(100dvh - 72px);padding:11px;gap:7px;border-radius:12px}
+ .atelier h2{font-size:21px;margin:0}
+ .atelier .metrics{padding:7px 0;gap:5px 4px}
+ .atelier .metrics small{font-size:8px}
+ .atelier .metrics b{margin-top:1px;font-size:13px}
+ .atelier .quick-colors button{height:30px}
+ .atelier button.road{height:39px;font-size:12px}
+ .atelier footer{bottom:max(6px,env(safe-area-inset-bottom));gap:4px}
+ .atelier .collection{gap:6px}
+ .atelier .g-card{height:49px;width:24%}
+ .atelier .filters button{height:34px}
+ .atelier .g-custom h3{display:none}
+ .atelier .g-custom .field{font-size:11px;flex-wrap:wrap;gap:4px;padding-block:6px}
+ .atelier .g-custom .swatches{gap:5px}
+ .atelier .g-custom .actions button{font-size:11px;padding:0 4px}
+}
+@media (max-height:365px) and (orientation:landscape){
+ .atelier .quick-colors{display:none}
+ .atelier .filters{display:none}
+}
+@media (orientation:portrait){
+ .atelier{--gap:14px}
+ .atelier header{top:max(env(safe-area-inset-top),10px);gap:3px;justify-content:space-between}
+ .atelier header strong,.atelier .filters,.atelier .view-strip span,.atelier .g-card span,.atelier .metrics svg{display:none}
+ .atelier .view-strip{position:absolute;left:50%;transform:translateX(-50%);top:54px;gap:0}
+ .atelier .view-strip button{padding:0;min-width:40px}
+ .atelier header>button:nth-last-child(2){margin-left:auto}
+ .atelier aside{width:auto;left:var(--gap);top:auto;transform:none;bottom:max(12px,env(safe-area-inset-bottom));padding:14px;gap:8px;max-height:43dvh}
+ .atelier .spec-head small{display:none}
+ .atelier h2{font-size:23px;margin:0}
+ .atelier .metrics{grid-template-columns:repeat(4,1fr);padding:7px 0}
+ .atelier .metrics b{font-size:13px}
+ .atelier .quick-colors{width:100%;max-width:345px;align-self:center}
+ .atelier .quick-colors button:after{max-width:28px}
+ .atelier .tune{width:61%}
+ .atelier button.road{position:absolute;right:14px;bottom:14px;width:31%;height:44px}
+ .atelier footer{top:46%;right:var(--gap);bottom:auto}
+ .atelier .collection{gap:4px}
+ .atelier .g-card{height:58px;padding:0}
+ .atelier .g-card img{width:100%;object-fit:contain}
+ .atelier.editing footer{display:none}
+ .atelier .g-custom.scroll{max-height:32dvh}
+}
+@media (orientation:portrait) and (max-height:725px){
+ .atelier .quick-colors{display:none}
+ .atelier footer{top:48%}
+ .atelier .view-strip{top:43px}
+ .atelier .spec-head h2{font-size:18px}
+}
+

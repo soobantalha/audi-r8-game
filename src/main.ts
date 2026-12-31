@@ -1,5 +1,5 @@
 import { ramp, trail } from './network'
-import { installErrorRadar, track } from './analytics'
+import { installAnalytics, telemetryFrame, track, setSharing } from './analytics'
 import { SPECS as models } from './vehicle'
 import { villagePlateau, GAS_STATIONS } from './mountainNet'
 import { closeDirectory, showDirectory } from './destinations'
@@ -23,6 +23,7 @@ import './touring.css'
 import './aaa.css'
 import './edition.css'
 import './dashboard.css'
+import './atelier.css'
 import { driverName } from './driver'
 import {
   data as d,
@@ -33,7 +34,7 @@ import {
   parse,
   download,
   gallery,
-  stock,
+  factory, chooseModel,
   cameras,
   weather,
   bindings,
@@ -106,7 +107,7 @@ function clearInput() {
   drags.clear()
 }
 function show(name: string, replace = false) {
-  if (playing() && name !== 'drive') record()
+  if (playing() && name !== 'drive') {track('pause'); record()}
   if (screen === 'photo' && name !== 'photo') sim.lens?.target.setSize(8, 8)
   if (name === 'home' || name === 'drive') stack = []
   else if (name !== screen && !replace) stack.push(screen)
@@ -292,6 +293,7 @@ function launch(j: number, s = modes[j].start, resume = false) {
       d.weather = 0
     } else if (d.camera === 5 && j > 0) d.camera = 0
   }
+  track('mode')
   checkpoints = gates(j)
   car.reset(s, run().d, run().angle)
   acc = 0
@@ -307,7 +309,7 @@ function launch(j: number, s = modes[j].start, resume = false) {
 }
 function inspect(j: number) {
   const poses = [
-    [0.75, 0.23, 6.7],
+    [-0.94, 0.15, 6.15],
     [0, 0.15, 6.1],
     [Math.PI, 0.18, 6.1],
     [Math.PI / 2, 0.11, 7.7],
@@ -433,19 +435,20 @@ function act(action: string) {
       if(!ready(action))return
       const m = Number(arg)
       if (m >= 0 && m <= 2) {
-        d.car.model = m
+        chooseModel(m)
         sim?.car.apply()
         inspect(0)
         save()
         render()
         audio.revPreview(m)
         setNotice(models[m].name)
-        track({ type: 'car', name: d.name, car: models[m].name, mode: modes[mode()].name })
+        track('car')
       }
       break
     }
     case 'gcat':
       UI.setGarageCat(arg)
+      if(!UI.currentInCategory()) {act('pickCar-'+UI.cycleCar(1));return}
       render()
       break
     case 'stab':
@@ -459,17 +462,20 @@ function act(action: string) {
     case 'gprev':
     case 'gnext': {
       const step = id === 'gnext' ? 1 : -1
-      d.car.model = mod(d.car.model + step, 3)
-      sim?.car.apply()
-      inspect(0)
-      save()
-      render()
+      act('pickCar-'+UI.cycleCar(step))
       break
     }
+    case 'glight':
+      sim.studioLight=(sim.studioLight+1)%3
+      sim.updateStudio()
+      setNotice(['Champagne','Daylight','Midnight'][sim.studioLight])
+      break
     case 'gangle':
       inspect(Number(arg))
+      render()
       break
     case 'garage':
+      UI.openAtelier()
       inspect(0)
       show('garage')
       break
@@ -534,7 +540,7 @@ function act(action: string) {
       render()
       break
     case 'stock':
-      d.car = { ...stock }
+      d.car = factory(d.car.model)
       sim.car.apply()
       save()
       render()
@@ -595,10 +601,12 @@ function act(action: string) {
       break
     case 'erase':
       const nickname = d.name
+      setSharing(false)
+      void gallery('clear').catch(() => {})
       restore()
       d.name = nickname
       d.setup = true
-      void gallery('clear').catch(() => {})
+      save()
       reapply()
       break
     case 'exit':
@@ -691,6 +699,7 @@ ui.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement,
     key = el.dataset.field
   if (!key) return
+  if (key === 'shareStats') {setSharing(el.checked);return}
   if (key === 'name') {
     const valid=driverName(el.value)
     if (valid) {d.name=valid; save()}
@@ -735,6 +744,7 @@ ui.addEventListener('change', async (e) => {
       const loaded = parse(await el.files[0].text())
       loaded.name = driverName(loaded.name) || d.name
       loaded.setup = true
+      if(d.playerId!==loaded.playerId)setSharing(false)
       Object.assign(d, loaded)
       reapply()
       setNotice('Save imported')
@@ -910,17 +920,7 @@ function updateHUD() {
     : villagePlateau(car.s, car.d)
       ? 'Hameau des Cimes'
       : (activeHome(car.s, car.d)?.name ?? district(car.s)?.[1] ?? region(car.s)[1])
-  $('#telemetry').textContent =
-    Math.round(car.rpm) +
-    ' RPM  ·  ' +
-    car.surface.toUpperCase() +
-    '  ·  ' +
-    (d.abs ? 'ABS  ' : '') +
-    (d.tc ? 'TC  ' : '') +
-    (car.spec.awd ? '4WD  ' : '') +
-    (d.manual ? 'MT' : 'AT') +
-    (sim.light ? '  ◉' : '')
-  $('[data-act=lights]').classList.toggle('on', sim.light)
+  $('#telemetry').textContent = Math.round(car.rpm)+' RPM  ·  '+car.surface.toUpperCase()
   $('#weather').textContent =
     weather[d.weather] + '   ' + UI.clock() + '   ·   ' + (car.travel / 1000).toFixed(1) + ' km'
   const limit = document.querySelector('#limit')
@@ -1171,7 +1171,7 @@ function frame(now: number) {
   requestAnimationFrame(frame)
   if (document.hidden) return
   const delta = (now - last) / 1000,
-    cap = activeScene() ? (sim?.lowPower ? 24 : preset().fps) : 20
+    cap = activeScene() ? (sim?.lowPower ? 24 : screen==='garage'&&mobile?Math.min(30,preset().fps):preset().fps) : 20
   // Retain the fractional time after a late display frame.
   const interval = 1000/cap
   if(previousCap!==cap || now-deadline>interval) deadline=now
@@ -1210,6 +1210,7 @@ function frame(now: number) {
       acc -= 1 / 120
     }
     if (!playing()) return
+    telemetryFrame(delta)
     sim.brake = driveInput.brake > 0.1 || driveInput.hand
     if (now - lastHUD > (mobile?78:52)) {
       updateHUD()
@@ -1284,21 +1285,11 @@ async function start() {
     sceneReady = true
     if (boot.isConnected) status(100, 'Ready')
     render()
-    installErrorRadar(() => ({
-      name: d.name,
-      mode: modes[mode()].name,
-      car: models[d.car.model]?.name ?? 'Montclair 130',
-    }))
-    track({
-      type: 'session',
-      name: d.name,
-      mode: modes[mode()].name,
-      car: models[d.car.model]?.name ?? 'Montclair 130',
-    })
+    installAnalytics(()=>({name:d.name,playerId:d.playerId,distance:d.distance,mode:modes[mode()].name,car:models[d.car.model].name}),playing)
     const params = new URLSearchParams(location.search)
     const carParam = params.get('car')
     if (carParam !== null && ['0', '1', '2'].includes(carParam)) {
-      d.car.model = Number(carParam)
+      chooseModel(Number(carParam))
       sim.car.apply()
       save()
     }

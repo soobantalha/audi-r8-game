@@ -65,6 +65,21 @@ function glowSprite(): { sprite: T.Sprite; material: T.SpriteMaterial } {
   return { sprite, material }
 }
 
+// Mount a slim opaque insert on the curved grille, under the club crest.
+export function altisBadges(shell:T.Group, emblem:T.Material) {
+  const insert = mat('#0b141b',.3,.28)
+  for (const [sign,y,z,w] of [[-1,.948,-2.332,.202],[1,1.18,2.319,.167]]) {
+    const back = new T.Mesh(new T.CircleGeometry(w*.58,32),insert)
+    back.scale.y=.72
+    back.position.set(0,y,z)
+    back.rotation.y=sign<0?Math.PI:0
+    const badge=new T.Mesh(new T.PlaneGeometry(w*.8,w*.67),emblem)
+    badge.rotation.copy(back.rotation)
+    badge.position.set(0,y,z+.003*sign)
+    shell.add(back,badge)
+  }
+}
+
 type FortWheel = { pivot: T.Group; wheel: T.Object3D; baseY: number }
 
 export class Car {
@@ -278,6 +293,7 @@ export class Car {
     const emblem=new T.MeshBasicMaterial({map:logo,transparent:true,alphaTest:.3,toneMapped:false})
     // Subtle OEM-scale emblem fitting cleanly on each grille/tailgate without oversizing
     for(const [index,shell] of [this.r8,this.fortuner,this.defender].entries()){
+      if(index===1){ altisBadges(shell,emblem);continue }
       shell.updateWorldMatrix(true,true)
       const parts:T.Mesh[]=[]
       shell.traverse(node=>{if(node instanceof T.Mesh&&node.visible&&!node.material.transparent)parts.push(node)})
@@ -287,7 +303,7 @@ export class Car {
         const surface=ray.intersectObjects(parts,false).find(h=>h.distance<2.2)
         if(!surface)continue
         const z=surface.point.z+sign*.01
-        const width=index===1?(sign<0?.112:.092):index===0?.095:.102
+        const width=index===0?.095:.102
         const crest=new T.Mesh(new T.PlaneGeometry(width,width*.84),emblem)
         crest.position.set(0,y,z+sign*.008)
         crest.rotation.y=sign<0?Math.PI:0
@@ -472,6 +488,7 @@ export class Car {
       const m = o.material as T.MeshStandardMaterial
       if (m.name === 'body' || m.name === 'carpaint') o.material = this.fPaint
       else if (m.name === 'windows_glass') o.material = this.glass
+      else if(m.name==='material'||m.name==='rim')o.material=this.rim
       else if (m.name === 'r_glass') {
         m.depthWrite = false
         m.roughness = 0.16
@@ -522,7 +539,7 @@ export class Car {
       this.fWheels.push({ pivot, wheel: rotor, baseY: 0.351 })
     }
     // Rear plate.
-    box(this.fortuner, plateMat, .55,.15,.031,0,.493,-2.372)
+    box(this.fortuner, plateMat, .525,.121,.021,0,.56,-2.368)
     box(this.fortuner, plateMat, 0.56, 0.125, 0.024, 0, 1.027, 2.34)
     // Extra lamp halos for the taller body and taller front face.
     for (const side of [-1, 1]) {
@@ -543,10 +560,10 @@ export class Car {
     this.defender.visible = def
     this.paint.color.set(c.paint)
     this.fPaint.color.set(c.paint)
-    this.fPaint.roughness = [0.34, 0.72, 0.42, 0.16][c.finish] ?? 0.34
-    this.fPaint.clearcoat = [0.54, 0.04, 0.32, 0.92][c.finish] ?? 0.54
-    this.fPaint.clearcoatRoughness = [0.24, 0.55, 0.32, 0.1][c.finish] ?? 0.24
-    this.fPaint.metalness = [0.32, 0.14, 0.28, 0.85][c.finish] ?? 0.32
+    this.fPaint.roughness = [0.28, 0.72, 0.42, 0.16][c.finish] ?? 0.34
+    this.fPaint.clearcoat = [0.86, 0.04, 0.32, 0.92][c.finish] ?? 0.54
+    this.fPaint.clearcoatRoughness = [0.16, 0.55, 0.32, 0.1][c.finish] ?? 0.24
+    this.fPaint.metalness = [0.48, 0.14, 0.28, 0.85][c.finish] ?? 0.32
     if (this.dPaint) {
       this.dPaint.color.set(c.paint)
       this.dPaint.roughness = [0.245, 0.67, 0.29, 0.11][c.finish] ?? 0.2

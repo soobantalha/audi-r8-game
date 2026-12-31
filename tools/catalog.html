@@ -1,0 +1,55 @@
+<!doctype html>
+<base href="/"><title>Aurévolt · Catalogue renderer</title>
+<script type="module">
+import * as T from 'three'
+import {Car} from '../src/car'
+import {data} from '../src/state'
+import {Vehicle} from '../src/vehicle'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {buildTraffic} from '../src/fleet'
+import {loadPart} from '../src/resources'
+data.quality=9
+const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
+renderer.setSize(1920,1080)
+renderer.toneMapping=T.ACESFilmicToneMapping
+renderer.toneMappingExposure=1.15
+document.body.appendChild(renderer.domElement)
+const scene=new T.Scene(), cam=new T.PerspectiveCamera(23,16/9,.05,80)
+const room=new RoomEnvironment(), baker=new T.PMREMGenerator(renderer)
+for(const [x,y,z,w,h,l] of [[0,5,-2,8,.05,2],[-5,3,1,.05,1.25,9],[1,1,6,7,.7,.05],[3,1,-5,3,4,.05]]){
+  const m=new T.Mesh(new T.BoxGeometry(w,h,l),new T.MeshBasicMaterial({color:new T.Color(10,12,15)}))
+  m.position.set(x,y,z);room.add(m)
+}
+scene.environment=baker.fromScene(room).texture
+scene.environmentIntensity=.87
+scene.add(new T.HemisphereLight(0xfffafa,0x55616e,1.15))
+for(const [x,y,z,c,i] of [[-3,6,-3,0xfff3e5,2],[3,2,-2,0xb4dfff,1.5],[-1,1.6,4,0xffce96,2.4]]){
+ const key=new T.DirectionalLight(c,i);key.position.set(x,y,z);scene.add(key)
+}
+const car=new Car(),v=new Vehicle()
+await car.load()
+scene.add(car.root)
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+const fleet=buildTraffic((await loadPart(loader,'shared',1)).scene,(await loader.loadAsync('/car/fortuner-traffic.glb')).scene)
+scene.add(fleet[1],fleet[0])
+await document.fonts.ready
+window.catalog=(model,angle=0.96)=>{
+  data.car.model=Math.min(model,2)
+  data.car.paint=['#aa1426','#235777','#797267'][model]||'#255272'
+  car.apply()
+  v.reset(100,1)
+  car.update(v,true,true,false,0,0)
+  car.root.position.set(0,0,0)
+  car.root.rotation.set(0,0,0)
+  car.root.visible=model<3
+  fleet[1].visible=model===3;fleet[0].visible=model===4
+  const suv=model>0&&model!==4
+  const dist=model===2?8.8:suv?8.25:7.65
+  cam.position.set(-Math.sin(angle)*dist,suv?2.14:1.65,-Math.cos(angle)*dist)
+  cam.lookAt(0,suv?.97:.65,0)
+  renderer.render(scene,cam)
+  return renderer.domElement.toDataURL('image/webp',.955)
+}
+</script>

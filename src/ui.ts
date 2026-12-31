@@ -1,3 +1,4 @@
+import {configured,sharing,syncStatus} from './analytics'
 import { cameras, levels, data as d, level, weather, touch } from './state'
 import { icon as i, mark, title, Icon } from './icons'
 import { modes, locations, region } from './route'
@@ -265,6 +266,8 @@ export const profile = () =>
   panel(
     'Player profile',
     nameField() +
+      row('Driver ID', '<code class="driver-id">'+d.playerId+'</code>') +
+      (configured?row('Share name & drive stats',`<span class="sync"><small id="sync-state">${syncStatus()}</small><input type="checkbox" data-field="shareStats" ${sharing()?'checked':''}></span>`):'')+
       `<div class="stats"><b>LVL ${two(level())}<small>${d.xp} XP</small></b><b>${(d.distance / 1000).toFixed(1)} km<small>Driven</small></b><b>${d.wins}<small>Finishes</small></b><b>${d.discovered.length}/${locations.length}<small>Landmarks</small></b></div><h3>Missions</h3>${missions.map((label, j) => row(label, d.achieved.includes(j) ? i('Check') : '50 XP')).join('')}<p>Reach level 2 for polished chrome paint. Every 300 XP adds a level.</p><div class="actions">${btn('gallery', 'Photos · ' + d.photos, 'Image')}${btn('save', 'Save', 'Save')}${btn('export', 'Export', 'Download')}${btn('import', 'Import', 'Upload')}${btn('resetSave', 'Reset', 'Trash2')}</div><input id="file" hidden type="file" accept=".json"></input>`,
   )
 export function pause(v: Vehicle) {
@@ -331,6 +334,13 @@ const SHOWROOM_FLEET: {
   { id: 0, name: 'Véloce V10', brand: 'SOOBAN · GT', catLabel: 'Mid-Engine Coupé', engine: '5.2L V10 (tuned)', weight: '1,630 kg', capability: 'Tarmac / Track', cats: ['all', 'sports', 'luxury'], playable: true, power: '602 hp', torque: '560 Nm', zero100: '3.2 s', drive: 'AWD', swatch: '#a8b2be' },
 ]
 
+export function openAtelier(){garageCat='all';garageCustom=false}
+const filtered=()=>SHOWROOM_FLEET.filter(v=>v.cats.includes(garageCat))
+export function currentInCategory(){return filtered().some(v=>v.id===d.car.model)}
+export function cycleCar(step:number){
+  const items=filtered(),n=items.findIndex(v=>v.id===d.car.model)
+  return items[n<0?0:(n+step+items.length)%items.length].id
+}
 export function studio(view: number, photo: boolean, p: typeof photoDefault) {
   const color = (k: string, name: string) =>
     row(name, `<input data-field="car.${k}" type="color" value="${(d.car as Settings)[k]}">`)
@@ -356,15 +366,8 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
   }
 
   const active = SHOWROOM_FLEET.find((v) => v.id === d.car.model) ?? SHOWROOM_FLEET[0]
-  const visibleFleet = SHOWROOM_FLEET.filter((v) => v.cats.includes(garageCat))
-  const cats: [GarageCat, string, Icon][] = [
-    ['all', 'All Vehicles', 'CarFront'],
-    ['suv', 'SUV', 'Mountain'],
-
-    ['sports', 'Sports', 'Gauge'],
-    ['luxury', 'Luxury', 'Medal'],
-    ['offroad', 'Off-Road', 'Compass'],
-  ]
+  const visibleFleet=filtered()
+  const cats: [GarageCat,string,Icon][]=[['all','All','CarFront'],['suv','SUV','Mountain'],['sports','Sport','Gauge'],['luxury','Luxury','Medal'],['offroad','Trail','Compass']]
   const customDrawer = garageCustom
     ? `<div class="g-custom scroll"><h3>Body colour</h3><div class="swatches">${Object.entries(colors)
         .map(
@@ -374,59 +377,24 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
         .join('')}</div>${color('paint', 'Custom colour')}${select('car.finish', 'Paint finish', ['Metallic', 'Matte', 'Satin', ...(level() > 1 ? ['Chrome'] : [])], d.car.finish)}${d.car.model === 0 ? select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) : ''}${color('rims', 'Wheel finish')}${color('brakes', 'Calipers')}${d.car.model === 0 ? color('leather', 'Interior') : ''}${color('led', 'Headlights')}${range('car.tint', 'Glass tint', 0.12, 0.94, 0.02, d.car.tint)}${row('Plate', `<input data-field="car.plate" type="text" value="${escape(d.car.plate)}" maxlength="9">`)}<div class="actions">${btn('stock', 'Factory', 'RotateCcw')}${btn('gcustom', 'Done', 'Check', 'primary')}</div></div>`
     : ''
 
-  return `<div class="studio g-showroom">
-  <div class="g-top">
-    ${round('back', 'Back', 'ArrowLeft')}
-    <div><small>VEHICLE COLLECTION</small><h2>GARAGE</h2></div>
-    <div class="g-angles">${[
-      [0, '360°'],
-      [1, 'Front'],
-      [2, 'Rear'],
-      [3, 'Side'],
-      [6, 'Cabin'],
-    ]
-      .map(([idx, lbl]) => `<button class="${view === idx ? 'active' : ''}" data-act="gangle-${idx}">${lbl}</button>`)
-      .join('')}</div>
-  </div>
-  <aside class="g-cats">
-    ${cats.map(([k, lbl, ic]) => `<button class="${garageCat === k ? 'active' : ''}" data-act="gcat-${k}">${i(ic)}<span>${lbl}</span></button>`).join('')}
-  </aside>
-  <button class="g-arrow left" data-act="gprev" aria-label="Previous vehicle">${i('ChevronLeft')}</button>
-  <button class="g-arrow right" data-act="gnext" aria-label="Next vehicle">${i('ChevronRight')}</button>
-  <aside class="g-specs">
-    <div class="g-badge">${active.brand}</div>
-    <strong>${active.name}</strong>
-    <small class="g-cat-sub">${active.catLabel}</small>
-    <dl>
-      <div><dt>Engine</dt><dd>${active.engine}</dd></div>
-      <div><dt>Power</dt><dd>${active.power}</dd></div>
-      <div><dt>Torque</dt><dd>${active.torque}</dd></div>
-      <div><dt>0–100</dt><dd>${active.zero100}</dd></div>
-      <div><dt>Weight</dt><dd>${active.weight}</dd></div>
-      <div><dt>Drive</dt><dd>${active.drive}</dd></div>
-      <div><dt>Terrain</dt><dd>${active.capability}</dd></div>
-    </dl>
-    <div class="g-spec-actions">
-      <button class="g-rev" data-act="rev">${i('Volume2')}<span>Sound</span></button>
-      <button class="g-gold" data-act="gcustom">${i('Settings2')}<span>${garageCustom ? 'CLOSE' : 'CUSTOMIZE'}</span></button>
-      <button class="g-drive" data-act="drive">${i('ChevronsRight')}<span>DRIVE</span></button>
-    </div>
-    ${customDrawer}
-  </aside>
-  <div class="g-strip-wrap">
-    <div class="g-strip">
-      ${visibleFleet
-        .map(
-          (v) => `<button class="g-card ${v.id === d.car.model ? 'active' : ''}" data-act="pickCar-${v.id}">
-            <span class="g-swatch g-thumb"><img src="./thumbs/${v.id === 2 ? 'montclair' : v.id === 1 ? 'altis' : 'veloce'}.png" alt="${v.name}"></span>
-            <b>${v.name}</b>
-            <small>${v.drive}</small>
-          </button>`,
-        )
-        .join('')}
-    </div>
-  </div>
-  </div>`
+  const angles:[number,string,Icon][]=[[0,'Orbit','RotateCcw'],[1,'Front','CarFront'],[2,'Rear','ArrowDown'],[3,'Side','ChevronRight'],[5,'Top','Scan'],[6,'Cabin','Gauge'],[7,'Wheel','Disc3']]
+  return `<section class="atelier ${garageCustom?'editing':''}">
+    <header>${round('back','Back','ArrowLeft')}<strong>Garage</strong>
+    <div class="view-strip">${angles.map(([idx,label,ic])=>`<button data-act="gangle-${idx}" title="${label}" aria-label="${label}" aria-pressed="${view===idx}">${i(ic)}<span>${label}</span></button>`).join('')}</div>
+    ${round('glight','Studio lighting','Sun')}${round('inspect','Hide controls','EyeOff')}</header>
+    <aside>
+      <section class="spec-head"><small>${active.catLabel}</small><h2>${active.name}</h2></section>
+      ${garageCustom?customDrawer:`<div class="metrics">
+       ${[['Gauge','Power',active.power],['Disc3','Torque',active.torque],['Timer','0–100',active.zero100],['CarFront','Drive',active.drive]].map(([icon,label,text])=>`<div>${i(icon as Icon)}<div><small>${label}</small><b>${text}</b></div></div>`).join('')}
+       </div><div class="quick-colors">${Object.entries(colors).slice(0,7).map(([name,c])=>`<button data-act="paint-${c}" style="--chip:${c}" title="${name}" aria-label="${name}" aria-pressed="${d.car.paint===c}"></button>`).join('')}</div>
+      <div class="tune">${round('rev','Engine sound','Volume2')}${btn('gcustom','Customize','SlidersHorizontal')}</div>
+      ${btn('drive','Drive','ChevronsRight','road')}`}
+    </aside>
+    <footer><div class="filters">${cats.map(([key,lbl,ic])=>`<button data-act="gcat-${key}" aria-label="${lbl}" title="${lbl}" aria-pressed="${key===garageCat}">${i(ic)}<span>${lbl}</span></button>`).join('')}</div>
+    <div class="collection">${visibleFleet.length>1?round('gprev','Previous car','ChevronLeft'):''}
+    ${visibleFleet.map(v=>`<button class="g-card" data-act="pickCar-${v.id}" aria-pressed="${v.id===d.car.model}" aria-label="${v.name}"><img alt="" src="./thumbs/${['veloce','altis','montclair'][v.id]}.webp"><span>${v.name}</span></button>`).join('')}
+    ${visibleFleet.length>1?round('gnext','Next car','ChevronRight'):''}</div></footer>
+    </section>`
 }
 export function hud() {
   const run = d.run,

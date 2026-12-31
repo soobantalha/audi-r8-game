@@ -14,7 +14,7 @@ export function gameAssets() {
     writeBundle(output) {
       const root = resolve('public'),
         dest = resolve(output.dir)
-      const packed = new Set(Object.values(banks).flat())
+      const packed = new Set([...Object.values(banks).flat(),'hero-landing.jpg',...['altis','veloce','montclair'].map(n=>'thumbs/'+n+'.png')])
       cpSync(root, dest, {
         recursive: true,
         filter: (file) => !packed.has(relative(root, file).replaceAll('\\', '/')),

@@ -4,7 +4,7 @@ export async function enterGame(page, check = false) {
   await box.waitFor()
   if (check) {
     await box.fill('  ')
-    await page.locator('#entry button').click()
+    await page.locator('#lpStart').click()
     assert.equal(await box.evaluate((x) => x.validity.valid), false)
     assert.equal(await page.locator('.home').count(), 0)
     assert.equal(
@@ -15,6 +15,6 @@ export async function enterGame(page, check = false) {
     )
   }
   if (!(await box.inputValue()) || check) await box.fill('Alpine')
-  await page.locator('#entry button').click()
+  await page.locator('#lpStart').click()
   await page.waitForSelector('.home', { timeout: 60000 })
 }

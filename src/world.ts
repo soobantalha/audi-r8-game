@@ -998,9 +998,9 @@ export class World {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const [{ scene }, fort] = await Promise.all([
       loadPart(loader,'shared',1),
-      mobile || preset().rank <= 2
+      mobile && preset().rank < 3 || preset().rank === 0
         ? Promise.resolve(null)
-        : loader.loadAsync('./car/fortuner-mobile-drive.glb').catch(() => null),
+        : loader.loadAsync('./car/fortuner-traffic.glb').catch(() => null),
     ])
     const shadow = canvasMap(64, 128)
     shadow.ctx.filter = 'blur(5px)'
@@ -1317,8 +1317,8 @@ export class World {
         (Math.abs(bend) > 0.26 || Math.abs(u.turn ?? 0) > 0.18) && Math.sin(t * 6.4 + i * 1.7) > 0.15
       u.ind.color.setRGB(blink ? 2.3 : 0.2, blink ? 0.86 : 0.07, 0.02)
       if (Math.abs(v.s - u.s) < 28)
-        this.obstacles.moving.push({ s: u.s, d: laneD, half: u.length * 0.5 + 2.26 })
-      if (dt && Math.abs(v.s - u.s) < u.length * 0.5 + 2.18 && Math.abs(v.d - laneD) < 1.7) {
+        this.obstacles.moving.push({ s: u.s, d: laneD, half: u.length * 0.5 + (v.model===2?2.77:2.48) })
+      if (dt && Math.abs(v.s - u.s) < u.length * 0.5 + (v.model===2?2.68:2.4) && Math.abs(v.d - laneD) < 1.93) {
         if (Math.abs(v.speed) > 1.5 || u.speed > 1.5) collision = v.collide() || collision
         u.speed = 0
       }

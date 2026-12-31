@@ -10,7 +10,7 @@ const io = new NodeIO()
 for (const [file, ratio, error] of [
   ['models/toll_plaza', 0.19, 0.0028],
   ['models/gas_station', 0.35, 0.0025],
-  ['car/fortuner-mobile', 0.38, 0.0032],
+  // Fortuner variants are generated from the original in user-assets.mjs.
 ]) {
   const doc = await io.read('public/' + file + '.glb')
   await doc.transform(

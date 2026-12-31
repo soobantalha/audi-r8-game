@@ -6,7 +6,7 @@ import { joinPrimitives, transformPrimitive } from '@gltf-transform/functions'
 import { execFileSync } from 'node:child_process'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { dedup, meshopt, prune, simplify, weld } from '@gltf-transform/functions'
+import { dedup, meshopt, prune, simplifyPrimitive, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import { statSync } from 'node:fs'
 
@@ -73,9 +73,33 @@ async function prepare(source, out, ratio, error, max, quality, car) {
   await doc.transform(
     prune({ keepSolidTextures: true }),
     weld(),
-    simplify({ simplifier: MeshoptSimplifier, ratio, error }),
-    dedup(),
   )
+  // Weight the original vertex normals during decimation. A geometric tolerance
+  // alone flattens doors and produces large lighting discontinuities on paint.
+  for (const mesh of root.listMeshes()) {
+    for (const p of mesh.listPrimitives()) {
+      const name = p.getMaterial()?.getName()
+      const metal = name === 'carpaint' || name === 'windows_glass'
+      const normal = p.getAttribute('NORMAL')?.getArray()
+      const traffic = out.includes('traffic')
+      if (traffic && /_int$|leather|seatbelt|stitch|plastic_egg|chrome_only/.test(name)) {
+        mesh.removePrimitive(p)
+        continue
+      }
+      const simplifier = metal && normal ? {
+        ...MeshoptSimplifier,
+        simplify: (idx, pos, stride, count, tolerance, flags) =>
+          MeshoptSimplifier.simplifyWithAttributes(idx,pos,stride,normal,3,
+            [0.22,0.22,0.22],null,count,tolerance,flags)
+      } : MeshoptSimplifier
+      simplifyPrimitive(p, {
+        simplifier,
+        ratio: metal ? Math.max(ratio,traffic ? .092 : out.includes('drive') ? .128 : .18) : ratio,
+        error: metal ? Math.min(error,traffic ? .002 : .0012) : error,
+      })
+    }
+  }
+  await doc.transform(prune({ keepSolidTextures:true }),dedup())
   for (const texture of root.listTextures()) {
     const im = execFileSync(
       process.execPath,
@@ -88,7 +112,7 @@ async function prepare(source, out, ratio, error, max, quality, car) {
     texture.setImage(new Uint8Array(im)).setMimeType('image/webp')
   }
   doc.createExtension(EXTTextureWebP).setRequired(true)
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 15 }))
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeNormal: 12 }))
   await io.write(out, doc)
   console.log(
     out,
@@ -104,7 +128,8 @@ async function prepare(source, out, ratio, error, max, quality, car) {
 for (const [key, out, ratio, error, max, q] of [
   ['desktop', 'car/fortuner', 0.36, 0.00048, 2048, 93],
   ['mobile', 'car/fortuner-mobile', 0.105, 0.0015, 1024, 86],
-  ['traffic', 'car/fortuner-traffic', 0.023, 0.009, 512, 75],
+  ['drive','car/fortuner-mobile-drive',0.039,0.003,768,86],
+  ['traffic', 'car/fortuner-traffic', 0.022, 0.004, 512, 83],
 ]) {
   if (process.argv[3] && process.argv[3] !== key) continue
   await prepare(

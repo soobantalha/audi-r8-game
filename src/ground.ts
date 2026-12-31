@@ -123,7 +123,7 @@ export class Obstacles {
     for (const o of this.moving) {
       const delta = Math.abs(o.s - s),
         side = Math.abs(o.d - d)
-      if (delta >= o.half || side >= 1.73) continue
+      if (delta >= o.half || side >= 1.98) continue
       if (
         (delta < Math.abs(o.s - prevS) - 0.0001 && side <= Math.abs(prevD - o.d) + 0.05) ||
         (side < Math.abs(prevD - o.d) - 0.001 && delta <= Math.abs(o.s - prevS))

@@ -104,9 +104,9 @@ export function trafficStep(
       if (Math.abs(offset - outer) < 2.25) outerBusy = true
       if (Math.abs(offset - main(s, dir)) < 2.2) mergeBusy = true
     }
-    if (gap <= 0 || Math.abs(d - offset) > 2.06) return
+    if (gap <= 0 || Math.abs(d - offset) > 2.17) return
     if (room < 12 + speed * 1.5 && other + 1 < target) overtake = true
-    const safe = Math.max(0, room - 4.2)
+    const safe = Math.max(0, room - 3.6)
     clear = Math.min(clear, safe)
     target = Math.min(
       target,
@@ -119,10 +119,15 @@ export function trafficStep(
     )
   }
   for (const a of all) {
-    if (a === u || a.dir !== dir || Math.abs(a.s - s) > 170) continue
-    follow(a.s, a.d ?? main(a.s, dir), a.speed, a.length)
+    if (a === u || Math.abs(a.s - s) > 170) continue
+    const lateral = a.d ?? main(a.s, a.dir)
+    if(a.dir!==dir){
+      if(ahead(a.s)>0 && Math.abs(d-lateral)<2.18)follow(a.s,lateral,0,a.length)
+      continue
+    }
+    follow(a.s,lateral,a.speed,a.length)
   }
-  follow(v.s, v.d, Math.max(0, v.speed * dir * Math.cos(v.heading - road(v.s).a)), 4.7)
+  follow(v.s, v.d, Math.max(0, v.speed * dir * Math.cos(v.heading - road(v.s).a)), 5.4)
   const changing = multi && !heavy && ((u.passing ?? 0) > 0.2 ? mergeBusy : overtake && !outerBusy)
   u.passing = clamp((u.passing ?? 0) + (changing ? 1 : -1) * dt * 0.41)
   const dv = target - speed

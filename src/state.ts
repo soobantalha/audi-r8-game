@@ -1,3 +1,4 @@
+import { newID,validID } from './driver'
 import { clamp, modes, locations } from './route'
 export const mobile =
   matchMedia('(pointer:coarse)').matches ||
@@ -61,10 +62,15 @@ export const stock = {
   plate: 'AURÉVOLT',
   led: '#e2f7ff',
 }
+export const modelPaint=['#aa1426','#235777','#797267']
+export const factory=(model:number)=>({...stock,model,paint:modelPaint[model]})
 const defaults = {
+  designs:{coupe:factory(0),altis:factory(1),montclair:factory(2)},
   version: 2,
   geography: 3,
   setup: false,
+  playerId: '',
+  album: '',
   prefCat: 'all',
   prefStyle: 'cruise',
   name: 'Driver 01',
@@ -145,6 +151,8 @@ export function parse(raw: string) {
   if (![1, 2].includes(obj?.version)) throw Error('Unsupported save')
   const v = validate(structuredClone(defaults), obj)
   v.version = 2
+  if(!validID(v.playerId)){v.playerId=newID();v.album='alpine-photos'}
+  if(v.album!=='alpine-photos')v.album=''
   if (v.car.plate === String.fromCharCode(86, 69, 76, 79, 67, 73, 84, 89)) v.car.plate = stock.plate
   for (const k of ['camera', 'quality', 'weather', 'lang', 'control', 'fps'] as const) {
     const max = { camera: 6, quality: 11, weather: 10, lang: 1, control: 2, fps: 3 }[k]
@@ -180,6 +188,14 @@ export function parse(raw: string) {
   v.car.wheels = Math.round(clamp(v.car.wheels))
   v.car.finish = Math.round(clamp(v.car.finish, 0, 3))
   v.car.model = Math.round(clamp(v.car.model, 0, 2))
+  for (const [model,c] of Object.values(v.designs).entries()){
+    c.model=model
+    for (const k of ['paint','rims','leather','brakes','led'] as const)if(!/^#[0-9a-f]{6}$/i.test(c[k]))c[k]=factory(model)[k]
+    c.tint=clamp(c.tint,.12,.94)
+    c.wheels=Math.round(clamp(c.wheels))
+    c.finish=Math.round(clamp(c.finish,0,3))
+    c.plate=c.plate.slice(0,9)
+  }
   if (!obj.geography) {
     const added = new Set([4674, 9060, 15200, 15680, 18532, 20268, 26890, 31114])
     const previous = locations.map(([s], i) => ({ s, i })).filter((p) => !added.has(p.s))
@@ -198,6 +214,14 @@ function load() {
   return structuredClone(defaults)
 }
 export const data = load()
+if(!validID(data.playerId)) data.playerId=newID()
+if(data.setup) save()
+export function chooseModel(index:number) {
+  if(index===data.car.model||![0,1,2].includes(index))return
+  const cars=Object.values(data.designs)
+  Object.assign(cars[data.car.model],data.car)
+  data.car={...cars[index]}
+}
 export const level = () => 1 + Math.floor(data.xp / 300)
 export const touch = () => data.control === 1 || (data.control === 0 && mobile)
 export function save() {
@@ -210,8 +234,30 @@ export function save() {
     return false
   }
 }
+// Each local driver keeps a complete save. Store only inactive slots here.
+const slotsKey=key+'-drivers'
+function slots():Data[]{
+  try {
+    const raw=JSON.parse(localStorage.getItem(slotsKey)||'[]')
+    return raw.map((p:unknown)=>parse(JSON.stringify(p))).filter((p:Data)=>p.setup && p.playerId!==data.playerId)
+  } catch{return []}
+}
+export function profiles(){return data.setup?[structuredClone(data),...slots()]:slots()}
+export function selectProfile(profile:Data) {
+  const list=profiles().filter(p=>p.playerId!==profile.playerId)
+  try{
+    localStorage.setItem(slotsKey,JSON.stringify(list))
+    localStorage.removeItem('av-share-v2')
+    localStorage.removeItem('av-outbox-v2')
+  }catch{return}
+  Object.assign(data,profile)
+  save()
+}
+export function newProfile(){
+  selectProfile({...structuredClone(defaults),playerId:newID()})
+}
 export function restore() {
-  Object.assign(data, structuredClone(defaults))
+  Object.assign(data, structuredClone(defaults),{playerId:newID()})
   save()
 }
 export function download(url: string, name: string) {
@@ -229,7 +275,7 @@ export function exportData() {
 }
 function openPhotos() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('alpine-photos', 1)
+    const req = indexedDB.open(data.album || ('av-photos-'+data.playerId),1)
     req.onupgradeneeded = () => req.result.createObjectStore('photos', { autoIncrement: true })
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)

@@ -268,6 +268,15 @@ export class Simulation {
   night = new T.Color('#192945')
   day = new T.Color('#93b4c9')
   fog = new T.FogExp2('#cbdced', 0.0029)
+  studioLight=0
+  updateStudio(){
+    let n=0
+    this.garage?.traverse(obj=>{
+      if(!(obj instanceof T.SpotLight))return
+      obj.color.set([['#ffecd0','#ffe5c4','#dcecff'],['#e8f6ff','#effaff','#ffffff'],['#76b2ff','#febd80','#7194ff']][this.studioLight][n])
+      obj.intensity=[185,150,165][n++]*[1,1.15,.86][this.studioLight]
+    })
+  }
   garage?: T.Group
   photo = { ...photoDefault }
   lens?: Lens
@@ -497,6 +506,8 @@ export class Simulation {
     this.overlay.width = w
     this.overlay.height = h
   }
+  private headroom=0
+  private lastShadow=0
   performance(dt: number) {
     this.frames++
     this.elapsed += dt
@@ -507,6 +518,8 @@ export class Simulation {
       if (data.adaptive && factor !== 0) {
         const old = this.scale
         this.scale = clamp(this.scale + factor, mobile || this.lowPower ? 0.59 : 0.78, 1)
+        if(factor>0 && ++this.headroom<3) this.scale=old
+        else this.headroom=0
         if (old !== this.scale) this.resize()
       }
       this.frames = this.elapsed = 0
@@ -530,7 +543,7 @@ export class Simulation {
     const storm = !!w && w !== 9,
       cloud = storm ? 0.56 : 1,
       flash = w === 4 && Math.sin(this.time * 2.6) > 0.996 ? 1.6 : 0
-    this.car.paint.envMapIntensity = garage ? 1.5 : cover ? 0.08 : sun * cloud * 1.32
+    this.car.fPaint.envMapIntensity = this.car.paint.envMapIntensity = garage ? 1.5 : cover ? 0.08 : sun * cloud * 1.32
     this.car.rim.envMapIntensity = this.car.paint.envMapIntensity * 0.48
     this.sun.position.set(
       v.x + Math.cos((hour / 12) * Math.PI) * 48,
@@ -738,6 +751,7 @@ export class Simulation {
     this.time += dt
     if (garage && !this.garage) {
       this.garage = studio()
+      this.updateStudio()
       this.scene.add(this.garage)
     }
     if (this.garage) {
@@ -748,6 +762,7 @@ export class Simulation {
     this.world.group.visible = !garage
     const p = this.photo,
       angle = garage ? 0 : v.heading
+    this.world.group.matrixWorldAutoUpdate=!garage
     this.car.update(v, garage, this.light, this.brake, this.indicator, this.time)
     if (photo) this.car.root.rotation.y += p.rotation
     const origin = new T.Vector3(v.x, v.y, v.z),
@@ -826,7 +841,7 @@ export class Simulation {
       if (c === 4 || c === 5 || c === 6) target.copy(origin).y += data.car.model ? 0.94 : 0.62
       if (c === 5) target.y += shot === 2 ? 0.63 : 0.25
     const autoSpin = garage && this.view === 0 && !document.activeElement?.matches('input,select')
-    if (autoSpin) this.orbit += dt * 0.16
+    if (autoSpin) this.orbit += dt * 0.085
     if (hero) {
       az = angle + Math.PI + 0.62 + Math.sin(this.time * 0.14) * 0.085
       tilt = 0.05 + Math.sin(this.time * 0.11) * 0.015
@@ -849,8 +864,8 @@ export class Simulation {
         fov = garage ? 33 : T.MathUtils.radToDeg(2 * Math.atan(18 / p.lens))
         const narrow = aspect < 0.96
         if(garage && this.view!==7) {
-          if(narrow) { dist*=1.76; cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.11,innerWidth,innerHeight) }
-          else cam.setViewOffset(innerWidth,innerHeight,innerWidth*(mobile?.13:.054),innerHeight*.043,innerWidth,innerHeight)
+          if(narrow) {dist*=Math.max(1.5,1.15/aspect);cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.205,innerWidth,innerHeight)}
+          else {dist*=Math.max(1,1.60/aspect);cam.setViewOffset(innerWidth,innerHeight,innerWidth*.139,innerHeight*.058,innerWidth,innerHeight)}
         }
         if (photo && document.querySelector('.studio-tools')) {
           const panel = document.querySelector('.studio-tools')?.getBoundingClientRect()
@@ -927,6 +942,14 @@ export class Simulation {
       this.scene.background = new T.Color('#13110e')
     } else {
       this.scene.background = this.fog.color
+    }
+    // Only refresh moving shadows at half rate on constrained devices.
+    // Refresh immediately on camera cuts, even on a stationary car.
+    const map=this.r.shadowMap
+    map.autoUpdate=photo || (!mobile && this.scale>.87) || !data.adaptive
+    if(!map.autoUpdate && (snap || this.time-this.lastShadow>=1/30-.001)){
+      map.needsUpdate=true
+      this.lastShadow=this.time
     }
     this.cockpit(v, c === 2 && !garage)
     this.reflections.update(

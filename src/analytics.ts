@@ -1,73 +1,106 @@
-// Privacy-friendly telemetry sender driven by VITE_ANALYTICS_URL in .env.
-// Sends only driver display nickname, game mode, selected/driven vehicle, device type, playtime, FPS, and runtime errors.
-const ENDPOINT = (import.meta.env.VITE_ANALYTICS_URL as string | undefined)?.trim() || ''
-const SESSION = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
-const START_MS = Date.now()
+import {newID} from './driver'
 
-function deviceType() {
-  const w = Math.min(window.screen?.width || innerWidth, innerWidth)
-  const coarse = matchMedia?.('(pointer:coarse)').matches
-  if (coarse && w < 700) return 'Mobile'
-  if (coarse) return 'Tablet'
-  return 'Desktop'
+// Keep the preference on this browser. Importing a save never grants consent.
+const endpoint = (import.meta.env.VITE_ANALYTICS_URL || '').trim()
+export const configured = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint) || endpoint==='/api/telemetry'
+const key='av-share-v2'
+const queueKey='av-outbox-v2'
+const read=(name:string)=>{try{return localStorage.getItem(name)}catch{return null}}
+const write=(name:string,s:string)=>{try{localStorage.setItem(name,s)}catch{/* session only */}}
+let enabled=configured && read(key)==='yes'
+export const sharing = ()=>enabled
+type Context = {playerId:string;name:string;car:string;mode:string;distance:number}
+type Kind='session'|'mode'|'car'|'heartbeat'|'pause'|'error'|'end'
+let context:(()=>Context)|undefined
+let profile='',session='',start=0,seconds=0,total=0,frames=0,sequence=0
+let pending=false, retry=0, failures=0
+let status=configured?(enabled?'Ready':'Off'):'Offline'
+export function syncStatus(){return status}
+function setStatus(label:string) {
+  status=label
+  const el=document.getElementById('sync-state')
+  if(el)el.textContent=label
 }
-
-export type TelemetryPayload = {
-  type: 'session' | 'heartbeat' | 'mode' | 'car' | 'error'
-  name?: string
-  mode?: string
-  car?: string
-  playSec?: number
-  fps?: number
-  detail?: string
-  message?: string
-  source?: string
+type Packet=Context & {eventId:string;type:Kind;session:string;seq:number;playSec:number;fps:number;device:string;message:string;at:number}
+function loadQueue():Packet[]{
+  try{
+    const rows=JSON.parse(read(queueKey)||'[]')
+    return Array.isArray(rows)?rows.filter(r=>r && r.at>Date.now()-86400000).slice(-40):[]
+  }catch{return []}
 }
-
-export function track(payload: TelemetryPayload) {
-  if (!ENDPOINT) return
-  try {
-    const body = JSON.stringify({
-      ...payload,
-      playSec: payload.playSec ?? Math.round((Date.now() - START_MS) / 1000),
-      device: deviceType(),
-      screen: `${innerWidth}x${innerHeight}`,
-      session: SESSION,
-    })
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon(ENDPOINT, new Blob([body], { type: 'text/plain;charset=UTF-8' }))
-    } else {
-      void fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', body }).catch(() => {})
-    }
-  } catch {
-    /* Analytics must never disrupt gameplay */
+let queue:Packet[]=enabled?loadQueue():[]
+function persist(){write(queueKey,JSON.stringify(queue))}
+async function flush(){
+  if(!enabled || pending || !queue.length)return
+  clearTimeout(retry)
+  pending=true
+  const item=queue[0]
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),15000)
+  try{
+    const r=await fetch(endpoint,{method:'POST',body:JSON.stringify({...item,detail:item.playerId+' '+item.eventId}),keepalive:true,
+      credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,
+      headers:{'Content-Type':'text/plain;charset=UTF-8'}})
+    const result=await r.json()
+    if(!r.ok || !result.ok || (result.eventId!==undefined && result.eventId!==item.eventId))throw Error('Unconfirmed')
+    queue=queue.filter(p=>p.eventId!==item.eventId)
+    persist()
+    failures=0
+    if(enabled)setStatus(result.eventId?'Synced':'Legacy Sheet')
+  }catch{
+    failures=Math.min(failures+1,6)
+    if(enabled)setStatus('Retrying')
+  }finally{
+    pending=false
+    clearTimeout(timer)
+    if(enabled && queue.length)retry=window.setTimeout(flush,failures?2000*2**failures:160)
   }
 }
-
-export function installErrorRadar(getCtx: () => { name: string; mode: string; car: string }) {
-  if (!ENDPOINT) return
-  let sent = 0
-  addEventListener('error', (e) => {
-    if (sent++ > 8) return
-    const ctx = getCtx()
-    track({
-      type: 'error',
-      name: ctx.name,
-      mode: ctx.mode,
-      car: ctx.car,
-      message: e.message || 'Unhandled error',
-      source: `${e.filename || ''}:${e.lineno || 0}`,
-    })
+export function setSharing(on:boolean){
+  enabled=configured&&on
+  write(key,enabled?'yes':'no')
+  profile=''
+  queue=[]
+  persist()
+  setStatus(enabled?'Connecting':'Off')
+  if(enabled)track('session')
+}
+export function telemetryFrame(dt:number){
+  if(!enabled || !profile)return
+  seconds+=Math.min(.15,dt)
+  if(dt>0 && dt<1){total+=dt;frames++}
+}
+export function track(type:Kind,message=''){
+  if(!enabled||!context)return
+  const ctx=context()
+  if(!ctx.name||ctx.name==='Driver 01')return
+  if(profile!==ctx.playerId){
+    session=newID()
+    profile=ctx.playerId
+    seconds=total=frames=sequence=0
+    start=ctx.distance
+  }
+  const seq=++sequence
+  const device=matchMedia('(pointer:coarse)').matches?(Math.min(innerWidth,innerHeight)<620?'Mobile':'Tablet'):'Desktop'
+  const item:Packet={...ctx,type,session,seq,device,eventId:session+'-'+seq,at:Date.now(),
+    distance:Math.max(0,Math.round(ctx.distance-start)),playSec:Math.round(seconds),
+    fps:total?Math.round(frames/total):0,message}
+  queue.push(item)
+  queue=queue.slice(-40)
+  persist()
+  void flush()
+}
+export function installAnalytics(get:()=>Context,playing:()=>boolean){
+  if(!configured)return
+  context=get
+  track('session')
+  let errors=0
+  addEventListener('error',e=>{
+    if(enabled && errors++<5)track('error',(e.error?.name||'Runtime error')+' · line '+e.lineno)
   })
-  addEventListener('unhandledrejection', (e) => {
-    if (sent++ > 8) return
-    const ctx = getCtx()
-    track({
-      type: 'error',
-      name: ctx.name,
-      mode: ctx.mode,
-      car: ctx.car,
-      message: String(e.reason || 'Promise rejection').slice(0, 260),
-    })
-  })
+  addEventListener('unhandledrejection',()=>{if(enabled&&errors++<5)track('error','Promise rejection')})
+  addEventListener('online',flush)
+  setInterval(()=>{if(!document.hidden&&playing())track('heartbeat')},60000)
+  addEventListener('visibilitychange',()=>{if(document.hidden)track('pause');else void flush()})
+  addEventListener('pagehide',()=>track('end'))
 }

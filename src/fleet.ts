@@ -1,6 +1,6 @@
 import type { Driver } from './traffic'
 import * as T from 'three'
-import { mat } from './car'
+import { altisBadges, box, mat, tex } from './car'
 
 export type AgentKind = 'car' | 'suv'
 export type TrafficData = Driver & {
@@ -16,19 +16,20 @@ export type TrafficData = Driver & {
   ind: T.MeshBasicMaterial
 }
 
-// Quality-first traffic fleet: only real GLB passenger cars (tourer.glb) and
-// smooth Fortuner SUVs (fortuner-mobile-drive.glb). Primitive trucks, coaches,
-// motorcycles, stretched vans, and floating lamp quads have been removed so
-// every vehicle on the road matches the hero cars' visual realism.
+// Shared exterior geometry and materials, individual brake and indicator states.
 export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
   const agents: T.Group[] = []
   const palette = ['#8f3326', '#2e5872', '#dedcd5', '#1d2228', '#c6a244', '#395a46', '#6d7782', '#47344f']
-  const glass = mat('#14202b', 0.45, 0.1)
+  const glass = mat('#0e171e', 0.16, 0.26)
+  const badge=tex.load('./crest.svg')
+  badge.colorSpace=T.SRGBColorSpace
+  const emblem=new T.MeshBasicMaterial({map:badge,alphaTest:.35,toneMapped:false})
+  const plate=mat('#12161e',.23,.36)
   const cache = new Map<string, T.MeshStandardMaterial>()
   const paint = (color: string) => {
     let m = cache.get(color)
     if (!m) {
-      m = mat(color, 0.48, 0.28)
+      m = mat(color, 0.42, 0.33)
       cache.set(color, m)
     }
     return m
@@ -50,7 +51,7 @@ export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
     if (kind === 'suv' && fortuner) {
       const holder = new T.Group()
       holder.rotation.y = Math.PI
-      holder.position.set(0, 0.01, -0.25)
+      holder.position.set(0, -0.012, -0.25)
       const model = fortuner.clone(true)
       model.traverse((o) => {
         if (!(o instanceof T.Mesh)) return
@@ -59,26 +60,19 @@ export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
         const m = o.material as T.MeshStandardMaterial
         if (m.name === 'body' || m.name === 'carpaint') o.material = paint(color)
         else if (m.name === 'windows_glass') o.material = glass
-        else if (m.name && /head|light|drl/i.test(m.name)) {
-          o.material = new T.MeshStandardMaterial({
-            color: '#e8f4ff',
-            emissive: '#fff0cc',
-            emissiveIntensity: 0.65,
-            roughness: 0.18,
-          })
-        } else if (m.name && /tail|brake|stop/i.test(m.name)) {
-          o.material = new T.MeshStandardMaterial({
-            color: '#6e0d0d',
-            emissive: '#cc1414',
-            emissiveIntensity: 0.5,
-            roughness: 0.25,
-          })
-        } else {
-          m.side = T.DoubleSide
-        }
+        else if(m.name==='r_tailight') o.material=tail
+        else if(m.name==='ind_tailighjt'||m.name==='indicator_signal') o.material=ind
+        else if(m.name==='tire'||m.name==='Material_18'){m.metalness=0;m.roughness=.85}
+        else if(m.name==='chrome'){m.roughness=.21;m.metalness=.9}
+        else if(m.transparent)m.depthWrite=false
       })
+      altisBadges(g,emblem)
+      box(g,plate,.53,.13,.023,0,.58,-2.366)
+      box(g,plate,.56,.13,.024,0,1.045,2.34)
       holder.add(model)
       g.add(holder)
+      const shadow=tourer.children.find(o=>o instanceof T.Mesh && o.material.depthWrite===false && o.geometry.type==='PlaneGeometry')
+      if(shadow) g.add(shadow.clone())
       half = 2.48
     } else {
       const model = tourer.clone(true)
