@@ -1,3 +1,4 @@
+import { branchOffset } from '../src/mountainNet.ts'
 import { ramp, trail, sandRoute } from '../src/network.ts'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
@@ -57,6 +58,7 @@ try {
     const [s, camera = 0, hour = 16.5, quality = 7, main = 0, model = 0, traffic = 0, hold = 900] = arg
       .split('-')
       .map(Number)
+    const fork=main===7?'summit-village-west':main===9?'hameau-upper-lane':undefined
     const data = {
       version: 2,
       setup: true,
@@ -73,7 +75,7 @@ try {
         mode: 0,
         valid: true,
         s,
-        d:
+        d: fork ? branchOffset(fork,s) : main===8?-19.8:main===10?23:
           main === 5
             ? sandRoute(s)
             : main === 3
@@ -83,7 +85,7 @@ try {
                 : main === 2
                   ? driveway(s)
                   : (!main && lane(s)) || (main === 6 ? 2.63 : 1.85),
-        angle:
+        angle: fork ? Math.atan(branchOffset(fork,s+1)-branchOffset(fork,s)):
           main === 5
             ? Math.atan(sandRoute(s + 1) - sandRoute(s))
             : main === 3
