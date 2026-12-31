@@ -502,7 +502,7 @@ function act(action: string) {
         inspect(0)
         save()
         render()
-        audio.revPreview(m)
+        setTimeout(() => audio.revPreview(m), 0)
         setNotice(models[m].name)
         track('car')
       }
@@ -1255,7 +1255,7 @@ function frame(now: number) {
   if(now+1.1<deadline)return
   deadline+=interval
   last = now
-  const dt = Math.min(0.15, delta)
+  const dt = Math.min(0.05, Math.max(0.001, delta))
   readInput()
   if (now - lastAudio > 45) {
     audio.update(
@@ -1271,7 +1271,7 @@ function frame(now: number) {
   const heroLive = screen === 'home' && sceneReady
   if ((!activeScene() && !heroLive) || !sceneReady) return
   if (heroLive) {
-    if (now-lastHero < (mobile?100:48) && lastHeroModel===d.car.model)return
+    if (now-lastHero < (mobile?66:33) && lastHeroModel===d.car.model)return
     lastHero=now
     lastHeroModel=d.car.model
     showcase.model=d.car.model
@@ -1288,7 +1288,7 @@ function frame(now: number) {
     if (!playing()) return
     telemetryFrame(delta)
     sim.brake = driveInput.brake > 0.1 || driveInput.hand
-    if (now - lastHUD > (mobile?78:52)) {
+    if (now - lastHUD > (mobile?55:33)) {
       updateHUD()
       lastHUD = now
     }
@@ -1390,7 +1390,7 @@ async function start() {
       save()
       act('continue')
     } else if (go === 'summit') {
-      d.run = { valid: true, mode: 0, s: 9735, d: 104, angle: 0.15, time: 0, gate: 0, penalty: 0 }
+      d.run = { valid: true, mode: 0, s: 9735, d: 102.6, angle: 0.15, time: 0, gate: 0, penalty: 0 }
       save()
       act('continue')
     } else if (go === 'fuel') {

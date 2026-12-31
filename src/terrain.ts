@@ -180,7 +180,17 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
       const soften = ease((lateralD + 36) / 17)
       return deck - (cutRiver * 5 + cutSea * 12) * ease((lateralD + 20) / 10) + (1 - soften) * 5.6 * relief
     }
-    if (d <= 7.8 || (lateralD > 0 && d < 7.8 + turnout(route))) return deck
+    if (d <= 7.8) return deck
+    if (lateralD > 0 && turnout(route) > 0) {
+      const padOuter = Math.max(7.8, width(route) + 2.4) + turnout(route)
+      if (d < padOuter) return deck
+      if (d < padOuter + 10) {
+        const slopeFall = coast(route)
+          ? mix(elevation - 0.24, -0.36 + (strand(route) - d) * 0.092 + 0.15 * (relief - 0.5), ease((d - 7.8) / 7))
+          : deck - (d - padOuter) * 0.42
+        return mix(deck, slopeFall, ease((d - padOuter) / 10))
+      }
+    }
     if (route > 5550) {
       const zone = district(route)
       if (lateralD < 0 && zone && d < 125) {
@@ -205,15 +215,18 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
         return mix(h, elevation + (d - edge - 25) * 0.45 * relief, ease((d - edge - 25) / 21))
       }
       if (lateralD > 0 && coast(route)) {
-        const shore = strand(route)
+        const bayPinch = ease((Math.abs(route - 20960) - 92) / 145)
+        const shore = 9 + (strand(route) - 9) * bayPinch
         if (distances) distances[index] = -1
-        return mix(elevation - 0.24, -0.36 + (shore - d) * 0.092 + 0.15 * (relief - 0.5), ease((d - 7.8) / 7))
+        const padOuter = turnout(route) > 0 ? Math.max(7.8, width(route) + 2.4) + turnout(route) : 7.8
+        const coastH = mix(elevation - 0.24, -0.36 + (shore - d) * 0.092 + 0.15 * (relief - 0.5), ease((d - padOuter) / 8))
+        const seaCut = 1 - ease((Math.abs(route - 20960) - 102) / 88)
+        return seaCut > 0 ? mix(coastH, Math.min(coastH, elevation - 0.5 - (d - 7.8) * 0.35), seaCut) : coastH
       }
       if (lateralD > 0 && Math.abs(route - 7340) < 540) {
         if (distances) distances[index] = 0
         return elevation - 0.25 - (d - 7.8) * 0.47
       }
-      if (lateralD > 0 && Math.abs(route - 20960) < 138) return elevation - 0.3 - d * 0.5
     }
 
     const u = 30 * (1 - Math.exp(-(d - 7.8) / 30))
@@ -295,12 +308,13 @@ export function buildTerrain(i: number, j: number) {
         distance < 94 &&
         y > 13 &&
         y < 154 &&
-        dy * inv > 0.29 &&
+        dy * inv > 0.58 &&
         rand() < 0.23 &&
         noise(x * 0.045, z * 0.045) + 0.44 * localNoise > 0.6
       ) {
         const height = (5 + rand() * 12) * clamp((166 - y) / 35, 0.57, 1)
-        grove.push(x, y - 1.3, z, rand() * Math.PI, height, 0.41 + rand() * 0.29, 0.47 + rand() * 0.38)
+        const baseMin = Math.min(y, heights[ix - 1], heights[ix + 1], heights[ix - stride], heights[ix + stride])
+        grove.push(x, baseMin - 1.35, z, rand() * Math.PI, height, 0.41 + rand() * 0.29, 0.47 + rand() * 0.38)
       }
       colors.set(
         [

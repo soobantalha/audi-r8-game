@@ -278,8 +278,12 @@ export class Vehicle {
                     ? 0.12
                     : 0
     const surfaceLoss = Math.max(0, baseLoss - spec.offroadBonus * (this.surface === 'stone' ? 0.35 : 1))
+    // Realistic load-sensitive tire grip (degressive µ under heavy normal load)
+    const staticN = mass * 9.81
+    const rawNormal = staticN + 1.55 * b * b
+    const loadSens = clamp(1.06 - 0.08 * (rawNormal / staticN), 0.88, 1.07)
     this.grip = clamp(
-      spec.gripBase - 0.38 * wet - 0.48 * snow - 0.22 * isSnow(this.s) - surfaceLoss,
+      (spec.gripBase - 0.38 * wet - 0.48 * snow - 0.22 * isSnow(this.s) - surfaceLoss) * loadSens,
       0.32,
       1.25,
     )
@@ -287,10 +291,10 @@ export class Vehicle {
     this.hit = Math.max(0, this.hit - h)
     this.shift = Math.max(0, this.shift - h)
 
-    // Speed-sensitive progressive steering with smooth counter-steer stabilization
+    // Speed-sensitive progressive steering with natural caster self-centering on release
     const steerCap = spec.steerAngle / (1 + 0.0034 * b * b)
     const targetSteer = u.steer * steerCap * o.steering
-    const smoothRate = o.smoothing * (b > 20 ? 0.86 : 1.08)
+    const smoothRate = o.smoothing * (b > 20 ? 0.86 : 1.08) * (Math.abs(u.steer) < 0.05 && b > 3 ? 1.28 : 1)
     this.steer = mix(this.steer, targetSteer, 1 - Math.exp(-h * smoothRate))
 
     this.stop = this.brakePedal > 0.15 && b < 0.45 ? this.stop + h : 0
@@ -353,12 +357,15 @@ export class Vehicle {
           : off
             ? suv ? 34 : 58
             : 6
+    const hydroDrag = (wet * 0.06 + (this.surface === 'mud' ? 0.09 : 0)) * b * (suv ? 0.8 : 1.05)
+    const engineBrake =
+      gas > 0.04 ? 0 : 0.14 + 0.52 * (suv ? 1.22 : 0.94) * (this.rpm / spec.redline) * clamp(ratio / 12, 0.35, 1.55)
     this.ax =
-      (fx - spec.drag * v * b - rollResist * v) / mass - 9.81 * Math.sin(this.pitch)
+      (fx - spec.drag * v * b - (rollResist + hydroDrag) * v) / mass - 9.81 * Math.sin(this.pitch)
     this.ay = (f + back) / mass
 
     let nv = v + h * (this.ax + this.yaw * this.side)
-    nv = Math.sign(nv) * Math.max(0, Math.abs(nv) - h * (0.12 + braking / mass + (gas > 0.04 ? 0 : 0.22)))
+    nv = Math.sign(nv) * Math.max(0, Math.abs(nv) - h * (0.12 + braking / mass + engineBrake))
     this.speed = clamp(nv, -13, spec.maxSpeed)
     // Only apply highway cross-bank when actually on the main highway
     const bankTerm = onMountain || Math.abs(this.d) > width(this.s) + 3 ? 0 : 9.81 * r.bank
@@ -491,7 +498,9 @@ export class Vehicle {
             ? 0.008
             : this.surface === 'grass'
               ? 0.005
-              : 0
+              : this.surface === 'stone'
+                ? 0.003
+                : 0
     for (let i = 0; i < 4; i++) {
       const dx = i % 2 ? half : -half,
         dz = i < 2 ? spec.frontZ : spec.rearZ
@@ -514,7 +523,9 @@ export class Vehicle {
         this.model === 2 ? 0.105 : 0.07,
       )
       const bar = (this.spring[i ^ 1] - this.spring[i]) * spec.antiRoll
-      this.vel[i] += h * ((deflection - this.spring[i]) * spec.springK - this.vel[i] * spec.damperC + bar)
+      // Asymmetric damping: stiffer rebound prevents floaty pogoing over crests and ruts.
+      const cDamp = this.vel[i] < 0 ? spec.damperC * 1.42 : spec.damperC
+      this.vel[i] += h * ((deflection - this.spring[i]) * spec.springK - this.vel[i] * cDamp + bar)
       this.spring[i] += h * this.vel[i]
     }
     const fl=this.contacts[0]+this.spring[0], fr=this.contacts[1]+this.spring[1]

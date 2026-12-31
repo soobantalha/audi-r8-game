@@ -1,6 +1,7 @@
 import { data } from './state'
 import { Vehicle } from './vehicle'
-import { tunnel, clamp } from './route'
+import { tunnel, clamp, local } from './route'
+import { coast, river } from './places'
 export class Sound {
   ctx?: AudioContext
   master!: GainNode
@@ -16,9 +17,17 @@ export class Sound {
   filter!: BiquadFilterNode
   lastGear = 1
   gravel!: GainNode
+  gravelFilter!: BiquadFilterNode
   spray!: GainNode
   rattle!: GainNode
   turbo!: GainNode
+  surf!: GainNode
+  surfFilter!: BiquadFilterNode
+  waterfall!: GainNode
+  rainBed!: GainNode
+  breeze!: GainNode
+  private lastLoad = 0
+  private lastChirp = -1
   private running = false
   private throttle = 0
   private recorded = new Map<string, AudioBuffer>()
@@ -174,26 +183,34 @@ export class Sound {
     this.noise = a.createBuffer(1, a.sampleRate * 2, a.sampleRate)
     const n = this.noise.getChannelData(0)
     for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1
-    const noise = (hz: number, q: number) => {
+    const noise = (hz: number, q: number, type: BiquadFilterType = 'bandpass') => {
       const node = a.createBufferSource(),
         b = a.createBiquadFilter(),
         g = a.createGain()
       g.gain.value = 0
-      b.type = 'bandpass'
+      b.type = type
       b.frequency.value = hz
       b.Q.value = q
       node.buffer = this.noise
       node.loop = true
       node.connect(b).connect(g).connect(this.master)
       node.start()
-      return g
+      return { g, b }
     }
-    this.gravel = noise(904, 0.82)
-    this.spray = noise(3450, 1.47)
-    this.rattle = noise(186, 2.65)
-    this.turbo = noise(2150, 9.5)
-    this.wind = noise(710, 0.5)
-    this.squeal = noise(1590, 27)
+    const grav = noise(904, 0.82)
+    this.gravel = grav.g
+    this.gravelFilter = grav.b
+    this.spray = noise(3450, 1.47).g
+    this.rattle = noise(186, 2.65).g
+    this.turbo = noise(2150, 9.5).g
+    this.wind = noise(710, 0.5).g
+    this.squeal = noise(1590, 27).g
+    const ocean = noise(290, 0.65, 'lowpass')
+    this.surf = ocean.g
+    this.surfFilter = ocean.b
+    this.waterfall = noise(760, 0.58, 'bandpass').g
+    this.rainBed = noise(2650, 0.45, 'bandpass').g
+    this.breeze = noise(430, 0.42, 'lowpass').g
     this.music.loop = true
     this.music.volume = data.muted ? 0 : data.music * data.master
     this.music.muted = data.muted
@@ -345,18 +362,45 @@ export class Sound {
           ? 194 + load * 279 + v.rpm * 0.095
           : 270 + load * 450 + v.rpm * 0.139,
     )
-    set(this.echo.gain, tunnel(v.s) ? 0.51 : 0)
+    // Subtle lift-off turbo chirp (SUV diesels) & exhaust overrun burble (V10)
+    const loadDrop = this.lastLoad - load
+    if (drive && loadDrop > 0.35 && a.currentTime - this.lastChirp > 0.65) {
+      if ((defender || diesel) && v.rpm > 2350) {
+        this.lastChirp = a.currentTime
+        this.fx(defender ? 2680 : 2240, 0.14, 0.065)
+      } else if (!defender && !diesel && v.rpm > 4200) {
+        this.lastChirp = a.currentTime
+        this.fx(112, 0.085, 0.14)
+      }
+    }
+    this.lastLoad = load
+    const inTunnel = tunnel(v.s)
+    set(this.echo.gain, inTunnel ? 0.51 : 0)
     const loose = ['sand', 'gravel', 'dirt', 'mud', 'rock', 'grass'].includes(v.surface)
+    const surfFreq =
+      v.surface === 'mud' ? 390 : v.surface === 'rock' ? 640 : v.surface === 'dirt' ? 780 : v.surface === 'grass' ? 1520 : 1120
+    set(this.gravelFilter.frequency, surfFreq)
     const roll = drive && v.surface !== 'sand' ? data.environment * clamp(rate / 15) * 0.24 : 0
     set(
       this.gravel.gain,
       loose
         ? roll *
-            (v.surface === 'mud' ? 0.28 : v.surface === 'rock' ? 0.36 : v.surface === 'dirt' ? 0.19 : 0.3) *
+            (v.surface === 'mud' ? 0.34 : v.surface === 'rock' ? 0.38 : v.surface === 'dirt' ? 0.22 : v.surface === 'grass' ? 0.16 : 0.32) *
             (0.8 + 0.2 * Math.sin(v.travel * 6))
         : 0,
     )
-    set(this.spray.gain, (data.weather >= 2 && data.weather <= 4) || v.surface === 'mud' ? roll * 0.22 : 0)
+    set(this.spray.gain, (data.weather >= 2 && data.weather <= 4) || v.surface === 'mud' ? roll * 0.24 : 0)
+    // Positional ambient soundscape: coastal ocean surf, river/waterfall rush, forest breeze & rain patter
+    const envGain = data.environment * (inTunnel ? 0.25 : 1)
+    const u = local(v.s)
+    const swell = 0.5 + 0.5 * Math.sin(a.currentTime * 0.38)
+    set(this.surfFilter.frequency, 210 + 290 * swell)
+    set(this.surf.gain, coast(u) ? envGain * (0.048 + 0.038 * swell) : 0)
+    const fallBoost = Math.max(0, 1 - Math.abs(u - 11200) / 140)
+    set(this.waterfall.gain, river(u) ? envGain * (0.018 + 0.088 * fallBoost) : 0)
+    const raining = data.weather >= 2 && data.weather <= 4
+    set(this.rainBed.gain, raining ? envGain * (data.weather === 4 ? 0.085 : data.weather === 3 ? 0.068 : 0.038) : 0)
+    set(this.breeze.gain, !inTunnel ? envGain * (0.012 + (data.weather === 9 ? 0.052 : 0)) : 0)
     set(
       this.wind.gain,
       drive

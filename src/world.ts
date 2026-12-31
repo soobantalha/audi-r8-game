@@ -1,7 +1,7 @@
 import { spawnDriver, trafficStep } from './traffic'
 import { Obstacles } from './ground'
 import { tracks } from './network'
-import { GAS_STATIONS, TOLL_STATION, TOLL_STATIONS } from './mountainNet'
+import { GAS_STATIONS, MOUNTAIN_BRANCHES, TOLL_STATION, TOLL_STATIONS } from './mountainNet'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { architecture, Riviera } from './riviera'
 import * as T from 'three'
@@ -36,6 +36,24 @@ rock.computeVertexNormals()
 const tree = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0)
 const cross = mergeGeometries([tree, tree.clone().rotateY(Math.PI / 2)])
 let compress = false
+const texQueue: Array<() => void> = []
+let texDraining = false
+function drainTexQueue() {
+  if (texDraining || !texQueue.length) return
+  texDraining = true
+  const step = () => {
+    const job = texQueue.shift()
+    if (!job) {
+      texDraining = false
+      return
+    }
+    job()
+    setTimeout(step, 320)
+  }
+  const idle = (window as any).requestIdleCallback
+  if (idle) idle(() => setTimeout(step, 160), { timeout: 1800 })
+  else setTimeout(step, 400)
+}
 function stream(name: string, color = true) {
   const t = tex.load('./' + name + '_s.webp', () => {
     if (
@@ -43,11 +61,17 @@ function stream(name: string, color = true) {
       (!compress ||
         !color ||
         !['grass_path_2_Diffuse', 'asphalt_02_Diffuse', 'aerial_rocks_02_Diffuse'].includes(name))
-    )
-      tex.load('./' + name + '.webp', (m) => {
-        t.image = m.image
-        t.needsUpdate = true
+    ) {
+      // Stagger 2K texture upgrades one-at-a-time after initial boot frames so startup stays smooth.
+      texQueue.push(() => {
+        tex.load('./' + name + '.webp', (m) => {
+          t.image = m.image
+          t.needsUpdate = true
+          m.dispose()
+        })
       })
+      setTimeout(drainTexQueue, 3400)
+    }
   })
   t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace
   t.wrapS = t.wrapT = T.RepeatWrapping
@@ -217,8 +241,10 @@ export class World {
   private trailMaps: { name: string; t: T.Texture }[] = []
   private trailTier = -1
   private upgradeTrails(s: number) {
-    const near = tracks.some(([a, b]) => local(s) > a - 430 && local(s) < b + 430)
-    const tier = near && preset().rank > 1 ? (!mobile && preset().rank > 3 ? 2 : 1) : 0
+    const u = local(s)
+    const nearMain = tracks.some(([a, b]) => u > a - 430 && u < b + 430)
+    const nearBranch = MOUNTAIN_BRANCHES.some((br) => u > br.anchorS - 450 && u < br.anchorS + 950)
+    const tier = (nearMain || nearBranch) && preset().rank > 1 ? (!mobile && preset().rank > 3 ? 2 : 1) : 0
     if (tier === this.trailTier) return
     const first = this.trailTier === -1
     this.trailTier = tier
@@ -226,10 +252,13 @@ export class World {
     for (const { name, t } of this.trailMaps) {
       const suffix = tier === 2 ? '_4k' : tier === 1 ? '' : '_s'
       tex.load('./' + name + suffix + '.webp', (m) => {
-        if (this.trailTier !== tier) return
-        t.dispose()
+        if (this.trailTier !== tier) {
+          m.dispose()
+          return
+        }
         t.image = m.image
         t.needsUpdate = true
+        m.dispose()
       })
     }
   }
@@ -497,6 +526,14 @@ export class World {
     mudTrack.normalMap = stream('forest_floor_nor_gl', false)
     mudTrack.normalScale.set(1.15, 1.15)
     mudTrack.roughnessMap = stream('forest_floor_arm', false)
+    mudTrack.onBeforeCompile = (s) => {
+      s.uniforms.wet = this.wet
+      s.fragmentShader =
+        'uniform float wet;\n' +
+        s.fragmentShader
+          .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=1.-wet*.34;')
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,wet);')
+    }
     const rockTrack = mat('#878d91', 0.02, 0.88)
     rockTrack.map = stream('rock_face_03_Diffuse')
     rockTrack.normalMap = stream('rock_face_03_nor_gl', false)
@@ -1021,7 +1058,7 @@ export class World {
       new T.MeshBasicMaterial({ map: shadow.map, transparent: true, opacity: 0.75, depthWrite: false }),
     )
     plane.rotation.x = -Math.PI / 2
-    plane.position.y = 0.05
+    plane.position.y = 0.02
     scene.add(plane)
     const paint = ['#973222', '#49657e', '#e5e4df', '#202429']
     this.fleet = paint.map((color) => {

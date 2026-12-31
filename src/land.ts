@@ -174,9 +174,15 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
             const p = road(a, spur(a) + side * 3.83)
             prop('post', p.x, p.y + 0.41, p.z, -p.a, 0.14, 0.91, 0.16)
           }
-          if (s % 32 === 0 && b > 10.4) {
-            const p = road(s, b + side * 2.75)
-            prop('wall', p.x, p.y - 9, p.z, -p.a, 0.91, 17, 1.1)
+          if (b > 5.0 && side > 0) {
+            // Solid deck girder underside prevents the scenic viaduct from looking like a floating paper strip.
+            const gp = road(s + 4, spur(s + 4))
+            const grade = Math.atan((road(s + 8, spur(s + 8)).y - road(s, spur(s)).y) / 8)
+            prop('masonry', gp.x, gp.y - 0.85, gp.z, -gp.a, 7.6, 1.15, 8.6, grade)
+          }
+          if (s % 24 === 0 && b > 5.2) {
+            const p = road(s, b + side * 2.55)
+            prop('wall', p.x, p.y - 12.2, p.z, -p.a, 1.05, 24, 1.25)
           }
         }
         if (side === 1 && b <= 10.4) continue
@@ -223,9 +229,16 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
           prop('wall', q.x, q.y - 18, q.z, -q.a, 1.25, 35.8, 1.35)
         }
       }
-      if (bridge(s) && s % 32 === 0) {
-        const p = road(s, side * 4)
-        prop('wall', p.x, p.y - 6, p.z, -p.a, 1.8, 12, 3)
+      if (bridge(s)) {
+        if (side > 0) {
+          const bp = road(s + 4)
+          const grade = Math.atan((road(s + 8).y - road(s).y) / 8)
+          prop('masonry', bp.x, bp.y - 0.92, bp.z, -bp.a, width(s + 4) * 2 + 1.4, 1.25, 8.6, grade)
+        }
+        if (s % 24 === 0) {
+          const p = road(s, side * 4)
+          prop('wall', p.x, p.y - 11.5, p.z, -p.a, 1.8, 22, 3)
+        }
       }
     }
     if (detail) {
@@ -264,13 +277,13 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
           Math.abs(d) > reach(s, side) - 3
         )
           continue
-        if (groundSlope(s, d, 1.8) > 1.25) continue
+        if (groundSlope(s, d, 2.2) > 0.85) continue
         const p = surface(s, d)
-        const gy = groundMin(s, d, 1.25)
+        const gy = groundMin(s, d, 2.4)
         const h = 2.2 + scatter() * 4.3
         const a = scatter() * 6.28
-        for (const type of ['spruce', 'trunk']) prop(type, p.x, gy - 0.95, p.z, a, h, h, h)
-        prop('tree', p.x, gy - 1.05, p.z, a, h * 0.47, h * 1.02, 1, 0.78)
+        for (const type of ['spruce', 'trunk']) prop(type, p.x, gy - 1.25, p.z, a, h, h, h)
+        prop('tree', p.x, gy - 1.35, p.z, a, h * 0.47, h * 1.02, 1, 0.78)
       }
     }
     const points: number[][] = []
@@ -317,17 +330,17 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
           k * 0.86,
         )
       } else if (
-        slope <= 1.15 &&
+        slope <= 0.82 &&
         rand() > 0.68 * isSnow(s) &&
         noise(p.x * 0.048, p.z * 0.05) > 0.27 &&
         !(side > 0 && (l < 135 || (l > 1780 && l < 4650 && d < 26 && rand() < 0.63)))
       ) {
         const h = (5 + rand() * 13) * (1 - 0.28 * isSnow(s))
-        const ty = groundMin(s, d, 1.5)
+        const ty = groundMin(s, d, Math.max(2.6, h * 0.25))
         prop(
           'tree',
           p.x,
-          ty - 0.98,
+          ty - 1.35,
           p.z,
           rand() * Math.PI,
           h * (0.5 + 0.17 * rand()),

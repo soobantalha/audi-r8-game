@@ -11,7 +11,7 @@ import { RoadReflections } from './reflections'
 import { fx } from './fx'
 import { Foothills } from './foothills'
 import { World } from './world'
-import { clamp, mix, tunnel, road, random, onSpur, project } from './route'
+import { clamp, mix, tunnel, road, random, onSpur, project, local } from './route'
 export const views = ['Orbit', 'Front', 'Rear', 'Left', 'Right', 'Top', 'Interior', 'Wheel']
 export const photoDefault = {
   angle: 0.64,
@@ -78,25 +78,30 @@ function studio() {
   pc.textAlign = 'center'
   pc.textBaseline = 'middle'
   pc.fillText('AURÉVOLT DRIVE', 384, 106)
-  pc.fillStyle = '#b99f77'
+  pc.fillStyle = '#a8b6c7'
   pc.font = '600 26px Arial'
   pc.fillText('SOOBAN TALHA TECHNOLOGIES', 384, 168)
   const sign = new T.Mesh(
     new T.PlaneGeometry(7.2, 2.4),
-    new T.MeshStandardMaterial({ map: plaque.map, emissiveMap: plaque.map, emissive: '#e3c088', emissiveIntensity: 0.45, roughness: 0.35 }),
+    new T.MeshStandardMaterial({ map: plaque.map, emissiveMap: plaque.map, emissive: '#cbd5e1', emissiveIntensity: 0.42, roughness: 0.35 }),
   )
   sign.position.set(0, 3.05, -13.6)
   g.add(sign)
-  // Warm showroom key & cool rim spotlights
+  // Keep showroom SpotLights separate from garage visibility so toggling garage never changes NUM_SPOT_LIGHTS.
+  const rigLights: T.SpotLight[] = []
   for (const [sx, sz, col, inten] of [
-    [-4.8, 5.4, '#ffecd0', 220],
-    [4.8, 5.4, '#ffe5c4', 180],
-    [0, -6.8, '#dcecff', 200],
+    [-4.8, 5.4, '#eef6ff', 138],
+    [4.8, 5.4, '#e2eefc', 112],
+    [0, -6.8, '#cbd5e1', 126],
   ] as [number, number, string, number][]) {
-    const l = new T.SpotLight(col, inten, 24, 0.72, 0.85, 1.35)
+    const l = new T.SpotLight(col, 0, 24, 0.72, 0.85, 1.35)
+    l.castShadow = false
+    l.visible = true
     l.position.set(sx, 5.75, sz)
-    g.add(l, l.target)
+    l.userData.baseIntensity = inten
+    rigLights.push(l)
   }
+  g.userData.lights = rigLights
   const mirror = new Reflector(new T.PlaneGeometry(28, 28), {
     textureHeight: 512,
     textureWidth: 512,
@@ -269,12 +274,16 @@ export class Simulation {
   day = new T.Color('#93b4c9')
   fog = new T.FogExp2('#cbdced', 0.0029)
   studioLight=0
+  private studioLights: T.SpotLight[] = []
+  private studioActive = false
   updateStudio(){
-    let n=0
-    this.garage?.traverse(obj=>{
-      if(!(obj instanceof T.SpotLight))return
-      obj.color.set([['#ffecd0','#ffe5c4','#dcecff'],['#e8f6ff','#effaff','#ffffff'],['#76b2ff','#febd80','#7194ff']][this.studioLight][n])
-      obj.intensity=[185,150,165][n++]*[1,1.15,.86][this.studioLight]
+    const palettes = [['#eef6ff','#e2eefc','#cbd5e1'],['#e8f6ff','#effaff','#ffffff'],['#76b2ff','#a3e635','#7194ff']]
+    const mult = [1, 1.12, 0.86][this.studioLight]
+    this.studioLights.forEach((obj, n) => {
+      obj.color.set(palettes[this.studioLight][n])
+      const base = [138, 112, 126][n] * mult
+      obj.userData.baseIntensity = base
+      obj.intensity = this.studioActive ? base : 0
     })
   }
   garage?: T.Group
@@ -469,6 +478,28 @@ export class Simulation {
     }
     this.clouds.sky.value = hdr
     this.world.stream(22690, 1.85)
+    // Pre-build showroom & attach its SpotLights permanently to keep NUM_SPOT_LIGHTS constant (zero shader stalls).
+    if (!this.garage) {
+      this.garage = studio()
+      this.garage.visible = false
+      this.studioLights = this.garage.userData.lights ?? []
+      for (const l of this.studioLights) this.scene.add(l, l.target)
+      this.scene.add(this.garage)
+      this.updateStudio()
+    }
+    // Pre-compile all 3 vehicle models after boot splash clears so startup stays responsive
+    // while switching cars in Garage/Menu still hits warm WebGL programs.
+    const warmAllCars = () => {
+      if (!this.garage) return
+      const prevVis = [this.car.r8.visible, this.car.fortuner.visible, this.car.defender.visible]
+      this.car.r8.visible = this.car.fortuner.visible = this.car.defender.visible = true
+      this.r.compile(this.scene, this.camera)
+      ;[this.car.r8.visible, this.car.fortuner.visible, this.car.defender.visible] = prevVis
+    }
+    setTimeout(() => {
+      if ('requestIdleCallback' in window) (window as any).requestIdleCallback(warmAllCars, { timeout: 1400 })
+      else warmAllCars()
+    }, 2200)
   }
   configure() {
     const { rank } = preset()
@@ -548,7 +579,7 @@ export class Simulation {
     const storm = !!w && w !== 9,
       cloud = storm ? 0.56 : 1,
       flash = w === 4 && Math.sin(this.time * 2.6) > 0.996 ? 1.6 : 0
-    this.car.fPaint.envMapIntensity = this.car.paint.envMapIntensity = garage ? 1.5 : cover ? 0.08 : sun * cloud * 1.32
+    this.car.fPaint.envMapIntensity = this.car.paint.envMapIntensity = garage ? 0.92 : cover ? 0.08 : sun * cloud * 1.32
     this.car.rim.envMapIntensity = this.car.paint.envMapIntensity * 0.48
     this.sun.position.set(
       v.x + Math.cos((hour / 12) * Math.PI) * 48,
@@ -561,8 +592,8 @@ export class Simulation {
     fx.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize()
     fx.sunColor.value.copy(this.sun.color)
     fx.sunPower.value = clamp(this.sun.intensity * 0.3, 0, 1.25)
-    this.ambient.intensity = garage ? 1.05 : cover ? 0.41 : (hero?1.87:1.55) * sun * cloud + 0.15 + flash
-    this.scene.environmentIntensity = garage ? 0.85 : cover ? 0.1 : 0.08 + 0.72 * sun * cloud
+    this.ambient.intensity = garage ? 0.72 : cover ? 0.41 : (hero?1.87:1.55) * sun * cloud + 0.15 + flash
+    this.scene.environmentIntensity = garage ? 0.62 : cover ? 0.1 : 0.08 + 0.72 * sun * cloud
     this.scene.environmentRotation.y = 1.3 + this.time * 0.002
     this.r.toneMappingExposure = mix(
       this.r.toneMappingExposure,
@@ -614,15 +645,17 @@ export class Simulation {
     }
     pos.needsUpdate = true
     }
-    // World-space surface-specific tire particles (dust, gravel stones, wet mud splashes, spray, snow!)
+    // World-space surface-specific tire particles (dust, gravel stones, wet mud splashes, spray, snow, asphalt skid smoke!)
     const smoke = this.smoke.getAttribute('position'),
       surf = v.surface,
       mud = surf === 'mud',
       loose = surf === 'sand' || surf === 'gravel' || surf === 'dirt' || surf === 'grass' || surf === 'rock',
-      snowy = !cover && this.flakes>0 && this.snow > 0.35,
-      wet = !cover && this.rain>0 && this.wet > 0.32,
-      speedAbs = Math.abs(v.speed)
-    if(garage||hero||!(mud||loose||snowy||wet)){
+      snowy = !cover && this.flakes>0 && this.snow > 0.3,
+      wet = !cover && this.wet > 0.22,
+      speedAbs = Math.abs(v.speed),
+      skid = !mud && !loose && !snowy && !wet && v.slip > 0.28 && speedAbs > 6.5,
+      nearFall = !garage && !hero && !cover && Math.abs(local(v.s) - 11200) < 95
+    if(garage||hero||!(mud||loose||snowy||wet||skid||nearFall)){
       if(this.wheelDust.visible) for(const p of this.fxPool) p.life=0
       this.wheelDust.visible=false
       return
@@ -633,23 +666,39 @@ export class Simulation {
         ? '#f2f9ff'
         : mud
           ? '#4b331d'
-          : wet
+          : wet && !loose
             ? '#d9eaff'
-            : surf === 'sand'
-              ? '#dcc296'
-              : surf === 'gravel'
-                ? '#c4b49a'
-                : surf === 'rock'
-                  ? '#9aa0a6'
-                  : surf === 'grass'
-                    ? '#6f7e4e'
-                    : surf === 'dirt'
-                      ? '#9e7c58'
-                      : '#d6dce2',
+            : skid
+              ? '#dbe2ea'
+              : nearFall && !(loose || mud)
+                ? '#e6f4ff'
+                : surf === 'sand'
+                  ? '#dcc296'
+                  : surf === 'gravel'
+                    ? '#c4b49a'
+                    : surf === 'rock'
+                      ? '#9aa0a6'
+                      : surf === 'grass'
+                        ? '#6f7e4e'
+                        : surf === 'dirt'
+                          ? '#9e7c58'
+                          : '#d6dce2',
     )
-    this.spray.size = mud ? .052 : snowy ? .11 : wet ? .065 : .085
-    this.spray.opacity = mud ? .32 : snowy ? .28 : wet ? .18 : .19
-    const spawnCount = speedAbs > 4.6 ? Math.min(mobile?2:4,Math.ceil(speedAbs*.085)) : 0
+    this.spray.size = mud ? 0.088 : snowy ? 0.16 : skid ? 0.26 : wet && !loose ? 0.115 : nearFall && !loose ? 0.38 : surf === 'gravel' ? 0.11 : 0.14
+    this.spray.opacity = mud ? 0.48 : snowy ? 0.38 : skid ? 0.26 : wet && !loose ? 0.28 : nearFall && !loose ? 0.22 : 0.29
+    const spawnCount = (mud || loose || snowy || wet || skid) && speedAbs > 4.6 ? Math.min(mobile?2:4,Math.ceil(speedAbs*.085)) : 0
+    if (nearFall && Math.random() < 0.55) {
+      const fp = road(v.s - local(v.s) + 11200, 18 + Math.random() * 6)
+      const p = this.fxPool[this.fxIdx++ % this.fxPool.length]
+      p.x = fp.x + (Math.random() - 0.5) * 8
+      p.z = fp.z + (Math.random() - 0.5) * 8
+      p.y = fp.y + 0.5 + Math.random() * 1.4
+      p.vx = (Math.random() - 0.5) * 0.9
+      p.vz = (Math.random() - 0.5) * 0.9
+      p.vy = 0.65 + Math.random() * 0.8
+      p.max = 1.6
+      p.life = p.max
+    }
     const sp = v.spec
     const sn = Math.sin(v.heading),
       cs = Math.cos(v.heading)
@@ -721,15 +770,23 @@ export class Simulation {
       cam = this.camera,
       aspect = cam.aspect
     this.time += dt
-    if (garage && !this.garage) {
-      this.garage = studio()
-      this.updateStudio()
-      this.scene.add(this.garage)
-    }
     if (this.garage) {
       this.garage.visible = garage
       this.garage.position.set(v.x, v.y, v.z)
-      this.garage.userData.mirror.visible = !mobile && preset().rank >= 4
+      this.garage.userData.mirror.visible = garage && !mobile && preset().rank >= 4
+      if (this.studioActive !== garage) {
+        this.studioActive = garage
+        for (const l of this.studioLights) {
+          l.intensity = garage ? (l.userData.baseIntensity ?? 120) : 0
+        }
+      }
+      if (garage) {
+        this.studioLights.forEach((l, idx) => {
+          const pos = [[-4.8, 5.4], [4.8, 5.4], [0, -6.8]][idx]
+          if (pos) l.position.set(v.x + pos[0], v.y + 5.75, v.z + pos[1])
+          l.target.position.set(v.x, v.y + 0.8, v.z)
+        })
+      }
     }
     this.world.group.visible = !garage
     const p = this.photo,
@@ -898,8 +955,8 @@ export class Simulation {
     // Follow travel directly, filtering only changes in the camera offset.
     if(c===0||c===1||c===4||c===6){
       const jump=snap||origin.distanceToSquared(this.lastOrigin)>400
-      this.chaseEye.lerp(pos.sub(origin),jump?1:1-Math.exp(-dt*8.2))
-      this.chaseAnchor.lerp(target.sub(origin),jump?1:1-Math.exp(-dt*10.5))
+      this.chaseEye.lerp(pos.sub(origin),jump?1:1-Math.exp(-dt*10.5))
+      this.chaseAnchor.lerp(target.sub(origin),jump?1:1-Math.exp(-dt*13.5))
       cam.position.copy(origin).add(this.chaseEye)
       cam.lookAt(target.copy(origin).add(this.chaseAnchor))
       this.lastOrigin.copy(origin)

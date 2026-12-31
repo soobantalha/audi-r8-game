@@ -1,6 +1,6 @@
 import type { Driver } from './traffic'
 import * as T from 'three'
-import { altisBadges, box, mat, tex } from './car'
+import { altisBadges, box, canvasMap, mat, tex } from './car'
 
 export type AgentKind = 'car' | 'suv'
 export type TrafficData = Driver & {
@@ -44,8 +44,26 @@ export function buildTraffic(tourer: T.Object3D, fortuner: T.Object3D | null, to
   const glass = mat('#0e171e', 0.16, 0.26)
   const badge=tex.load('./crest.svg')
   badge.colorSpace=T.SRGBColorSpace
-  const emblem=new T.MeshBasicMaterial({map:badge,alphaTest:.35,toneMapped:false})
-  const plate=mat('#12161e',.23,.36)
+  badge.anisotropy=4
+  const emblem=new T.MeshBasicMaterial({
+    map:badge,
+    transparent:true,
+    alphaTest:.3,
+    toneMapped:false,
+    polygonOffset:true,
+    polygonOffsetFactor:-2,
+    polygonOffsetUnits:-2,
+  })
+  const plateCanvas = canvasMap(256, 56)
+  plateCanvas.ctx.fillStyle = '#090d13'
+  plateCanvas.ctx.fillRect(0, 0, 256, 56)
+  plateCanvas.ctx.fillStyle = '#e6edf5'
+  plateCanvas.ctx.font = 'bold 34px Arial'
+  plateCanvas.ctx.textAlign = 'center'
+  plateCanvas.ctx.fillText('AURÉVOLT', 128, 40)
+  plateCanvas.map.needsUpdate = true
+  const plate=new T.MeshStandardMaterial({map:plateCanvas.map,metalness:.2,roughness:.36})
+  const badgeInsert = mat('#0b141b', .32, .3)
   const cache = new Map<string, T.MeshStandardMaterial>()
   const paint = (color: string) => {
     let m = cache.get(color)
@@ -97,8 +115,8 @@ export function buildTraffic(tourer: T.Object3D, fortuner: T.Object3D | null, to
       half = 2.48
     } else {
       const model = tourer.clone(true)
-      // Lift slightly so low-profile tires sit flush on asphalt without sinking
-      model.position.y = 0.025
+      // Lift so low-profile tires sit flush on asphalt and turnouts without sinking
+      model.position.y = 0.075
       model.traverse((o) => {
         if (!(o instanceof T.Mesh)) return
         o.castShadow = true
@@ -112,6 +130,31 @@ export function buildTraffic(tourer: T.Object3D, fortuner: T.Object3D | null, to
         }
       })
       g.add(model)
+      g.updateWorldMatrix(true, true)
+      const meshParts: T.Mesh[] = []
+      model.traverse((node) => {
+        if (node instanceof T.Mesh && node.visible && !(node.material as T.MeshStandardMaterial).transparent)
+          meshParts.push(node)
+      })
+      for (const sign of [-1, 1]) {
+        const y = sign < 0 ? 0.59 : 0.728
+        const hit = new T.Raycaster(new T.Vector3(0, y, sign * 3.8), new T.Vector3(0, 0, -sign))
+          .intersectObjects(meshParts, false)
+          .find((h) => h.distance < 2.2)
+        if (!hit) continue
+        const z = hit.point.z + sign * 0.015
+        const back = new T.Mesh(new T.CircleGeometry(0.088, 28), badgeInsert)
+        back.scale.set(1.52, 0.58, 1)
+        back.position.set(0, y, z)
+        back.rotation.y = sign < 0 ? Math.PI : 0
+        const crest = new T.Mesh(new T.PlaneGeometry(0.104, 0.087), emblem)
+        crest.position.set(0, y, z + sign * 0.014)
+        crest.rotation.copy(back.rotation)
+        crest.renderOrder = 2
+        g.add(back, crest)
+      }
+      box(g, plate, 0.48, 0.105, 0.024, 0, 0.49, 2.22)
+      box(g, plate, 0.44, 0.098, 0.022, 0, 0.41, -2.19)
       half = 2.34
     }
 

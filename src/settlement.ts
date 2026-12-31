@@ -423,6 +423,11 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
     if (overlooks.some(([u]) => local(j) === u)) {
       const edge = width(j) + 7.45,
         add = frame(j, edge)
+      // Solid stone retaining embankment beneath every cliffside overlook parking bay so edges never float.
+      for (const sOff of [-22, -11, 0, 11, 22]) {
+        const wp = road(j + sOff, width(j + sOff) + 6.2)
+        prop('masonry', wp.x, wp.y - 4.48, wp.z, -wp.a, 4.8, 8.4, 12.2)
+      }
       lamp(j - 11, edge)
       add('iron', 0, 1.29, 0, 0.085, 2.86, 0.085)
       add('parking', 0, 2.47, 0, 0.88, 0.88, 0.15)

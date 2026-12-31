@@ -71,11 +71,13 @@ export function altisBadges(shell:T.Group, emblem:T.Material) {
   for (const [sign,y,z,w] of [[-1,.948,-2.332,.202],[1,1.18,2.319,.167]]) {
     const back = new T.Mesh(new T.CircleGeometry(w*.58,32),insert)
     back.scale.y=.72
-    back.position.set(0,y,z)
+    back.position.set(0,y,z+.003*sign)
     back.rotation.y=sign<0?Math.PI:0
     const badge=new T.Mesh(new T.PlaneGeometry(w*.8,w*.67),emblem)
     badge.rotation.copy(back.rotation)
-    badge.position.set(0,y,z+.003*sign)
+    // Solid 1.1cm separation prevents distance Z-fighting on NPC SUVs.
+    badge.position.set(0,y,z+.014*sign)
+    badge.renderOrder = 2
     shell.add(back,badge)
   }
 }
@@ -140,6 +142,8 @@ export class Car {
     this.cluster.map.needsUpdate=true
   }
   lights: T.SpotLight[] = []
+  private lightPower = 160
+  private lastPlate = ''
   extras: T.Group[] = []
   oem: T.Object3D[] = []
   r8 = new T.Group()
@@ -272,7 +276,9 @@ export class Car {
       const side = k * 2 - 1
       box(this.r8, this.ind[k], 0.123, 0.026, 0.024, side * 0.669, 0.708, 2.014)
       box(this.r8, this.reverse, 0.14, 0.024, 0.02, side * 0.55, 0.638, 2.077)
-      const light = new T.SpotLight('#e3f6ff', 160, 66, 0.4, 0.62, 1.35)
+      const light = new T.SpotLight('#e3f6ff', 0, 66, 0.4, 0.62, 1.35)
+      light.castShadow = false
+      light.visible = true
       light.position.set(0.67 * side, 0.58, -2.09)
       light.target.position.set(1.8 * side, 0, -19)
       this.body.add(light, light.target)
@@ -314,7 +320,15 @@ export class Car {
     const logo=tex.load('./crest.svg')
     logo.colorSpace=T.SRGBColorSpace
     logo.anisotropy=4
-    const emblem=new T.MeshBasicMaterial({map:logo,transparent:true,alphaTest:.3,toneMapped:false})
+    const emblem=new T.MeshBasicMaterial({
+      map:logo,
+      transparent:true,
+      alphaTest:.3,
+      toneMapped:false,
+      polygonOffset:true,
+      polygonOffsetFactor:-2,
+      polygonOffsetUnits:-2,
+    })
     // Subtle OEM-scale emblem fitting cleanly on each grille/tailgate without oversizing
     for(const [index,shell] of [this.r8,this.fortuner,this.defender].entries()){
       if(index===1){ altisBadges(shell,emblem);continue }
@@ -322,15 +336,24 @@ export class Car {
       const parts:T.Mesh[]=[]
       shell.traverse(node=>{if(node instanceof T.Mesh&&node.visible&&!node.material.transparent)parts.push(node)})
       for(const sign of [-1,1]){
-        const y=(sign===1?[.674,1.195,1.115]:[.566,.982,.947])[index]
+        const y=(sign===1?[.712,1.195,1.115]:[.566,.982,.947])[index]
         const ray=new T.Raycaster(new T.Vector3(0,y,sign*4),new T.Vector3(0,0,-sign))
         const surface=ray.intersectObjects(parts,false).find(h=>h.distance<2.2)
         if(!surface)continue
-        const z=surface.point.z+sign*.01
-        const width=index===0?.095:.102
+        const z=surface.point.z+sign*.012
+        const width=index===0?.104:.102
+        if(index===0){
+          // Sleek dark obsidian oval cover cleanly hides the source 4-ring recess front & rear.
+          const cover=new T.Mesh(new T.CircleGeometry(.088,32),mat('#0a0f16',.35,.26))
+          cover.scale.set(1.52,.58,1)
+          cover.position.set(0,y,z+sign*.005)
+          cover.rotation.y=sign<0?Math.PI:0
+          shell.add(cover)
+        }
         const crest=new T.Mesh(new T.PlaneGeometry(width,width*.84),emblem)
-        crest.position.set(0,y,z+sign*.008)
+        crest.position.set(0,y,z+sign*.018)
         crest.rotation.y=sign<0?Math.PI:0
+        crest.renderOrder=2
         shell.add(crest)
       }
     }
@@ -674,30 +697,32 @@ export class Car {
     this.oem.forEach((m) => (m.visible = !c.wheels))
     this.extras.forEach((g) => (g.visible = !!c.wheels))
     if (this.blob) this.blob.scale.set(def ? 1.18 : fort ? 1.11 : 1, def ? 1.24 : fort ? 1.12 : 1, 1)
+    this.lightPower = def ? 225 : fort ? 190 : 160
     this.lights.forEach((l, i) => {
       const side = i ? 1 : -1
       if (def) {
         l.position.set(side * 0.72, 0.96, -2.25)
         l.target.position.set(side * 2.1, 0.05, -26)
-        l.intensity = 225
       } else if (fort) {
         l.position.set(side * 0.75, 0.9, -2.3)
         l.target.position.set(side * 2.0, 0.05, -22)
-        l.intensity = 190
       } else {
         l.position.set(side * 0.67, 0.58, -2.09)
         l.target.position.set(side * 1.8, 0, -19)
-        l.intensity = 160
       }
     })
-    const ctx = this.plate.ctx
-    ctx.fillStyle = '#090d13'
-    ctx.fillRect(0, 0, 512, 112)
-    ctx.fillStyle = '#fafafa'
-    ctx.font = 'bold 75px Arial'
-    ctx.textAlign = 'center'
-    ctx.fillText(c.plate.toUpperCase(), 256, 82, 470)
-    this.plate.map.needsUpdate = true
+    const plateText = c.plate.toUpperCase()
+    if (plateText !== this.lastPlate) {
+      this.lastPlate = plateText
+      const ctx = this.plate.ctx
+      ctx.fillStyle = '#090d13'
+      ctx.fillRect(0, 0, 512, 112)
+      ctx.fillStyle = '#fafafa'
+      ctx.font = 'bold 75px Arial'
+      ctx.textAlign = 'center'
+      ctx.fillText(plateText, 256, 82, 470)
+      this.plate.map.needsUpdate = true
+    }
   }
   update(
     v: Vehicle,
@@ -766,7 +791,9 @@ export class Car {
     this.indicatorMat.emissiveIntensity = indicator && t % 1 < 0.5 ? 3.2 : indicator ? 0.25 : 0.35
     this.reverse.visible = v.speed < -0.1 && !garage
     this.ind.forEach((m, i) => (m.visible = indicator === i + 1 && t % 1 < 0.5 && !garage))
-    this.lights.forEach((l) => (l.visible = light && !garage))
+    // Keep headlight SpotLights permanently visible & vary intensity only to avoid full-scene shader recompilation!
+    const beamOn = light && !garage
+    this.lights.forEach((l) => (l.intensity = beamOn ? this.lightPower : 0))
     const mists = fx.mist.value
     const glowOpacity = garage ? 0 : light ? 0.52 + mists * 0.44 : 0.16 + mists * 0.48
     for (const gm of this.glowMats) gm.opacity = glowOpacity
