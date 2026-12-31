@@ -1,6 +1,7 @@
 import {newID} from './driver'
 
-// Keep the preference on this browser. Importing a save never grants consent.
+// Analytics auto-sync is ON by default so drive stats reach Google Sheets automatically.
+// Players can disable or re-enable it anytime in Settings or Player profile ('no' persists locally).
 // This is the public submission URL, never an editor link or a credential.
 // Set VITE_ANALYTICS_URL to an empty string to disable reports on a fork.
 const endpoint = (import.meta.env.VITE_ANALYTICS_URL ?? 'https://script.google.com/macros/s/AKfycbxmexKTMuUBbw483GNYJpalzLFO1KgymLjW6N7T7HrsYXhLG0lIZo03uTJheElo9vLELg/exec').trim()
@@ -9,7 +10,7 @@ const key='av-share-v2'
 const queueKey='av-outbox-v2'
 const read=(name:string)=>{try{return localStorage.getItem(name)}catch{return null}}
 const write=(name:string,s:string)=>{try{localStorage.setItem(name,s)}catch{/* session only */}}
-let enabled = configured && read(key) === 'yes'
+let enabled = configured && read(key) !== 'no'
 export const sharing = ()=>enabled
 type Context = {playerId:string;name:string;car:string;mode:string;distance:number}
 type Kind='session'|'mode'|'car'|'heartbeat'|'pause'|'error'|'end'
@@ -36,7 +37,7 @@ async function flush(){
   if(!enabled || pending || !queue.length)return
   clearTimeout(retry)
   pending=true
-  if(read(key)!=='yes'){setSharing(false);pending=false;return}
+  if(read(key)==='no'){setSharing(false);pending=false;return}
   const item=queue[0]
   const controller=new AbortController()
   const timer=setTimeout(()=>controller.abort(),15000)
@@ -75,7 +76,7 @@ export function telemetryFrame(dt:number){
 }
 export function track(type:Kind,message=''){
   if(!enabled||!context)return
-  if(read(key)!=='yes'){enabled=false;queue=[];setStatus('Off');return}
+  if(read(key)==='no'){enabled=false;queue=[];setStatus('Off');return}
   const ctx=context()
   if(!ctx.name||ctx.name==='Driver 01')return
   if(profile!==ctx.playerId){
@@ -97,11 +98,14 @@ export function track(type:Kind,message=''){
 export function installAnalytics(get:()=>Context,playing:()=>boolean){
   if(!configured)return
   addEventListener('storage', e=>{
-    if((e.key===key || e.key===null) && e.newValue!=='yes'){
+    if(e.key===key && e.newValue==='no'){
       enabled=false
       queue=[]
       clearTimeout(retry)
       setStatus('Off')
+    }else if(e.key===key && e.newValue==='yes' && configured){
+      enabled=true
+      setStatus('Ready')
     }
   })
   context=get

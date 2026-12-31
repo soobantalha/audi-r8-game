@@ -149,7 +149,7 @@ export const setup = () => {
         ${select('control', 'Controls', ['Automatic', 'Touch', 'Keyboard / pad'])}
         ${select('camera', 'Camera', cameras)}
       </div>
-      <small class="setup-note">Saved on this device · Optional stats sharing in Profile</small>
+      <small class="setup-note">Saved on this device · Auto stats sync can be disabled in Settings</small>
       <div class="actions">${btn('go', 'Enter AURÉVOLT DRIVE', 'ChevronsRight', 'wide primary gamey-cta')}</div>
     </div>`,
     'wide-panel',
@@ -204,6 +204,7 @@ export const settings = () => {
     tr('Settings', 'Einstellungen'),
     `<div class="stab-bar">${tabs.map(([k, lbl, ic]) => `<button class="${settingsTab === k ? 'active' : ''}" data-act="stab-${k}">${i(ic)}<span>${lbl}</span></button>`).join('')}</div>` +
       `<div class="stab-body">${body}</div>` +
+      (configured?`<div class="stab-sync">${row('Auto-send stats (Google Sheets)',`<span class="sync"><small id="sync-state">${syncStatus()}</small><input type="checkbox" data-field="shareStats" ${sharing()?'checked':''}></span>`)}</div>`:'')+
       `<div class="actions">${btn('fullscreen', document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize')}${btn('controls', 'Keys', 'Keyboard')}${btn('resetOnb', 'Reset name', 'RotateCcw')}${btn('back', 'Done', 'Check', 'primary')}</div>`,
     'wide-panel',
   )

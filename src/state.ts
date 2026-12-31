@@ -237,7 +237,6 @@ export function selectProfile(profile:Data) {
   const list=profiles().filter(p=>p.playerId!==profile.playerId)
   try{
     localStorage.setItem(slotsKey,JSON.stringify(list))
-    localStorage.removeItem('av-share-v2')
     localStorage.removeItem('av-outbox-v2')
   }catch{return}
   Object.assign(data,profile)

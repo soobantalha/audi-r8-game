@@ -457,3 +457,34 @@ input[type='text']:focus, select:focus {
 @media (orientation: portrait) {
   #mapActions { margin-top: 10px !important; padding-top: 6px !important; }
 }
+.panel[aria-label='Settings'] .stab-body .field {
+  min-height: 36px !important;
+  padding: 4px 0 !important;
+}
+.panel[aria-label='Settings'] .actions {
+  margin-top: 8px !important;
+}
+.stab-sync {
+  margin-top: 6px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 2px solid var(--ax-lime);
+  background: rgba(12, 18, 28, 0.72);
+}
+.stab-sync .field {
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  min-height: 32px !important;
+  border: 0 !important;
+}
+.stab-sync .sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.stab-sync #sync-state {
+  font: 700 10px/1 'Inter Variable', sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #a3e635;
+}

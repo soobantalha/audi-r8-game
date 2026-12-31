@@ -407,6 +407,7 @@ function act(action: string) {
       sim?.car.apply()
       sim?.configure()
       save()
+      track('session')
       if (pending) {
         const after=pending
         pending=''
