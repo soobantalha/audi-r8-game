@@ -15,7 +15,7 @@ import { populate } from './settlement'
 import { extendRoads } from './roads'
 import { highwayProps } from './highway'
 import { turnout, lane, district, river, coast } from './places'
-import { terrainHeight, noise } from './terrain'
+import { meshHeight, noise } from './terrain'
 import { road, width, bridge, tunnel, local, isSnow, random, mix, spur } from './route'
 export const size = 160
 // Limit vegetation to each bend's side of the nearest centreline bisector.
@@ -42,8 +42,22 @@ function reach(s: number, side: number) {
 }
 export function surface(s: number, d: number) {
   const p = road(s, d)
-  p.y = terrainHeight(p.x, p.z)
+  p.y = meshHeight(p.x, p.z)
   return p
+}
+function groundMin(s: number, d: number, r: number) {
+  return Math.min(
+    surface(s, d).y,
+    surface(s + r, d).y,
+    surface(s - r, d).y,
+    surface(s, d + r).y,
+    surface(s, d - r).y,
+  )
+}
+function groundSlope(s: number, d: number, r = 1.8) {
+  const dyS = Math.abs(surface(s + r, d).y - surface(s - r, d).y) / (2 * r)
+  const dyD = Math.abs(surface(s, d + r).y - surface(s, d - r).y) / (2 * r)
+  return Math.hypot(dyS, dyD)
 }
 type Shape = { p: number[]; uv: number[]; idx: number[]; colors: number[] }
 type Attr = { positions: Float32Array; uvs: Float32Array; indices: Uint16Array; colors: Float32Array }
@@ -94,7 +108,9 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
                       : u) * side
         const p = road(s, d),
           index = part.p.length / 3
-        part.p.push(p.x, p.y + dy + (kind === 'rail' || kind === 'outer' ? u : 0), p.z)
+        const skirt=name==='grit' && j===count-1 && !bridge(s)
+        const height=skirt ? Math.min(p.y-.18,meshHeight(p.x,p.z)-.08) : p.y + dy + (kind === 'rail' || kind === 'outer' ? u : 0)
+        part.p.push(p.x, height, p.z)
         part.uv.push(d / 5.4, s / 5.4)
         if (i > 0 && j > 0) {
           const a = index - count - 1,
@@ -113,7 +129,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
       for (let a = first; a < end; a += 8)
         if (tollBulge(a+4)<.015 && gasForecourt(a+4)<.015 && (!district(a + 4) || lane(a + 4) < -9))
           strip('stripe', a, a + 8, 2, [-0.36, -0.2], 'edge', 0.027, side)
-    strip('grit', first, end, 2, [-0.01, 1.65], 'edge', -0.012, side)
+    strip('grit', first, end, 2, [-0.01, 1.47, 1.76], 'edge', -0.012, side)
     for (let s = first; s < end; s += 8) {
       if (side < 0 && (lane(s + 4) < -0.01 || trail(s + 4) || ramp(s + 4))) {
         if (ramp(s + 4) || trail(s + 4)) {
@@ -248,11 +264,13 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
           Math.abs(d) > reach(s, side) - 3
         )
           continue
+        if (groundSlope(s, d, 1.8) > 1.25) continue
         const p = surface(s, d)
+        const gy = groundMin(s, d, 1.25)
         const h = 2.2 + scatter() * 4.3
         const a = scatter() * 6.28
-        for (const type of ['spruce', 'trunk']) prop(type, p.x, p.y - 0.31, p.z, a, h, h, h)
-        prop('tree', p.x, p.y - 0.42, p.z, a, h * 0.47, h * 1.02, 1, 0.78)
+        for (const type of ['spruce', 'trunk']) prop(type, p.x, gy - 0.95, p.z, a, h, h, h)
+        prop('tree', p.x, gy - 1.05, p.z, a, h * 0.47, h * 1.02, 1, 0.78)
       }
     }
     const points: number[][] = []
@@ -282,13 +300,16 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
       if (points.some(([a, b]) => (a - s) ** 2 + (b - d) ** 2 < 10)) continue
       points.push([s, d])
       const p = surface(s, d),
+        slope = groundSlope(s, d, 2.0),
         r = rand()
+      if (slope > 1.45) continue
       if (r < 0.21 || (d < 0 && d > -12)) {
         const k = 0.33 + rand() ** 2 * (d < -15 ? 4.6 : 2.3)
+        const ry = groundMin(s, d, Math.max(1.1, k * 0.85))
         prop(
           'rock',
           p.x,
-          p.y - 0.47 * k,
+          ry - 0.56 * k,
           p.z,
           s,
           k * (1.14 + rand() * 0.55),
@@ -296,15 +317,17 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
           k * 0.86,
         )
       } else if (
+        slope <= 1.15 &&
         rand() > 0.68 * isSnow(s) &&
         noise(p.x * 0.048, p.z * 0.05) > 0.27 &&
         !(side > 0 && (l < 135 || (l > 1780 && l < 4650 && d < 26 && rand() < 0.63)))
       ) {
         const h = (5 + rand() * 13) * (1 - 0.28 * isSnow(s))
+        const ty = groundMin(s, d, 1.5)
         prop(
           'tree',
           p.x,
-          p.y - 1.12,
+          ty - 0.98,
           p.z,
           rand() * Math.PI,
           h * (0.5 + 0.17 * rand()),
@@ -382,12 +405,14 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
         const w = 0.32 + scatter() * 0.5
         prop('verge', p.x, p.y - 0.085, p.z, scatter() * 6.28, w * 1.66, w, w * 1.66)
         if (j % 4 === 0)
-          prop('rock', p.x, p.y - 0.14, p.z, scatter() * 6, 0.16 + scatter() * 0.2, 0.19, 0.26)
+          prop('rock', p.x, groundMin(j, d, 0.7) - 0.16, p.z, scatter() * 6, 0.16 + scatter() * 0.2, 0.19, 0.26)
       }
       if (j % 7 === 0 && center < -22) {
         const p = surface(j, center * 0.53),
+          gy = groundMin(j, center * 0.53, 1.3),
           h = 2.1 + scatter() * 4.3
-        for (const type of ['spruce', 'trunk']) prop(type, p.x, p.y - 0.2, p.z, j, h, h, h)
+        if (groundSlope(j, center * 0.53, 1.6) <= 1.25)
+          for (const type of ['spruce', 'trunk']) prop(type, p.x, gy - 0.55, p.z, j, h, h, h)
       }
     }
   }
@@ -406,7 +431,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
   for (const b of MOUNTAIN_BRANCHES) {
     const firstPt = b.points[0]
     const anchor = b.anchorS + firstPt[0]
-    if (!b.openStart || anchor < uFirst - 10 || anchor > uEnd + 10) continue
+    if (!b.openStart || anchor < uFirst || anchor >= uEnd) continue
     const side = b.openStart === 'left' ? -1 : 1
     const p = road(lap + anchor - 8, side * (width(lap + anchor - 8) + 2.6))
     prop('timber', p.x, p.y + 1.5, p.z, -p.a, 0.16, 3.1, 0.16)
@@ -415,7 +440,10 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
     prop('brass', p.x, p.y + 3.08, p.z, -p.a, 0.22, 0.1, 0.22)
     // Rustic wooden split-rail approach fence flanking the dirt road entry
     for (let k = 0; k < 3; k++) {
-      const fp = road(lap + anchor + 6 + k * 4, side * (width(lap + anchor + 6) + 5.8 + k * 2.1))
+      const fs=lap+anchor+6+k*4, fd=side*(width(fs)+5.8+k*2.1)
+      const access=queryMountainSD(fs,fd,7)
+      if(access && access.dist<access.hw+1.7)continue
+      const fp = surface(fs,fd)
       prop('timber', fp.x, fp.y + 0.5, fp.z, -fp.a, 0.14, 1.15, 0.14)
       prop('timber', fp.x, fp.y + 0.72, fp.z, -fp.a + side * 0.42, 0.1, 0.11, 2.5)
     }
@@ -514,7 +542,7 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
     }
     // Pine trees framing the cottage
     const tp = surface(lap + pt.s + 9, pt.d + side * (vh.driveLen + 11))
-    prop('tree', tp.x, tp.y - 0.6, tp.z, hi * 1.4, 6.2, 11.5, 1, 0.85)
+    prop('tree', tp.x, groundMin(lap + pt.s + 9, pt.d + side * (vh.driveLen + 11), 1.4) - 0.8, tp.z, hi * 1.4, 6.2, 11.5, 1, 0.85)
   }
   // Windbreaks and alpine grasses between the two streets.
   for(let s=first;s<end;s+=2){
@@ -523,7 +551,9 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
       if(queryMountainSD(s,d,6.5))continue
       const p=surface(s,d)
       const h=4.5+rand()*10
-      if(rand()<.42)prop('tree',p.x,p.y-1,p.z,rand()*Math.PI,h*.51,h,1,.72+rand()*.24)
+      if(rand()<.42){
+        if(groundSlope(s,d,1.8)<=1.2)prop('tree',p.x,groundMin(s,d,1.4)-0.85,p.z,rand()*Math.PI,h*.51,h,1,.72+rand()*.24)
+      }
       else prop('verge',p.x,p.y-.04,p.z,rand()*6,1.8,.83,1.52)
     }
   }
@@ -531,57 +561,63 @@ export function buildSection(id: number, detail: boolean, density: number): Sect
   for (const poi of MOUNTAIN_POIS) {
     if (poi.s < uFirst || poi.s >= uEnd) continue
 
-    const side=poi.d<0?-1:1
-    const p = road(lap + poi.s, poi.d+side*(poi.kind==='Camp'?8:7.5))
-    const gy = surface(lap+poi.s,poi.d+side*(poi.kind==='Camp'?8:7.5)).y
+    const side = poi.d < 0 ? -1 : 1
+    const pd = poi.d + side * (poi.kind === 'Camp' ? 8 : 7.5)
+    const p = road(lap + poi.s, pd)
+    const gy = poi.kind==='Viewpoint'?road(lap+poi.s).y+poi.dy : groundMin(lap + poi.s, pd, 4.0)
+    const yaw = -p.a
+    const cs = Math.cos(yaw), sn = Math.sin(yaw)
+    const addP = (k: string, lx: number, ly: number, lz: number, w: number, h: number, l: number, pitch = 0, roll = 0, extraYaw = 0) =>
+      prop(k, p.x + lx * cs + lz * sn, gy + ly, p.z - lx * sn + lz * cs, yaw + extraYaw, w, h, l, pitch, roll)
     if (poi.kind === 'Viewpoint') {
       // Grand panoramic summit terrace with flat vehicle parking pad, timber deck, balustrade, bench, twin binoculars & lanterns
-      prop('pavers', p.x - side * 4.5, gy - 0.04, p.z, -p.a, 13.5, 0.22, 11.5)
-      prop('masonry', p.x, gy - 3.0, p.z, -p.a, 10.6, 6.0, 9.2)
-      prop('timber', p.x, gy + 0.06, p.z, -p.a, 11.0, 0.28, 9.6)
+      addP('pavers', -side * 1.8, -.091, 0, 8.1, 0.21, 11.5)
+      addP('masonry', -side * 4.5, -3.1, 0, 13.1, 6.2, 11.1)
+      addP('masonry', 0, -3.2, 0, 10.6, 6.4, 9.2)
+      addP('timber', 0, 0.06, 0, 11.0, 0.28, 9.6)
       for (let x = -4.8; x <= 4.8; x += 2.4)
-        prop('timber', p.x + Math.cos(p.a) * x, gy + 0.68, p.z + Math.sin(p.a) * x, -p.a, 0.16, 1.2, 0.16)
-      prop('timber', p.x, gy + 1.25, p.z + 4.3, -p.a, 10.4, 0.14, 0.16)
-      prop('timber', p.x, gy + 0.72, p.z + 4.3, -p.a, 10.4, 0.1, 0.1)
+        addP('timber', x, 0.68, 4.3, 0.16, 1.2, 0.16)
+      addP('timber', 0, 1.25, 4.3, 10.4, 0.14, 0.16)
+      addP('timber', 0, 0.72, 4.3, 10.4, 0.1, 0.1)
       for (const bx of [-2.3, 2.3]) {
-        prop('iron', p.x + bx, gy + 0.88, p.z + 3.1, -p.a, 0.13, 1.48, 0.13)
-        prop('brass', p.x + bx, gy + 1.64, p.z + 3.1, -p.a, 0.34, 0.22, 0.48)
+        addP('iron', bx, 0.88, 3.1, 0.13, 1.48, 0.13)
+        addP('brass', bx, 1.64, 3.1, 0.34, 0.22, 0.48)
       }
-      prop('timber', p.x, gy + 0.48, p.z - 2.3, -p.a, 3.2, 0.12, 0.65)
-      prop('masonry', p.x - 1.3, gy + 0.25, p.z - 2.3, -p.a, 0.35, 0.5, 0.55)
-      prop('masonry', p.x + 1.3, gy + 0.25, p.z - 2.3, -p.a, 0.35, 0.5, 0.55)
+      addP('timber', 0, 0.48, -2.3, 3.2, 0.12, 0.65)
+      addP('masonry', -1.3, 0.25, -2.3, 0.35, 0.5, 0.55)
+      addP('masonry', 1.3, 0.25, -2.3, 0.35, 0.5, 0.55)
       for (const lx of [-4.8, 4.8]) {
-        prop('iron', p.x + lx, gy + 1.45, p.z - 4.0, -p.a, 0.12, 2.8, 0.12)
-        prop('lightbox', p.x + lx, gy + 2.95, p.z - 4.0, -p.a, 0.38, 0.42, 0.38)
+        addP('iron', lx, 1.45, -4.0, 0.12, 2.8, 0.12)
+        addP('lightbox', lx, 2.95, -4.0, 0.38, 0.42, 0.38)
       }
     } else if (poi.kind === 'Camp') {
-      // Grounded alpine camp terrace anchored deeply into hillside with pitched A-frame tents, ridge poles, stone fire pit & benches (no floating boxes!)
-      prop('masonry', p.x, gy - 2.6, p.z, -p.a, 12.6, 5.2, 10.6)
-      prop('pavers', p.x, gy + 0.02, p.z, -p.a, 12.8, 0.16, 10.8)
-      const tent = (tx: number, tz: number, rot: number, matKey: string) => {
-        const cs = Math.cos(rot), sn = Math.sin(rot)
+      // Grounded alpine camp terrace anchored deeply into hillside with pitched A-frame tents, ridge poles, stone fire pit & benches
+      addP('masonry', 0, -3.2, 0, 12.6, 6.4, 10.6)
+      addP('pavers', 0, 0.02, 0, 12.8, 0.18, 10.8)
+      const tent = (tx: number, tz: number, extraRot: number, matKey: string) => {
+        const lc = Math.cos(extraRot), ls = Math.sin(extraRot)
         const tw = 2.6, tl = 3.2
-        prop(matKey, p.x + tx + cs * 0.68, gy + 0.88, p.z + tz + sn * 0.68, rot, 1.55, 0.09, tl, 0, 0.82)
-        prop(matKey, p.x + tx - cs * 0.68, gy + 0.88, p.z + tz - sn * 0.68, rot, 1.55, 0.09, tl, 0, -0.82)
-        prop('timber', p.x + tx, gy + 1.48, p.z + tz, rot, 0.1, 0.1, tl + 0.25)
-        prop('timber', p.x + tx, gy + 0.72, p.z + tz + cs * (tl * 0.5), rot, 0.09, 1.5, 0.09)
-        prop('timber', p.x + tx, gy + 0.72, p.z + tz - cs * (tl * 0.5), rot, 0.09, 1.5, 0.09)
-        prop('timber', p.x + tx, gy + 0.08, p.z + tz, rot, tw * 0.9, 0.12, tl * 0.96)
+        addP(matKey, tx + lc * 0.68, 0.88, tz - ls * 0.68, 1.55, 0.09, tl, 0, 0.82, extraRot)
+        addP(matKey, tx - lc * 0.68, 0.88, tz + ls * 0.68, 1.55, 0.09, tl, 0, -0.82, extraRot)
+        addP('timber', tx, 1.48, tz, 0.1, 0.1, tl + 0.25, 0, 0, extraRot)
+        addP('timber', tx + ls * (tl * 0.5), 0.72, tz + lc * (tl * 0.5), 0.09, 1.5, 0.09, 0, 0, extraRot)
+        addP('timber', tx - ls * (tl * 0.5), 0.72, tz - lc * (tl * 0.5), 0.09, 1.5, 0.09, 0, 0, extraRot)
+        addP('timber', tx, 0.08, tz, tw * 0.9, 0.12, tl * 0.96, 0, 0, extraRot)
       }
       tent(-3.4, -2.0, 0.25, 'timber')
       tent(3.4, -1.6, -0.35, 'awning')
       // Stone campfire ring + warm lantern + log benches flush on camp deck
-      prop('masonry', p.x, gy + 0.18, p.z + 2.1, 0, 1.35, 0.28, 1.35)
-      prop('lightbox', p.x, gy + 0.42, p.z + 2.1, 0, 0.46, 0.36, 0.46)
-      prop('timber', p.x - 1.9, gy + 0.26, p.z + 2.1, 0.12, 1.7, 0.32, 0.36)
-      prop('timber', p.x + 1.9, gy + 0.26, p.z + 2.1, -0.12, 1.7, 0.32, 0.36)
+      addP('masonry', 0, 0.18, 2.1, 1.35, 0.28, 1.35)
+      addP('lightbox', 0, 0.42, 2.1, 0.46, 0.36, 0.46)
+      addP('timber', -1.9, 0.26, 2.1, 1.7, 0.32, 0.36, 0, 0, 0.12)
+      addP('timber', 1.9, 0.26, 2.1, 1.7, 0.32, 0.36, 0, 0, -0.12)
     } else if (poi.kind === 'Cabin') {
-      prop('masonry', p.x, gy - 0.3, p.z, -p.a, 7.2, 1.4, 8.8)
-      prop('timber', p.x, gy + 2.0, p.z, -p.a, 6.8, 3.6, 8.2)
-      prop('tile', p.x, gy + 4.3, p.z - 2.1, -p.a, 8.0, 0.26, 4.9, -0.38)
-      prop('tile', p.x, gy + 4.3, p.z + 2.1, -p.a, 8.0, 0.26, 4.9, 0.38)
-      prop('warmGlass', p.x + 3.45, gy + 1.8, p.z, -p.a, 0.1, 1.5, 2.2)
-      prop('lightbox', p.x + 3.65, gy + 2.35, p.z + 1.6, -p.a, 0.28, 0.32, 0.28)
+      addP('masonry', 0, -2.0, 0, 7.2, 4.4, 8.8)
+      addP('timber', 0, 2.0, 0, 6.8, 3.6, 8.2)
+      addP('tile', 0, 4.3, -2.1, 8.0, 0.26, 4.9, -0.38)
+      addP('tile', 0, 4.3, 2.1, 8.0, 0.26, 4.9, 0.38)
+      addP('warmGlass', 3.45, 1.8, 0, 0.1, 1.5, 2.2)
+      addP('lightbox', 3.65, 2.35, 1.6, 0.28, 0.32, 0.28)
     }
   }
   highwayProps(prop, first, end)

@@ -1,4 +1,5 @@
 import { freeway, express } from './network'
+import { TOLL_STATIONS } from './mountainNet'
 import { coast, district, span, wrap } from './places'
 import { isSnow, mod, road, width } from './route'
 
@@ -10,7 +11,7 @@ export const SIGNALS = [5930, 7850, 11370, 14090, 16970, 19210, 21770, 24650, 27
 // Posted speed limit in km/h for every part of the route.
 export function limitAt(s: number) {
   const u = wrap(s)
-  const plazaDistance = Math.abs(u - TOLL)
+  const plazaDistance = Math.min(...TOLL_STATIONS.map((t) => Math.abs(u - t)))
   if (plazaDistance < 82) return 30
   if (plazaDistance < 185) return 60
   if (freeway(u) > 0.8 || express(u) > 0.8) return 110
@@ -114,14 +115,17 @@ export function highwayProps(prop: Prop, start: number, end: number) {
     add('lightbox', -1.75, 4.86, -0.34, 0.22, 0.15, 0.05)
     add('iron', -1.75, 4.62, 0, 0.26, 0.12, 0.42)
   }
-  const toll = place(TOLL)
-  if (toll !== null) {
-    // Physical GLB Indian Highway Toll Plaza renders at TOLL; keep lane stop bars cleanly aligned.
-    const add = frame(toll, 0)
-    for (const side of [-1,1]) for(let lane=0;lane<3;lane++){
-      const x=side*(2.35+4.7*lane)
-      add('stripe',x,.048,side*9.9,3.65,.018,.32)
-      add('rubber',x,.054,side*7.2,3.6,.064,.34)
+  for (const ts of TOLL_STATIONS) {
+    const toll = place(ts)
+    if (toll !== null) {
+      // Physical GLB Indian Highway Toll Plaza renders at each toll station; keep lane stop bars aligned.
+      const add = frame(toll, 0)
+      for (const side of [-1, 1])
+        for (let lane = 0; lane < 3; lane++) {
+          const x = side * (2.35 + 4.7 * lane)
+          add('stripe', x, 0.048, side * 9.9, 3.65, 0.018, 0.32)
+          add('rubber', x, 0.054, side * 7.2, 3.6, 0.064, 0.34)
+        }
     }
   }
 }

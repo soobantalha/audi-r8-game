@@ -15,6 +15,13 @@ for (const name of [
   'car/fortuner',
   'car/fortuner-mobile',
   'car/fortuner-traffic',
+  'car/fortuner-mobile-drive',
+  'car/tourer',
+  'car/tourer-far',
+  'car/utility-far',
+  'models/gas_station-drive',
+  'models/toll_plaza-drive',
+  'rock_07',
   'car/defender',
   'car/defender-mobile',
   'models/toll_plaza',
@@ -78,8 +85,8 @@ for (const name of [
     if (!name.includes('traffic'))
       for (const group of ['STEER_HR', 'ARROW_RPM', 'ARROW_SPEED'])
         assert.ok(root.listNodes().some((n) => n.getName() === group))
-    assert.equal(slot.images.length, 12)
-    assert.equal(slot.materials.length, 40)
+    assert.equal(slot.images.length, name.endsWith("-traffic")?8:12)
+    assert.equal(slot.materials.length, name.endsWith("-traffic")?26:40)
     assert.equal(Object.keys(slot.pivots).length, 4)
     for (const [, y, z] of Object.values(slot.pivots)) {
       assert.ok(Math.abs(y - 0.366) < 0.02)

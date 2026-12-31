@@ -9,7 +9,7 @@ const key='av-share-v2'
 const queueKey='av-outbox-v2'
 const read=(name:string)=>{try{return localStorage.getItem(name)}catch{return null}}
 const write=(name:string,s:string)=>{try{localStorage.setItem(name,s)}catch{/* session only */}}
-let enabled=configured && read(key)==='yes'
+let enabled = configured && read(key) === 'yes'
 export const sharing = ()=>enabled
 type Context = {playerId:string;name:string;car:string;mode:string;distance:number}
 type Kind='session'|'mode'|'car'|'heartbeat'|'pause'|'error'|'end'
@@ -36,6 +36,7 @@ async function flush(){
   if(!enabled || pending || !queue.length)return
   clearTimeout(retry)
   pending=true
+  if(read(key)!=='yes'){setSharing(false);pending=false;return}
   const item=queue[0]
   const controller=new AbortController()
   const timer=setTimeout(()=>controller.abort(),15000)
@@ -95,6 +96,14 @@ export function track(type:Kind,message=''){
 }
 export function installAnalytics(get:()=>Context,playing:()=>boolean){
   if(!configured)return
+  addEventListener('storage', e=>{
+    if((e.key===key || e.key===null) && e.newValue!=='yes'){
+      enabled=false
+      queue=[]
+      clearTimeout(retry)
+      setStatus('Off')
+    }
+  })
   context=get
   track('session')
   let errors=0

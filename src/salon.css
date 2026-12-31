@@ -1,6 +1,6 @@
 :root {
   --panel: #15181df5;
-  --accent: #e3c79e;
+  --accent: #9fc2e0;
   --line: #ffffff21;
   --font: Inter, Arial, sans-serif;
 }
@@ -20,7 +20,7 @@
 #boot span {
   font: 500 clamp(9px, 1vw, 12px) var(--font);
   letter-spacing: 0.33em;
-  color: #c3b39d;
+  color: #699cff;
 }
 #boot progress {
   width: min(38vw, 230px);
@@ -128,7 +128,7 @@ button.primary {
   padding-left: 1.32em;
 }
 .salon nav .menu-row svg {
-  color: #e7d2b1;
+  color: #7cb7ff;
   width: 1.2em;
   height: 1.2em;
 }
@@ -234,7 +234,7 @@ button.primary {
   border-color: white;
 }
 .touch .pedals button.held {
-  background: #e4c799;
+  background: #75aeff;
   color: #111;
 }
 #gear {
@@ -548,7 +548,7 @@ button.primary {
 }
 .explore button{
   font:600 clamp(11px,1.55vw,14px) var(--font);letter-spacing:0;min-height:44px;
-  padding:0 clamp(8px,1.4vw,16px);border-radius:12px;background:#0b131bea;border:1px solid #ffffff38;color:#f7dfbb;text-transform:none;
+  padding:0 clamp(8px,1.4vw,16px);border-radius:12px;background:#0b131bea;border:1px solid #ffffff38;color:#c2d7ff;text-transform:none;
 }
 .explore button:hover,.explore button:focus-visible{background:#3b4149}
 .places {

@@ -117,6 +117,28 @@ export class Car {
   reverse = lamp('#d9efff')
   ind = [lamp('#ff8905'), lamp('#ff8905')]
   plate = canvasMap(512, 112)
+  private cluster=canvasMap(512,172)
+  private clusterTick=-1
+  private updateCluster(v:Vehicle,time:number){
+    if(time-this.clusterTick<.075)return
+    this.clusterTick=time
+    const ctx=this.cluster.ctx
+    ctx.fillStyle='#090f15'
+    ctx.fillRect(0,0,512,172)
+    ctx.fillStyle='#263141'
+    ctx.fillRect(24,18,464,9)
+    ctx.fillStyle=v.rpm>7600?'#ff3340':'#37daff'
+    ctx.fillRect(24,18,464*Math.min(1,v.rpm/8650),9)
+    ctx.textAlign='center'
+    ctx.fillStyle='#eff6ff'
+    ctx.font='italic bold 88px Arial'
+    ctx.fillText(String(Math.round(Math.abs(v.speed)*3.6)),256,112)
+    ctx.font='bold 26px Arial'
+    ctx.fillText('KM/H',256,148)
+    ctx.fillText(v.speed<-.2?'R':String(v.gear),418,94)
+    ctx.fillText(String(Math.round(v.rpm/100)*100),90,94)
+    this.cluster.map.needsUpdate=true
+  }
   lights: T.SpotLight[] = []
   extras: T.Group[] = []
   oem: T.Object3D[] = []
@@ -140,6 +162,8 @@ export class Car {
   })
   private fortScene?: T.Group
   private defScene?: T.Group
+  private defSteering=new T.Group()
+  private defAxis=new T.Vector3(0,.57,1).normalize()
   private dashboard: { pivot: T.Group; axis: T.Vector3; name: string }[] = []
 
   async load() {
@@ -320,29 +344,33 @@ export class Car {
       boss.scale.y=.86
       part.add(boss,crest)
     }
-    cabinBadge(this.steering,0,0,.105,.042)
+    this.steering.updateWorldMatrix(true,true)
+    const center=new T.Vector3(.351,.716,0)
+    const hit=new T.Raycaster(center,new T.Vector3(0,0,-1)).intersectObject(this.steering,true)[0]
+    if(hit)cabinBadge(this.steering,0,.006,hit.point.z+.555,.048)
+    const cluster=new T.Mesh(new T.PlaneGeometry(.229,.077),new T.MeshBasicMaterial({map:this.cluster.map,toneMapped:false}))
+    // The V10 binnacle slopes back into the opaque dashboard above y=.78.
+    cluster.position.set(.351,.748,-.627)
+    cluster.rotation.x=-.31
+    const bezel = new T.Mesh(new T.BoxGeometry(.281,.103,.039),mats.Black)
+    bezel.rotation.copy(cluster.rotation)
+    bezel.position.copy(cluster.position).add(new T.Vector3(0,-.007,-.021))
+    this.r8.add(bezel)
+    this.r8.add(cluster)
     const wheel=this.dashboard.find(item=>item.name==='STEER_HR')
-    if(wheel)cabinBadge(wheel.pivot,0,.041,.064,.04)
-    cabinBadge(this.defender,-.438,1.278,-.375,.038)
-    // Passenger dash trim follows the sloping edge of the moulded inset.
-    const plaque=canvasMap(1024,184)
-    const trim=plaque.ctx
-    const finish=trim.createLinearGradient(0,0,0,184)
-    finish.addColorStop(0,'#667786')
-    finish.addColorStop(.12,'#263444')
-    finish.addColorStop(.92,'#101720')
-    finish.addColorStop(1,'#4e6479')
-    trim.fillStyle=finish
-    trim.fillRect(0,0,1024,184)
-    trim.fillStyle='#d2d9de'
-    trim.textAlign='center'
-    trim.font='bold 78px Arial'
-    trim.fillText('A U R É V O L T',512,120)
-    plaque.map.anisotropy=4
-    const inlay=new T.Mesh(new T.PlaneGeometry(.489,.078),new T.MeshBasicMaterial({map:plaque.map,toneMapped:false}))
-    inlay.position.set(.516,1.135,-.733)
-    inlay.rotation.set(-.233,.016,0)
-    this.defender.add(inlay)
+    if(wheel)cabinBadge(wheel.pivot,0,.015,.032,.044)
+    if(this.defSteering.children.length){
+      // Face the badge along the steering column. Cover the rectangular
+      // embossed name on the airbag, keeping the original trim intact.
+      const inset=box(this.defSteering,mat('#191e26',.35,.39),.124,.044,.005,0,.008,.008)
+      inset.rotation.x=-.515
+      const crest=new T.Mesh(new T.PlaneGeometry(.044,.037),emblem)
+      crest.position.set(0,.010,.012)
+      crest.rotation.x=-.515
+      this.defSteering.add(crest)
+    }
+    const trim=box(this.defender,mat('#283039',.46,.5),.512,.09,.006,.516,1.135,-.733)
+    trim.rotation.set(-.233,.016,0)
     this.apply()
   }
   private setupDefender(scene: T.Group, plateMat: T.Material) {
@@ -403,12 +431,32 @@ export class Car {
           metalness: 0.3,
         })
         o.material = this.dHeadMat
-      } else if (nm === 'material_37' || nm === 'filmate' || nm === 'material_26') {
-        // Dark satin graphite so Defender lower bumper inserts & grille vents stop glowing white!
-        m.color.set('#22262c')
-        m.metalness = 0.55
-        m.roughness = 0.48
-        m.envMapIntensity = 0.55
+      } else if (
+        nm === 'material_37' ||
+        nm === 'filmate' ||
+        nm === 'material_26' ||
+        nm === 'Key_0' ||
+        nm === 'car_make_tex' ||
+        nm === 'crome_matte' ||
+        nm === 'Grille_tex_plane' ||
+        nm === 'grill_hole_texture' ||
+        nm === 'reflector' ||
+        nm === 'side_reflectors' ||
+        nm === 'ridges_tex' ||
+        nm === 'Blk_part' ||
+        nm === '23defender_VPLE90AFP01' ||
+        nm === '23defender_VPLWY0084' ||
+        nm === 'crm_frame'
+      ) {
+        // Dark satin graphite so Defender lower bumper inserts, fog surrounds & grille vents stop glowing white!
+        m.color.set('#1a1e24')
+        m.metalness = 0.24
+        m.roughness = 0.58
+        m.envMapIntensity = 0.3
+        if (nm === 'Grille_tex_plane' || nm === 'grill_hole_texture' || nm === 'material_26' || nm === 'filmate') {
+          m.map = null
+          m.needsUpdate = true
+        }
       } else if (nm === 'Indicator_lights' || nm === 'Rear_indicator_lights__tinted') {
         o.material = this.indicatorMat
       } else if(nm==='interior'){
@@ -421,13 +469,19 @@ export class Car {
       } else if (nm === 'Tyre' || nm === 'Tyre_0' || nm === 'Mudflaps') {
         m.roughness = 0.88
         m.metalness = 0.02
+      } else if(nm==='wheel_rim'){
+        o.material=this.rim
       } else if (nm === 'caliper') {
-        o.material = mat('#2a2d32', 0.65, 0.36)
+        o.material = this.caliper
       } else if (nm === '23defender_VPLEP0447' || nm === 'white_part' || nm === '23defender_VPLEP0434' || nm === 'housing' || nm === 'tex_0') {
-        m.color.set(nm === 'white_part' ? '#2c3138' : '#2a2f36')
-        m.metalness = 0.52
-        m.roughness = 0.46
-        m.envMapIntensity = 0.58
+        m.color.set('#1a1e24')
+        m.metalness = 0.2
+        m.roughness = 0.62
+        m.envMapIntensity = 0.32
+        if (nm === 'white_part' || nm === '23defender_VPLEP0434') {
+          m.map = null
+          m.needsUpdate = true
+        }
       } else if (nm === 'crome' || nm === 'Crom' || nm === 'crom' || nm === 'Crom_0' || nm === 'crm_frame') {
         m.roughness = 0.18
         m.metalness = 0.92
@@ -439,6 +493,40 @@ export class Car {
       o.receiveShadow = true
     })
 
+    // Both supplied LODs merge the rim, airbag and button pods into
+    // Body/interior. Split their indexed triangles without copying textures.
+    holder.updateWorldMatrix(true,true)
+    this.defSteering.position.set(-.455,1.208,-.448)
+    this.defender.add(this.defSteering)
+    const hubParts:T.Mesh[]=[]
+    holder.traverse(o=>{
+      if(o instanceof T.Mesh && o.material.name==='interior')hubParts.push(o)
+    })
+    for(const part of hubParts){
+      const geo=part.geometry as T.BufferGeometry
+      const attr=geo.getAttribute('position'),index=geo.getIndex()
+      if(!index)continue
+      const v=new T.Vector3(),within=new Uint8Array(attr.count)
+      for(let i=0;i<attr.count;i++){
+        v.fromBufferAttribute(attr,i).applyMatrix4(part.matrixWorld)
+        if(Math.abs(v.x+.455)<.215 && v.y>1.018 && v.y<1.398 && v.z>-.578 && v.z<-.32)within[i]=1
+      }
+      const staticIds:number[]=[], rotating:number[]=[]
+      for(let j=0;j<index.count;j+=3){
+        const a=index.getX(j),b=index.getX(j+1),c=index.getX(j+2)
+        const ids=within[a]&&within[b]&&within[c]?rotating:staticIds
+        ids.push(a,b,c)
+      }
+      if(rotating.length<500)continue
+      const wheelGeo=new T.BufferGeometry()
+      for(const [k,attr] of Object.entries(geo.attributes))wheelGeo.setAttribute(k,attr)
+      wheelGeo.setIndex(rotating)
+      geo.setIndex(staticIds)
+      const rim=new T.Mesh(wheelGeo,part.material)
+      rim.matrix.copy(part.matrixWorld)
+      rim.matrix.decompose(rim.position,rim.quaternion,rim.scale)
+      this.defSteering.attach(rim)
+    }
     // Build 4 proper steering/suspension/spin wheel pivots!
     this.defender.updateMatrixWorld(true)
     const mapCodes: [string, string][] = [
@@ -486,19 +574,22 @@ export class Car {
     scene.traverse((o) => {
       if (!(o instanceof T.Mesh)) return
       const m = o.material as T.MeshStandardMaterial
+      if (m.name === 'Material_20' && scene.getObjectByName('STEER_HR')?.getObjectById(o.id)) o.visible=false
       if (m.name === 'body' || m.name === 'carpaint') o.material = this.fPaint
       else if (m.name === 'windows_glass') o.material = this.glass
       else if(m.name==='material'||m.name==='rim')o.material=this.rim
       else if (m.name === 'r_glass') {
         m.depthWrite = false
-        m.roughness = 0.16
-        m.metalness = 0.14
+        m.roughness = 0.08
+        m.metalness = 0.28
+        m.envMapIntensity = 0.72
       } else if (m.name === 'Material_18' || m.name === 'tire') {
-        m.roughness = 0.86
+        m.roughness = 0.88
         m.metalness = 0
       } else if (m.name === 'chrome') {
-        m.roughness = 0.2
-        m.metalness = 0.94
+        m.roughness = 0.14
+        m.metalness = 0.96
+        m.envMapIntensity = 1.15
       } else if (m.name.includes('leather')) {
         m.roughness = 0.66
         m.metalness = 0
@@ -560,10 +651,10 @@ export class Car {
     this.defender.visible = def
     this.paint.color.set(c.paint)
     this.fPaint.color.set(c.paint)
-    this.fPaint.roughness = [0.28, 0.72, 0.42, 0.16][c.finish] ?? 0.34
-    this.fPaint.clearcoat = [0.86, 0.04, 0.32, 0.92][c.finish] ?? 0.54
-    this.fPaint.clearcoatRoughness = [0.16, 0.55, 0.32, 0.1][c.finish] ?? 0.24
-    this.fPaint.metalness = [0.48, 0.14, 0.28, 0.85][c.finish] ?? 0.32
+    this.fPaint.roughness = [0.22, 0.7, 0.38, 0.13][c.finish] ?? 0.26
+    this.fPaint.clearcoat = [0.94, 0.04, 0.38, 0.98][c.finish] ?? 0.65
+    this.fPaint.clearcoatRoughness = [0.11, 0.52, 0.28, 0.07][c.finish] ?? 0.18
+    this.fPaint.metalness = [0.52, 0.16, 0.32, 0.88][c.finish] ?? 0.38
     if (this.dPaint) {
       this.dPaint.color.set(c.paint)
       this.dPaint.roughness = [0.245, 0.67, 0.29, 0.11][c.finish] ?? 0.2
@@ -620,6 +711,7 @@ export class Car {
     this.root.position.set(v.x, v.y + 0.017, v.z)
     this.root.rotation.set(garage ? 0 : v.pitch, garage ? turn : -v.heading, garage ? 0 : v.roll, 'YXZ')
     this.body.position.y = 0
+    if(this.r8.visible && (data.camera===2 || garage))this.updateCluster(v,t)
     const fort = this.fortuner.visible
     if (fort)
       for (const { name, pivot, axis } of this.dashboard) {
@@ -631,6 +723,7 @@ export class Car {
               : Math.min(1, (Math.abs(v.speed) * 3.6) / 200) * 4.35
         pivot.quaternion.setFromAxisAngle(axis, garage ? 0 : -angle)
       }
+    if(this.defender.visible)this.defSteering.quaternion.setFromAxisAngle(this.defAxis,garage?0:-v.steer*7.3)
     this.steering.rotation.z = garage ? 0 : -v.steer * 5.5
     this.wheel.forEach((w, i) => {
       w.rotation.x = garage ? 0 : v.spin

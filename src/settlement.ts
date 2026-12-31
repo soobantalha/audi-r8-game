@@ -1,4 +1,5 @@
 import { beachAccess } from './network'
+import { gasForecourt, tollBulge } from './mountainNet'
 import { road, local, random, width } from './route'
 import {
   driveAt,
@@ -49,6 +50,7 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
     }
   }
   function lamp(s: number, d: number) {
+    if ((gasForecourt(s) > 0.04 && d < 2 && d > -48) || (tollBulge(s) > 0.04 && Math.abs(d) < 26)) return
     const add = frame(s, d)
     add('iron', 0, 1.85, 0, 0.09, 4.2, 0.09)
     add('iron', 0, 3.94, 0, 0.56, 0.12, 0.56)
@@ -366,11 +368,14 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
       const p = road(j, treeD),
         height = 4 + rand() * 5
       if (coast(j)) palm(j, treeD)
-      else prop('tree', p.x, p.y - 0.78, p.z, rand() * 3, height * 0.5, height, 1, 0.79)
+      else {
+        const gy = Math.min(p.y, terrainHeight(p.x + 1.2, p.z), terrainHeight(p.x - 1.2, p.z), terrainHeight(p.x, p.z + 1.2), terrainHeight(p.x, p.z - 1.2))
+        prop('tree', p.x, gy - 0.78, p.z, rand() * 3, height * 0.5, height, 1, 0.79)
+      }
     }
   }
   for (let j = start; j < end; j += 16) {
-    if (district(j) && lane(j) < -27) {
+    if (district(j) && lane(j) < -27 && gasForecourt(j) < 0.05 && tollBulge(j) < 0.05) {
       const s = j + 3,
         c = lane(s)
       for (let i = 0; i < (detail ? 26 : 9); i++) {
@@ -392,7 +397,8 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
             continue
           }
           const h = 5 + rand() * (i < 4 ? 16 : 8)
-          prop('tree', p.x, y - 0.7, p.z, rand() * 3, h * 0.56, h, 1, 0.59 + rand() * 0.33)
+          const gy = Math.min(y, terrainHeight(p.x + 1.2, p.z), terrainHeight(p.x - 1.2, p.z), terrainHeight(p.x, p.z + 1.2), terrainHeight(p.x, p.z - 1.2))
+          prop('tree', p.x, gy - 0.85, p.z, rand() * 3, h * 0.56, h, 1, 0.59 + rand() * 0.33)
         } else {
           const k = 0.3 + rand() * 0.64
           prop('verge', p.x, y - 0.06, p.z, rand() * 6, k * 1.4, k, k * 1.4)
@@ -428,7 +434,16 @@ export function populate(start: number, end: number, detail: boolean, prop: Prop
       }
     }
     if (coast(j)) {
-      if (j % 32 === 0 && !beachAccess(j) && !turnout(j) && Math.abs(local(j) - 20960) > 130)
+      if (
+        j % 32 === 0 &&
+        !beachAccess(j) &&
+        !turnout(j) &&
+        tollBulge(j) < 0.01 &&
+        tollBulge(j + 16) < 0.01 &&
+        gasForecourt(j) < 0.01 &&
+        gasForecourt(j + 16) < 0.01 &&
+        Math.abs(local(j) - 20960) > 130
+      )
         palm(j + rand() * 14, 8.4 + rand() * 4)
       if (Math.abs(local(j) - 19680) < 176 && j % 32 === 0) {
         const p = frame(j, 18, 1, 0, true)

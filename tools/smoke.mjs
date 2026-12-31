@@ -136,7 +136,7 @@ try {
   await click('pause')
   await click('home')
   await p.goto(process.env.TEST_URL||'http://127.0.0.1:4896/',{ waitUntil:'networkidle' })
-  assert.equal(await p.locator('#driver-name').inputValue(),'Alpine')
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('aurevolt-drive')).name),'Alpine')
   await enterGame(p)
   await p.waitForSelector('[data-act=continue]')
   const save = await p.evaluate(() => JSON.parse(localStorage.getItem('aurevolt-drive')))

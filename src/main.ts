@@ -1,7 +1,7 @@
 import { ramp, trail } from './network'
 import { installAnalytics, telemetryFrame, track, setSharing } from './analytics'
 import { SPECS as models } from './vehicle'
-import { villagePlateau, GAS_STATIONS } from './mountainNet'
+import { villagePlateau, GAS_STATIONS, MOUNTAIN_POIS } from './mountainNet'
 import { closeDirectory, showDirectory } from './destinations'
 import {
   activeHome,
@@ -24,6 +24,8 @@ import './aaa.css'
 import './edition.css'
 import './dashboard.css'
 import './atelier.css'
+import './titanium.css'
+import './apex.css'
 import { driverName } from './driver'
 import {
   data as d,
@@ -109,6 +111,7 @@ function clearInput() {
 function show(name: string, replace = false) {
   if (playing() && name !== 'drive') {track('pause'); record()}
   if (screen === 'photo' && name !== 'photo') sim.lens?.target.setSize(8, 8)
+  if (name === 'pause') setNotice('', 0)
   if (name === 'home' || name === 'drive') stack = []
   else if (name !== screen && !replace) stack.push(screen)
   screen = name
@@ -247,9 +250,36 @@ async function loadGallery() {
     setNotice('Photo storage is unavailable in this browser.')
   }
 }
+function routePreview(){
+  const card=document.querySelector<HTMLElement>('.map-preview-card')
+  if(!card)return
+  // Keep the nearby suggestion only until a destination is selected.
+  if(atlas.waypoint===null){
+    if(card.dataset.nearby){card.innerHTML=card.dataset.nearby;delete card.dataset.nearby}
+    return
+  }
+  card.dataset.nearby??=card.innerHTML
+  const s=local(atlas.waypoint)
+  const site=atlas.site<0?undefined:entries[atlas.site],place=locations.find(([station])=>station===s)
+  const fuel=GAS_STATIONS.find(p=>p.s===s),peak=MOUNTAIN_POIS.find(p=>p.s===s)
+  const name=site?.[1]??fuel?.name??peak?.name??place?.[1]??'Dropped pin'
+  const type=site?.[2]??(fuel?'Fuel':peak?.kind??place?.[2]??'Waypoint')
+  const image=type==='Fuel'||type==='Petrol'?'fuel':type==='Toll'?'toll':type==='Viewpoint'?'summit':site||type==='Village'?'village':''
+  const photo=card.querySelector('img')!
+  photo.hidden=!image
+  if(image&&photo.getAttribute('src')!=='./gallery/'+image+'.jpg')photo.src='./gallery/'+image+'.jpg'
+  photo.alt=''
+  card.querySelector('small')!.textContent=type.toUpperCase()
+  card.querySelector('strong')!.textContent=name
+  const metres=atlas.remaining(car)
+  card.querySelector('.pv-dist')!.textContent=metres>=1000?(metres/1000).toFixed(1)+' km':Math.round(metres)+' m'
+  const button=card.querySelector('button')!
+  button.dataset.act='navigate'
+}
 function drawMap() {
   if (screen !== 'map') return
   atlas.draw($('#atlas'), car, false, undefined, sim?.world.traffic)
+  routePreview()
   $('#mapActions').innerHTML =
     atlas.waypoint !== null
       ? (atlas.hasAlternative(car)
@@ -275,6 +305,7 @@ function back() {
     return
   }
   if (screen === 'home') return
+  if(screen==='setup'&&!d.setup){location.href='./index.html';return}
   const dest = stack.pop() || 'home'
   if (screen === 'result' || (!run().valid && dest === 'drive')) show('home')
   else show(dest, true)
@@ -283,7 +314,7 @@ function launch(j: number, s = modes[j].start, resume = false) {
   clean = 0
   if (!resume) {
     d.run = { valid: true, mode: j, s, d: 1.85, angle: 0, time: 0, gate: 0, penalty: 0 }
-    if (j === 0 && s === modes[0].start) {
+    if (j === 0 && s === modes[0].start && Math.abs(s - 22690) > 10) {
       run().d = lane(s)
       run().angle = bearing(s)
     }
@@ -295,6 +326,7 @@ function launch(j: number, s = modes[j].start, resume = false) {
   }
   track('mode')
   checkpoints = gates(j)
+  car.model=d.car.model
   car.reset(s, run().d, run().angle)
   acc = 0
   last = performance.now()
@@ -360,7 +392,7 @@ function act(action: string) {
     return
   if (id === 'mode' || id === 'start' || id === 'continue' || id === 'navigate' || id === 'travel') {
     nextAction = id === 'start' ? 'autoroute' : action
-    if (!driverName(d.name)) {
+    if (!d.setup || !driverName(d.name)) {
       show('setup')
       return
     }
@@ -372,8 +404,34 @@ function act(action: string) {
       if (!driverName(d.name)) { setNotice('Enter a driver name'); return }
       d.setup = true
       d.name = driverName(d.name)
+      sim?.car.apply()
+      sim?.configure()
       save()
-      begin(nextAction)
+      if (pending) {
+        const after=pending
+        pending=''
+        show('home',true)
+        act(after)
+      }
+      else if (nextAction) begin(nextAction)
+      else show('home')
+      break
+    case 'setupCar': {
+      const m = Number(arg)
+      if (m >= 0 && m <= 2) {
+        chooseModel(m)
+        sim?.car.apply()
+        save()
+        render()
+      }
+      break
+    }
+    case 'setupStyle':
+      d.prefStyle = arg || 'cruise'
+      d.steering = arg==='offroad'?1.17:arg==='perf'?1.06:1
+      d.smoothing = arg==='offroad'?10:arg==='perf'?14:9
+      save()
+      render()
       break
     case 'back':
       back()
@@ -416,6 +474,10 @@ function act(action: string) {
       render()
       break
     case 'fullscreen':
+      if(!document.fullscreenElement && !document.documentElement.requestFullscreen){
+        setNotice('Fullscreen is unavailable here.')
+        break
+      }
       void (
         document.fullscreenElement
           ? document.exitFullscreen()
@@ -563,6 +625,13 @@ function act(action: string) {
       atlas.scale(id === 'plus' ? 1.3 : 0.77)
       drawMap()
       break
+    case 'pump':
+    case 'summit': {
+      const station=id==='summit'?9735:Number(arg)
+      atlas.choose(station+car.s-local(car.s))
+      drawMap()
+      break
+    }
     case 'site': {
       const i = Number(arg)
       atlas.choose(entries[i][0] + car.s - local(car.s), i)
@@ -625,7 +694,7 @@ function begin(action: string) {
   const [id, arg] = action.split('-')
   if (id === 'autoroute') {
     atlas.clear()
-    launch(0, 12872)
+    launch(0, 22690)
   } else if (id === 'travel') {
     const s = atlas.waypoint ?? 0
     const village = atlas.sideRoad
@@ -702,7 +771,7 @@ ui.addEventListener('input', (e) => {
   if (key === 'shareStats') {setSharing(el.checked);return}
   if (key === 'name') {
     const valid=driverName(el.value)
-    if (valid) {d.name=valid; save()}
+    if (valid || screen==='setup') {d.name=valid; save()}
     return
   }
   const [group, name] = key.split('.')
@@ -735,7 +804,7 @@ ui.addEventListener('change', async (e) => {
   const el = e.target as HTMLInputElement
   if (el.dataset.field === 'name') {
     if (!driverName(el.value)) setNotice('Please keep a valid driver name')
-    el.value = d.name
+    el.value = d.name==='Driver 01'?'':d.name
     save()
   }
   if (el.id === 'file' && el.files?.length)
@@ -810,6 +879,7 @@ function crash() {
 }
 const prior = new Vehicle(),
   visual = new Vehicle()
+  const renderSprings=visual.spring
   const poses = ['x', 'y', 'z', 'pitch', 'roll', 'heading', 'spin', 'steer'] as const
   function interpolate() {
     Object.assign(visual, car)
@@ -820,7 +890,8 @@ const prior = new Vehicle(),
     ) {
       const alpha = clamp(acc * 120)
       for (const k of poses) visual[k] = prior[k] + (car[k] - prior[k]) * alpha
-      visual.spring = prior.spring.map((v, i) => v + (car.spring[i] - v) * alpha)
+      visual.spring=renderSprings
+      for(let i=0;i<4;i++)renderSprings[i]=prior.spring[i]+(car.spring[i]-prior.spring[i])*alpha
     }
     return visual
   }
@@ -883,6 +954,8 @@ function step(h: number) {
     audio.fx(950, 0.35)
   }
   const progress = local(car.s)
+  // Each discovery zone is 90 m long. One test per metre is sufficient.
+  if(Math.floor(local(s0))===Math.floor(progress))return
   const index = locations.findIndex(([s], i) => Math.abs(s - progress) < 45 && !d.discovered.includes(i))
   if (index >= 0) {
     const zone = locations[index]
@@ -915,11 +988,13 @@ function updateHUD() {
     fuelBar.style.width = Math.round(car.fuel * 100) + '%'
     fuelBar.classList.toggle('low', car.fuel < 0.2)
   }
-  $('#region').textContent = onSpur(car.s, car.d)
+  const landmark=MOUNTAIN_POIS.find(p=>Math.abs(p.s-local(car.s))<35 && Math.abs(p.d-car.d)<15)
+  const station=GAS_STATIONS.find(st=>Math.abs(local(car.s)-st.s)<st.length/2 && Math.abs(car.d-st.d)<st.depth/2)
+  $('#region').textContent = station?.name ?? landmark?.name ?? (onSpur(car.s, car.d)
     ? 'Serein Scenic Spur'
     : villagePlateau(car.s, car.d)
       ? 'Hameau des Cimes'
-      : (activeHome(car.s, car.d)?.name ?? district(car.s)?.[1] ?? region(car.s)[1])
+      : (activeHome(car.s, car.d)?.name ?? district(car.s)?.[1] ?? region(car.s)[1]))
   $('#telemetry').textContent = Math.round(car.rpm)+' RPM  ·  '+car.surface.toUpperCase()
   $('#weather').textContent =
     weather[d.weather] + '   ' + UI.clock() + '   ·   ' + (car.travel / 1000).toFixed(1) + ' km'
@@ -927,9 +1002,7 @@ function updateHUD() {
   if (limit) {
     const detour = trail(car.s) && Math.abs(car.d - trail(car.s)) < 3
     const slip = ramp(car.s) && Math.abs(car.d - ramp(car.s)) < 4
-    const atStation = GAS_STATIONS.some(st => Math.abs(local(car.s) - st.s) < st.length / 2 && Math.abs(car.d - st.d) < st.depth / 2)
-    if (car.surface === 'sand') limit.textContent = 'SAND'
-    else if (atStation) limit.textContent = 'FUEL'
+    if (station) limit.textContent = 'FUEL'
     else if (villagePlateau(car.s, car.d) || car.surface === 'stone') limit.textContent = 'LIMIT 20'
     else if (slip) limit.textContent = 'LIMIT 60'
     else if (onLane(car.s,car.d)) limit.textContent = 'LIMIT 30'
@@ -966,7 +1039,7 @@ function menuNav(delta: number) {
   list[navIndex].focus()
 }
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey) return
+  if (ui.inert || e.ctrlKey || e.altKey || e.metaKey) return
   if (keyBinding) {
     e.preventDefault()
     if (e.code !== 'Escape') {
@@ -1143,13 +1216,16 @@ function readInput() {
       gameButtons[j] = Number(down)
     }
   }
-  const pressed = (k: keyof typeof d.keys, arrow = '') =>
-    keys.has(d.keys[k]) || keys.has(arrow) || [...pedals.values()].includes(k)
+  const pressed = (k: keyof typeof d.keys, arrow = '') => {
+    if(keys.has(d.keys[k]) || keys.has(arrow))return true
+    for(const p of pedals.values())if(p===k)return true
+    return false
+  }
   const axis = pad?.axes[0] || 0
   driveInput = {
     gas: Math.max(+pressed('gas', 'ArrowUp'), b(7)),
     brake: Math.max(+pressed('brake', 'ArrowDown'), b(6)),
-    reverse: [...pedals.values()].includes('reverse'),
+    reverse: pedals.size>0 && [...pedals.values()].includes('reverse'),
     hand: pressed('hand') || b(0) > 0.5,
     boost: pressed('boost') || keys.has('ShiftRight'),
     steer: clamp(
@@ -1248,7 +1324,7 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 document.addEventListener('fullscreenchange', () => {
-  if (screen === 'home') render()
+  if (screen === 'home' || screen==='settings') render()
 })
 addEventListener('resize', () => {
   if (screen === 'map') drawMap()
@@ -1264,7 +1340,7 @@ async function start() {
   const boot = $('#boot'),
     progress = $<HTMLProgressElement>('#boot progress')
   car.reset(run().s, run().d, run().angle)
-  showcase.reset(12872, 1.85)
+  showcase.reset(22690, 1.85)
   render()
   requestAnimationFrame(frame)
   function status(n: number, label: string) {
@@ -1276,7 +1352,12 @@ async function start() {
     boot.style.opacity = '0'
     setTimeout(() => boot.remove(), 380)
   }
-  const timeout = setTimeout(dismiss, 2200)
+  // Keep the first-run form and the underlying menu mutually exclusive,
+  // including when GLBs take longer than the initial splash animation.
+  ui.inert=true
+  const timeout = setTimeout(() => {
+    if (boot.isConnected) status(72,'Preparing vehicles and terrain…')
+  }, 4500)
   try {
     await new Promise((r) => requestAnimationFrame(r))
     sim = new Simulation()
@@ -1294,7 +1375,12 @@ async function start() {
       save()
     }
     const go = params.get('go')
-    if (go === 'garage') act('garage')
+    if (!d.setup && go && ['garage','map','photo','settings'].includes(go)){
+      nextAction=''
+      pending=go
+      show('setup')
+    }
+    else if (go === 'garage') act('garage')
     else if (go === 'map') act('map')
     else if (go === 'photo') act('photo')
     else if (go === 'settings') act('settings')
@@ -1304,7 +1390,7 @@ async function start() {
       save()
       act('continue')
     } else if (go === 'summit') {
-      d.run = { valid: true, mode: 0, s: 9732, d: 98, angle: -0.4, time: 0, gate: 0, penalty: 0 }
+      d.run = { valid: true, mode: 0, s: 9735, d: 104, angle: 0.15, time: 0, gate: 0, penalty: 0 }
       save()
       act('continue')
     } else if (go === 'fuel') {
@@ -1315,6 +1401,9 @@ async function start() {
       d.run = { valid: true, mode: 0, s: 13598, d: 2.35, angle: 0, time: 0, gate: 0, penalty: 0 }
       save()
       act('continue')
+    } else if (!d.setup) {
+      nextAction = ''
+      show('setup')
     } else if (pending) {
       const a = pending
       pending = ''
@@ -1327,6 +1416,7 @@ async function start() {
     setNotice('3D loading failed. Check WebGL 2 and reload.', 6500)
   }
   clearTimeout(timeout)
-  setTimeout(dismiss, Math.max(360, 1550 - performance.now()))
+  ui.inert=false
+  setTimeout(dismiss, Math.max(300, 900 - performance.now()))
 }
 void start()

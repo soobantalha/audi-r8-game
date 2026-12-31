@@ -19,48 +19,50 @@ export type MountainRoadDef = {
   category: 'mountain' | 'offroad' | 'village' | 'trail' | 'scenic'
 }
 
-// Toll Plaza widening centred at TOLL = 13640 (matching the 6-lane Indian highway toll GLB)
+// Multiple 6-lane Toll Plazas across the 32 km loop (all using the Indian Highway Toll GLB)
 export const TOLL_STATION = 13640
-// Flagship AURÉVOLT FUEL station forecourt right before the toll plaza (visible on Start Game!)
-// plus second station near Source Est (11480) and Station Olive (17300)
+export const TOLL_STATIONS = [10500, 13640, 23200] as const
+// 6 AURÉVOLT FUEL stations spaced across Alpine, River, Coast & Forest regions (all auto-refuel!)
 export const GAS_STATIONS = [
+  { s: 5300, side: -1 as const, d: -24, name: 'AURÉVOLT Fuel · Valley Run', length: 62, depth: 34, yaw: 0 },
+  { s: 11480, side: -1 as const, d: -58.2, name: 'AURÉVOLT Fuel · Source Est', length: 58, depth: 34, yaw: 0 },
   { s: 13290, side: -1 as const, d: -24, name: 'AURÉVOLT Fuel · Rivière', length: 68, depth: 36, yaw: 0 },
-  {
-    s: 11480,
-    side: -1 as const,
-    d: -58.2,
-    name: 'AURÉVOLT Fuel · Source Est',
-    length: 58,
-    depth: 34,
-    yaw: 0,
-  },
-  {
-    s: 17300,
-    side: -1 as const,
-    d: -57.36,
-    name: 'AURÉVOLT Fuel · Mont Olive',
-    length: 58,
-    depth: 34,
-    yaw: 0,
-  },
-  { s: 28280, side: -1 as const, d: -48.89, name: 'Aire du Bois', length: 24, depth: 12, yaw: 0 },
+  { s: 17300, side: -1 as const, d: -57.36, name: 'AURÉVOLT Fuel · Mont Olive', length: 58, depth: 34, yaw: 0 },
+  { s: 22800, side: -1 as const, d: -24, name: 'AURÉVOLT Fuel · Port Azur', length: 62, depth: 34, yaw: 0 },
+  { s: 28280, side: -1 as const, d: -48.89, name: 'AURÉVOLT Fuel · Aire du Bois', length: 48, depth: 24, yaw: 0 },
 ] as const
+
+// Both station LODs have pump banks around local x=0 and x=±11.
+// Put GPS arrivals in the open drive-through aisle with space behind for the chase camera.
+export const forecourtScale=(offset:number)=>Math.abs(offset)<35?.62:.38
+export const fuelAisle=(offset:number)=>offset+18.9*forecourtScale(offset)
 
 export function tollBulge(s: number) {
   const u = ((s % 32000) + 32000) % 32000
-  const dx = Math.abs(u - TOLL_STATION)
-  if (dx >= 120) return 0
-  const t = Math.max(0, Math.min(1, (120 - dx) / 72))
-  return t * t * (3 - 2 * t)
+  let best = 0
+  for (let i = 0; i < TOLL_STATIONS.length; i++) {
+    const dx = Math.abs(u - TOLL_STATIONS[i])
+    if (dx >= 120) continue
+    const t = Math.max(0, Math.min(1, (120 - dx) / 72))
+    const v = t * t * (3 - 2 * t)
+    if (v > best) best = v
+  }
+  return best
 }
 
 export function gasForecourt(s: number) {
   const u = ((s % 32000) + 32000) % 32000
-  const st = GAS_STATIONS[0] // flagship right beside main highway
-  const dx = Math.abs(u - st.s)
-  if (dx >= 58) return 0
-  const t = Math.max(0, Math.min(1, (58 - dx) / 22))
-  return t * t * (3 - 2 * t)
+  let best = 0
+  for (const st of GAS_STATIONS) {
+    // Highway-adjacent flagship pads carve right off the main carriageway
+    if (Math.abs(st.d) > 35) continue
+    const dx = Math.abs(u - st.s)
+    if (dx >= 58) continue
+    const t = Math.max(0, Math.min(1, (58 - dx) / 22))
+    const v = t * t * (3 - 2 * t)
+    if (v > best) best = v
+  }
+  return best
 }
 
 // Mountain-Top Village houses & scenic destinations anchored relative to their branch roads
@@ -104,15 +106,15 @@ export const MOUNTAIN_BRANCHES: MountainRoadDef[] = [
       [100, 40, 6.2],
       [152, 58, 11.4],
       [205, 68, 16.5],
-      [245, 72, 20.5],
-      [280, 74, 23.0], // Village West Entry (s=9500)
+      [245, 72, 18.2],
+      [280, 74, 19.7], // Village West Entry (s=9500)
       [355, 74, 23.0], // Village Square (Hameau des Cimes, s=9575)
-      [430, 74, 23.0], // Village East Exit (s=9650)
-      [475, 70, 19.6],
-      [525, 60, 14.5],
-      [575, 44, 9.2],
-      [625, 24, 4.2],
-      [670, 12, 1.2],
+      [430, 74, 26.0], // Village East Exit (s=9650)
+      [475, 70, 22.8],
+      [525, 60, 17.5],
+      [575, 44, 11.4],
+      [625, 24, 5.2],
+      [670, 12, 1.8],
       [700, 4.8, 0],
     ],
   },
@@ -147,13 +149,13 @@ export const MOUNTAIN_BRANCHES: MountainRoadDef[] = [
     anchorS: 9220,
     category: 'offroad',
     points: [
-      [430, 74, 23.0],
-      [460, 88, 25.5],
-      [490, 100, 28.5],
-      [515, 104, 31.0], // High viewpoint summit pad (s=9735, d=104)
-      [545, 92, 26.8],
-      [560, 72, 19.5],
-      [525, 60, 14.5], // Reconnects cleanly to Village descent!
+      [430, 74, 26.0],
+      [460, 88, 28.5],
+      [490, 100, 31.2],
+      [515, 104, 33.4], // High viewpoint summit pad (s=9735, d=104)
+      [545, 92, 29.0],
+      [560, 72, 22.2],
+      [525, 60, 17.5], // Reconnects cleanly to Village descent!
     ],
   },
   // 4. LEFT-side muddy forest logging track before Péage (start-game discovery!)
@@ -192,8 +194,8 @@ export const MOUNTAIN_BRANCHES: MountainRoadDef[] = [
       [95, 44, 11.4],
       [150, 58, 18.2],
       [215, 52, 21.0], // Hilltop cabin & viewpoint
-      [270, 34, 13.8],
-      [320, 14, 5.2],
+      [270, 34, 15.2],
+      [320, 14, 6.4],
       [365, 5.1, 0],
     ],
   },
@@ -288,11 +290,11 @@ export const MOUNTAIN_BRANCHES: MountainRoadDef[] = [
     anchorS: 9220,
     category: 'village',
     points: [
-      [280, 74, 23.0],
-      [305, 90, 23.0],
+      [280, 74, 19.7],
+      [305, 90, 20.8],
       [355, 94, 23.0],
-      [405, 90, 23.0],
-      [430, 74, 23.0],
+      [405, 90, 25.0],
+      [430, 74, 26.0],
     ],
   },
 ]
@@ -398,12 +400,8 @@ for (const b of MOUNTAIN_BRANCHES) {
   if (b.openStart) OPENINGS.push({ s: b.anchorS + first[0], side: b.openStart === 'left' ? -1 : 1 })
   if (b.openEnd) OPENINGS.push({ s: b.anchorS + last[0], side: b.openEnd === 'left' ? -1 : 1 })
 }
-// Also open left guardrail for the flagship Gas Station forecourt
-OPENINGS.push(
-  { s: GAS_STATIONS[0].s - 22, side: -1 },
-  { s: GAS_STATIONS[0].s, side: -1 },
-  { s: GAS_STATIONS[0].s + 22, side: -1 },
-)
+for(const pump of GAS_STATIONS)if(Math.abs(pump.d)<35)
+  for(const off of [-22,0,22])OPENINGS.push({s:pump.s+off,side:-1})
 
 export function hasMountainExit(s: number, side: -1 | 1) {
   const u = ((s % 32000) + 32000) % 32000
@@ -561,10 +559,10 @@ export function queryMountainSD(s: number, d: number, maxReach = 20): MountainHi
 /** Also check flat plateau around Hameau des Cimes village center so every house driveway is drivable! */
 export function villagePlateau(s: number, d: number): { dy: number; blend: number } | null {
   const u = ((s % 32000) + 32000) % 32000
-  const ds = (u - 9575) / 155
-  const dd = (d - 82) / 48
-  const r2 = ds * ds + dd * dd
-  if (r2 >= 1) return null
-  const w = Math.max(0, Math.min(1, (1 - Math.sqrt(r2)) / 0.25))
+  // Keep the complete footprint of both rows of houses on the terrace.
+  const ds = Math.abs(u-9575)
+  const dd = Math.abs(d-84)
+  if(ds>=118 || dd>=49)return null
+  const w=Math.min(1,(118-ds)/48,(49-dd)/17)
   return { dy: 23.0, blend: w * w * (3 - 2 * w) }
 }

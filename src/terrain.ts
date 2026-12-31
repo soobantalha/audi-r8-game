@@ -59,6 +59,7 @@ for (let s = -480; s < length + 480; s += 4) {
       bins.get(k)!.push(p)
     }
 }
+const summitOrigin=road(9500)
 export function terrainHeight(worldX: number, worldZ: number, distances?: Float32Array, index = 0) {
   const lap = Math.floor(worldZ / period.z),
     x = worldX - period.x * lap,
@@ -78,7 +79,16 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
   const relief =
     0.54 * ridges + 0.31 * noise(wx * 0.068, worldZ * 0.067) + 0.15 * noise(worldX * 0.19, worldZ * 0.21)
   const floor = -31 + relief * 29
-  if (!list) return floor
+  // The straight section at the summit runs along -Z. Give the ridge
+  // its own continuous landform beyond the 128 m highway search radius.
+  const station=9500+summitOrigin.z-z
+  const east=x-summitOrigin.x
+  const ridge=east>0 && station>9190 && station<9950 ?
+    ease(Math.min(station-9190,9950-station)/170)*ease((east-12)/30) : 0
+  const rockShelf=ridge ? road(station).y + .315*Math.min(102,east-3)
+    - Math.max(0,east-106)*.55 + (relief-.55)*2 : 0
+  const outer=ridge?mix(floor,rockShelf,ridge*(1-ease((east-145)/142))):floor
+  if (!list) return outer
   for (let i = 0; i < list.length; i++) {
     const p = list[i],
       u = x - p.x,
@@ -106,7 +116,7 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
     heights += w * p.y
     weight += w
   }
-  if (!weight) return floor
+  if (!weight) return outer
   const d = Math.sqrt(best)
   if (distances) distances[index] = d
   const route = wrap(near)
@@ -216,8 +226,28 @@ export function terrainHeight(worldX: number, worldZ: number, distances?: Float3
     const field =
       deck + ease((d - 7.8) / 14) * ((relief - 0.5) * 1.06 + 0.025 * d + 0.42 * Math.sin(worldZ * 0.076))
     if (open > 0.6 && d < 37 && distances) distances[index] = 0
-    return mix(mix(mix(deck, h, ease((d - 7.8) / 5.8)), field, open), floor, ease((d - 67) / 57))
+    const base=mix(mix(deck, h, ease((d - 7.8) / 5.8)), field, open)
+    return mix(mix(base,rockShelf,ridge),outer,ease((d-67)/57))
   }
+}
+// Interpolate using buildTerrain's exact diagonal. Bounded cache avoids
+// evaluating the expensive world noise per tyre at 120 Hz.
+const gridHeights = new Map<number,number>()
+function sampleGrid(x:number,z:number){
+  const key=x*16777216+z
+  const cached=gridHeights.get(key)
+  if(cached!==undefined)return cached
+  const y=Math.fround(terrainHeight(x,z))
+  if(gridHeights.size>=8192)gridHeights.clear()
+  gridHeights.set(key,y)
+  return y
+}
+export function meshHeight(x:number,z:number){
+  const a=Math.floor(x/spacing)*spacing,b=Math.floor(z/spacing)*spacing
+  const u=(x-a)/spacing,v=(z-b)/spacing
+  const right=sampleGrid(a+spacing,b),top=sampleGrid(a,b+spacing)
+  return u+v<1 ? sampleGrid(a,b)*(1-u-v)+right*u+top*v :
+    sampleGrid(a+spacing,b+spacing)*(u+v-1)+right*(1-v)+top*(1-u)
 }
 export function buildTerrain(i: number, j: number) {
   const n = tileSize / spacing,

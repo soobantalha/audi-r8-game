@@ -3,8 +3,8 @@
 
 /* === 1. AAA LANDING PAGE === */
 .aaa-home {
-  --gold: #e7be7c;
-  --gold-hi: #ffe3ad;
+  --gold: #5ec8ff;
+  --gold-hi: #d6f0ff;
   --glass: rgba(12, 16, 22, 0.68);
 }
 .aaa-home .aaa-header {
@@ -47,7 +47,7 @@
   text-align: center;
   font: 600 clamp(9.5px, 0.78vw, 12px)/1 Inter, Arial, sans-serif;
   letter-spacing: 0.42em;
-  color: #e6d6bc;
+  color: #7dbaff;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
 }
 .aaa-home nav.aaa-rail,
@@ -72,7 +72,7 @@
   border-radius: 6px !important;
   background: linear-gradient(95deg, rgba(16, 20, 26, 0.9), rgba(10, 13, 18, 0.78)) !important;
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  border-left: 3px solid rgba(231, 190, 124, 0.5) !important;
+  border-left: 3px solid rgba(94, 200, 255, 0.5) !important;
   backdrop-filter: blur(14px);
   color: #eef2f5 !important;
   font: 650 12.5px/1 Inter, Arial, sans-serif !important;
@@ -89,13 +89,13 @@
 .aaa-btn.gold {
   height: 50px !important;
   min-height: 50px !important;
-  background: linear-gradient(100deg, #b8873d 0%, #f1cc86 48%, #c99748 100%) !important;
+  background: linear-gradient(100deg, #0e69a1 0%, #8fd3ff 48%, #1e88c8 100%) !important;
   color: #111316 !important;
-  border: 1px solid #ffe7b5 !important;
+  border: 1px solid #c8dcff !important;
   border-left: 4px solid #fff6df !important;
   font-weight: 800 !important;
   font-size: 13.5px !important;
-  box-shadow: 0 10px 28px rgba(217, 165, 79, 0.36);
+  box-shadow: 0 10px 28px rgba(56, 189, 248, 0.36);
 }
 .aaa-btn.gold svg {
   color: #111316 !important;
@@ -120,7 +120,7 @@
   color: #cfd8e0;
 }
 .aaa-hero-cars button.active {
-  background: rgba(231, 190, 124, 0.22);
+  background: rgba(94, 200, 255, 0.22);
   border-color: var(--gold);
   color: var(--gold-hi);
 }
@@ -164,7 +164,7 @@ body.live .aaa-home:before {
   display: block;
   font: 700 10px/1 Inter, Arial, sans-serif;
   letter-spacing: 0.26em;
-  color: #e7be7c;
+  color: #5ec8ff;
 }
 .g-top h2 {
   font: 750 clamp(22px, 2.4vw, 34px)/1.05 Inter, Arial, sans-serif;
@@ -189,7 +189,7 @@ body.live .aaa-home:before {
   color: #ccd5dd;
 }
 .g-angles button.active {
-  background: #e7be7c;
+  background: #5ec8ff;
   color: #111418;
 }
 .g-cats {
@@ -219,12 +219,12 @@ body.live .aaa-home:before {
 .g-cats button svg {
   width: 16px;
   height: 16px;
-  color: #e7be7c;
+  color: #5ec8ff;
 }
 .g-cats button.active,
 .g-cats button:hover {
-  background: linear-gradient(95deg, rgba(231, 190, 124, 0.25), rgba(231, 190, 124, 0.06));
-  border-color: rgba(231, 190, 124, 0.65);
+  background: linear-gradient(95deg, rgba(94, 200, 255, 0.25), rgba(94, 200, 255, 0.06));
+  border-color: rgba(94, 200, 255, 0.65);
   color: #fff;
 }
 .g-arrow {
@@ -262,10 +262,10 @@ body.live .aaa-home:before {
   align-self: flex-start;
   padding: 4px 10px;
   border-radius: 99px;
-  border: 1px solid rgba(231, 190, 124, 0.55);
+  border: 1px solid rgba(94, 200, 255, 0.55);
   font: 700 10px/1 Inter, Arial, sans-serif;
   letter-spacing: 0.2em;
-  color: #e7be7c;
+  color: #5ec8ff;
   margin-bottom: 8px;
 }
 .g-specs > strong {
@@ -310,7 +310,7 @@ body.live .aaa-home:before {
   border: 1px solid rgba(255, 255, 255, 0.18);
 }
 .g-gold {
-  background: linear-gradient(100deg, #b8873d, #f1cc86, #c99748);
+  background: linear-gradient(100deg, #0e69a1, #8fd3ff, #1e88c8);
   color: #111418;
 }
 .g-drive {
@@ -354,8 +354,8 @@ body.live .aaa-home:before {
   color: #e6ecf2;
 }
 .g-card.active {
-  border-color: #e7be7c;
-  background: rgba(231, 190, 124, 0.16);
+  border-color: #5ec8ff;
+  background: rgba(94, 200, 255, 0.16);
 }
 .g-card.locked {
   opacity: 0.52;
@@ -376,7 +376,7 @@ body.live .aaa-home:before {
 .g-card small {
   font: 700 9px/1 Inter, Arial, sans-serif;
   letter-spacing: 0.1em;
-  color: #e7be7c;
+  color: #5ec8ff;
 }
 .g-card.locked small {
   color: #96a2ae;
@@ -384,8 +384,8 @@ body.live .aaa-home:before {
 
 /* === 3. MAP LEGEND COLORS === */
 .legend .white { --c: #eef2f5; }
-.legend .ochre { --c: #c98a40; }
-.legend .red { --c: #d94d3a; }
+.legend .ochre { --c: #38bdf8; }
+.legend .red { --c: #8cc8ff; }
 .legend .green { --c: #3aa884; }
 
 /* === 4. FUEL METER IN HUD === */
@@ -412,7 +412,7 @@ body.live .aaa-home:before {
   display: block;
   height: 100%;
   width: 100%;
-  background: linear-gradient(90deg, #e7be7c, #ffe3ad);
+  background: linear-gradient(90deg, #5ec8ff, #d6f0ff);
 }
 .fuel-track b.low {
   background: #ff452e;
@@ -522,14 +522,14 @@ body.live .aaa-home:before {
   padding: 14px 16px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(231, 190, 124, 0.18);
+  border: 1px solid rgba(94, 200, 255, 0.18);
 }
 .about-grid h4 {
   margin: 0 0 6px;
   font: 700 13px/1.2 Inter, Arial, sans-serif;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #e7be7c;
+  color: #5ec8ff;
 }
 .about-grid p {
   margin: 0;
@@ -538,7 +538,7 @@ body.live .aaa-home:before {
   color: #b8c2ce;
 }
 .about-grid a {
-  color: #ffe3ad;
+  color: #d6f0ff;
 }
 @media (max-width: 860px) {
   .about-grid {
@@ -576,12 +576,12 @@ body.live .aaa-home:before {
 .stab-bar button svg {
   width: 15px;
   height: 15px;
-  color: #e7be7c;
+  color: #5ec8ff;
 }
 .stab-bar button.active {
-  background: rgba(231, 190, 124, 0.2);
-  border-color: rgba(231, 190, 124, 0.65);
-  color: #ffe8b8;
+  background: rgba(94, 200, 255, 0.2);
+  border-color: rgba(94, 200, 255, 0.65);
+  color: #dcf2ff;
 }
 .stab-body {
   display: grid;
@@ -612,7 +612,7 @@ body.live .aaa-home:before {
 .landing-back svg {
   width: 16px;
   height: 16px;
-  color: #e7be7c;
+  color: #5ec8ff;
 }
 .explore.map-pills {
   left: 12px !important;
@@ -624,6 +624,71 @@ body.live .aaa-home:before {
   padding: 6px 11px !important;
   font-size: 11px !important;
 }
+
+/* === 8. FIRST-TIME PLAY.HTML SETUP MODAL & GAMEY CTA === */
+.setup-pro { display: grid; gap: 8px; }
+.setup-label { font: 700 10px/1 Inter, Arial, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #5ec8ff; margin-top: 0; }
+.setup-cars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.setup-car {
+  flex-direction: column;
+  padding: 5px;
+  gap: 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.setup-car img { width: 100%; aspect-ratio: 16 / 8.2; max-height: 76px; object-fit: cover; border-radius: 6px; }
+.setup-car b { font-size: 11.5px; }
+.setup-car.active { border-color: #5ec8ff; background: rgba(94, 200, 255, 0.16); color: #dcf2ff; }
+.setup-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.setup-chips button {
+  flex: 1 1 120px;
+  height: 34px;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  background: rgba(255, 255, 255, 0.06);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.16);
+  font: 700 11px/1 Inter, Arial, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cfd8e2;
+}
+.setup-chips button.active {
+  background: rgba(94, 200, 255, 0.24);
+  border-color: #5ec8ff;
+  color: #dcf2ff;
+}
+.setup-row2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.setup-row2 .row { display: grid; gap: 4px; padding: 6px 8px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: rgba(255,255,255,.03); }
+.setup-row2 .row span { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #9aa7b6; }
+.setup-row2 select { width: 100%; height: 30px; font-size: 12px; padding: 0 6px; }
+.setup-note { color: #9aa7b6; font-size: 11px; text-align: center; }
+.setup-pro .actions { margin-top: 2px; }
+.setup-pro .gamey-cta { height: 46px !important; transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), filter 0.32s cubic-bezier(0.16, 1, 0.3, 1) !important; }
+.setup-pro .gamey-cta:hover { transform: translateY(-2px); filter: brightness(1.06); }
+/* Global silky motion & soft glass refinement across game panels */
+.panel, .g-card, .setup-car, .setup-chips button, .settings-tabs button {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.panel { animation: panelGlide 0.38s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes panelGlide {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.gamey-cta {
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%) !important;
+  border-radius: 0 !important;
+  background: linear-gradient(100deg, #0b5a8a, #9fd9ff 48%, #1e88c8) !important;
+  color: #0e1116 !important;
+  font-weight: 850 !important;
+  letter-spacing: 0.16em !important;
+  text-transform: uppercase !important;
+}
+@media (max-width: 600px) {
+  .setup-cars { grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+  .setup-car b { font-size: 10px; }
+}
+
 
 
 

@@ -1,4 +1,5 @@
-import { SIGNALS, TOLL, limitAt, signalPhase } from './highway'
+import { SIGNALS, limitAt, signalPhase } from './highway'
+import { TOLL_STATIONS } from './mountainNet'
 import { district, entries, lane, smooth, wrap, bay, span } from './places'
 import { ramp, freeway, express } from './network'
 import { clamp, road, width } from './route'
@@ -21,10 +22,15 @@ export const destinations = entries.filter((e) =>
     e[2],
   ),
 )
+const zoneStops=new Map<number,typeof destinations>()
 export function itinerary(u: Driver, index: number, s = u.s) {
   const zone = district(s)
   if (!zone || u.dir !== -1 || index % 3 === 2 || !['car', 'suv', 'van'].includes(u.kind)) return
-  const stops = destinations.filter((e) => Math.abs(e[0] - zone[0]) < 480)
+  let stops=zoneStops.get(zone[0])
+  if(!stops){
+    stops=destinations.filter(e=>Math.abs(e[0]-zone[0])<480)
+    zoneStops.set(zone[0],stops)
+  }
   if (!stops.length) return
   return Math.floor(s / span) * span + stops[index % stops.length][0] - 7.8
 }
@@ -40,7 +46,7 @@ export function pathOffset(u: Driver, id: number, s: number) {
   }
   const slip = ramp(s)
   if (id % 5 === 1 && slip) return slip + u.dir * 1.46
-  const lanes = Math.max(freeway(s), express(s))
+  const lanes = Math.min(1,Math.max(freeway(s), express(s)))
   return main(s, u.dir) + u.dir * (u.passing ?? 0) * 3.28 * lanes
 }
 export function trafficStep(
@@ -56,14 +62,20 @@ export function trafficStep(
   const ahead = (x: number) => (x - s) * dir
   const stopping = (gap: number) => Math.sqrt(Math.max(0, 5.8 * gap))
   const heavy = u.kind === 'truck' || u.kind === 'bus'
-  let target = (Math.min(1, u.pace) * limitAt(s)) / 3.6,
+  // Subtle organic human driving rhythm instead of robotic constant pace
+  const breath = 0.93 + 0.09 * Math.sin(t * 0.21 + id * 1.73)
+  let target = (Math.min(1, u.pace * breath) * limitAt(s)) / 3.6,
     clear = Infinity
   const x = wrap(s)
   const bend = Math.abs(road(s + dir * 32).a - road(s).a)
   target = Math.min(target, Math.sqrt(91 / Math.max(0.02, bend)), limitAt(s + dir * 44) / 3.6 + 2)
-  const toll = wrap((TOLL - x) * dir)
+  let toll=Infinity,tollDist=Infinity
+  for(const station of TOLL_STATIONS){
+    toll=Math.min(toll,wrap((station-x)*dir))
+    tollDist=Math.min(tollDist,Math.abs(x-station))
+  }
   if (toll < 130) target = Math.min(target, Math.max(4.1, stopping(toll - 14)))
-  if (Math.abs(x - TOLL) < 11) target = Math.min(target, 4.1)
+  if (tollDist < 12) target = Math.min(target, 4.1)
   for (let k = 0; k < SIGNALS.length; k++) {
     const dist = wrap((SIGNALS[k] - x) * dir)
     if (dist < 112 && dist > 1 && signalPhase(k, t) !== 2) {
@@ -91,7 +103,7 @@ export function trafficStep(
     }
   }
   const d = u.d ?? pathOffset(u, id, s),
-    nearToll = Math.abs(x - TOLL) < 130,
+    nearToll = tollDist < 130,
     multi = !nearToll && (express(s) > 0.9 || (freeway(s) > 0.96 && id % 5 !== 1))
   const outer = main(s, dir) + dir * 3.28
   let overtake = false,
@@ -133,16 +145,18 @@ export function trafficStep(
   const dv = target - speed
   u.speed = Math.max(
     0,
-    speed + clamp(dv, -dt * (clear < speed * 0.6 ? 8 : 4.2), dt * (heavy ? 1.32 : 2.23)),
+    speed + clamp(dv, -dt * (clear < speed * 0.7 ? 6.8 : 3.6), dt * (heavy ? 1.25 : 2.1)),
   )
-  const newD = pathOffset(u, id, s)
+  const sway = stop === undefined && !nearToll && u.speed > 4 ? 0.16 * Math.sin(t * 0.34 + id * 2.61) : 0
+  const newD = pathOffset(u, id, s) + sway
   const slope = (pathOffset(u, id, s + 1) - pathOffset(u, id, s - 1)) * 0.5
   const ds = Math.min(Math.max(0, clear), (dt * u.speed) / Math.hypot(1, slope))
-  if (clear < 0.01) u.speed = 0
+  if (clear < 0.01) u.speed = Math.max(0, u.speed - dt * 14)
   u.s += dir * ds
-  u.d = pathOffset(u, id, u.s)
-  const angle = Math.atan(slope + clamp(((newD - d) * dir) / Math.max(0.05, ds), -0.24, 0.24))
-  u.turn = (u.turn ?? angle) + (angle - (u.turn ?? angle)) * (1 - Math.exp(-dt * 10))
+  const targetD = pathOffset(u, id, u.s) + sway
+  u.d = d + (targetD - d) * (1 - Math.exp(-dt * 4.8))
+  const angle = Math.atan(slope + clamp(((newD - d) * dir) / Math.max(0.08, ds), -0.22, 0.22))
+  u.turn = (u.turn ?? angle) + (angle - (u.turn ?? angle)) * (1 - Math.exp(-dt * 7.5))
   return dv < -0.12 || u.speed < 0.15
 }
 

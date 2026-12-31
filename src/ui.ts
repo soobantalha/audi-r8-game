@@ -1,3 +1,4 @@
+import { GAS_STATIONS } from './mountainNet'
 import {configured,sharing,syncStatus} from './analytics'
 import { cameras, levels, data as d, level, weather, touch } from './state'
 import { icon as i, mark, title, Icon } from './icons'
@@ -108,26 +109,53 @@ export function range(
 const toggle = (id: string, name: string) =>
   row(name, `<input type="checkbox" data-field="${id}" ${(d as Settings)[id] ? 'checked' : ''}>`)
 const nameField = () =>
-  row('Display name', `<input type="text" maxlength="18" value="${escape(d.name)}" data-field="name">`)
-const prefs = () =>
-  select('camera', 'Camera', cameras) +
-  select('quality', 'Graphics', levels) +
-  select('control', 'Controls', ['Automatic', 'Touch', 'Keyboard / pad']) +
-  select('lang', 'Menu language', ['English', 'Deutsch']) +
-  range('master', 'Master volume') +
-  range('music', 'Music')
+  row('Display name', `<input type="text" maxlength="18" value="${d.name==='Driver 01'?'':escape(d.name)}" aria-label="Display name" autocomplete="nickname" placeholder="Driver name" data-field="name">`)
 export const conditions = () =>
   select('weather', 'Weather', weather) +
   range('hour', 'Time of day', 0, 23.99, 0.05) +
   toggle('cycle', 'Day / night cycle') +
   toggle('dynamic', 'Changing weather')
-export const setup = () =>
-  panel(
-    'Driver setup',
-    `<p>Choose a driver name to start. Progress stays on this device.</p>${nameField() + prefs()}<div class="actions">${btn('go', 'Start Drive', 'ChevronsRight', 'primary')}</div>`,
-    '',
-    'First drive',
+export const setup = () => {
+  const cars: [number, string, string][] = [
+    [2, 'Montclair 130', 'montclair'],
+    [1, 'Altis SUV', 'altis'],
+    [0, 'Véloce V10', 'veloce'],
+  ]
+  const styles: [string, string][] = [
+    ['cruise', 'Relaxed Cruise'],
+    ['offroad', 'Off-Road'],
+    ['perf', 'Performance'],
+  ]
+  return panel(
+    'Welcome Driver',
+    `<div class="setup-pro">
+      ${nameField()}
+      <div class="setup-label">Choose your starting vehicle</div>
+      <div class="setup-cars">${cars
+        .map(
+          ([id, lbl, img]) =>
+            `<button type="button" class="setup-car ${d.car.model === id ? 'active' : ''}" data-act="setupCar-${id}"><img src="./thumbs/${img}.webp" alt="${lbl}"><b>${lbl}</b></button>`,
+        )
+        .join('')}</div>
+      <div class="setup-label">Driving preference</div>
+      <div class="setup-chips">${styles
+        .map(
+          ([k, lbl]) =>
+            `<button type="button" class="${d.prefStyle === k ? 'active' : ''}" data-act="setupStyle-${k}">${lbl}</button>`,
+        )
+        .join('')}</div>
+      <div class="setup-row2">
+        ${select('quality', 'Graphics', levels)}
+        ${select('control', 'Controls', ['Automatic', 'Touch', 'Keyboard / pad'])}
+        ${select('camera', 'Camera', cameras)}
+      </div>
+      <small class="setup-note">Saved on this device · Optional stats sharing in Profile</small>
+      <div class="actions">${btn('go', 'Enter AURÉVOLT DRIVE', 'ChevronsRight', 'wide primary gamey-cta')}</div>
+    </div>`,
+    'wide-panel',
+    'First-time driver setup',
   )
+}
 let settingsTab: 'gfx' | 'audio' | 'ctrl' | 'disp' | 'world' = 'gfx'
 export const setSettingsTab = (t: string) => (settingsTab = (t as typeof settingsTab) || 'gfx')
 export const settings = () => {
@@ -224,12 +252,12 @@ export const about = () =>
     `<div class="about-wrap">
       <p class="about-lead">A browser-based open-world driving simulator built by <strong>SOOBAN TALHA TECHNOLOGIES</strong> using WebGL 2, Three.js, Meshopt compression and a 120 Hz fixed-timestep vehicle physics engine.</p>
       <div class="about-grid">
-        <article><h4>Open World &amp; Off-Road</h4><p>Explore a 32 km alpine-to-coast loop featuring mountain switchbacks, dirt, gravel, mud and rock trails, a flat mountain-top village (<em>Hameau des Cimes</em>), three fuel stations and a 6-lane toll plaza.</p></article>
+        <article><h4>Open World &amp; Off-Road</h4><p>Explore a 32 km alpine-to-coast loop featuring mountain switchbacks, dirt, gravel, mud and rock trails, a flat mountain-top village (<em>Hameau des Cimes</em>), six fuel stations and three six-lane toll plazas.</p></article>
         <article><h4>Garage &amp; Vehicles</h4><p>Three playable vehicles with tuned physics, surface-specific traction, distinct synthesized &amp; sampled audio, custom paint, tint, plates and camera inspection: <em>Véloce V10</em>, <em>Altis</em> and <em>Montclair 130</em>.</p></article>
         <article><h4>Graphics &amp; Performance</h4><p>Adaptive dynamic resolution, worker-based terrain &amp; road streaming, GPU instancing, quality presets from Battery Saver to Ultra, and lightweight mobile resource packs.</p></article>
         <article><h4>Privacy &amp; Data</h4><p>No account required. Names, settings and progress stay locally in <code>localStorage</code>; Photo Mode snapshots stay in IndexedDB. Reset anytime inside Profile.</p></article>
         <article><h4>Terms of Use</h4><p>Provided &ldquo;as is&rdquo; for personal, non-commercial play. Third-party models, panoramas and audio remain under their respective licences.</p></article>
-        <article><h4>Contact &amp; Support</h4><p>Source repository &amp; issue tracker: <a href="https://github.com/soobantalha/audi-r8-game" target="_blank" rel="noopener noreferrer">github.com/soobantalha/audi-r8-game ↗</a></p></article>
+        <article><h4>Contact &amp; Support</h4><p>Email: <a href="mailto:soobantalhatechnologies@gmail.com">soobantalhatechnologies@gmail.com</a> · Source: <a href="https://github.com/soobantalha/audi-r8-game" target="_blank" rel="noopener noreferrer">github.com/soobantalha/audi-r8-game ↗</a></p></article>
       </div>
       <div class="actions">${btn('garage', 'Open Garage', 'Warehouse')}${btn('map', 'World Map', 'Map')}${btn('credits', 'Licenses &amp; Attributions', 'Info', 'primary')}</div>
     </div>`,
@@ -282,16 +310,47 @@ export function worldMap(v: Vehicle) {
   const legend: [string, string][] = [
     ['white', 'Main Highway'],
     ['gold', 'Mountain Road'],
-    ['ochre', 'Off-Road (Dirt/Mud)'],
-    ['red', 'Mountain Village'],
+    ['ochre', 'Village & Camp'],
     ['orange', 'AURÉVOLT Fuel'],
     ['violet', 'Toll Plaza'],
     ['green', 'Viewpoint'],
-    ['blue', 'Parking & Camp'],
+    ['blue', 'Parking & Lake'],
   ]
+  const near = ((v.s % 32000) + 32000) % 32000
+  const loopDist = (a: number, b: number) => {
+    const raw = Math.abs((((a - b) % 32000) + 32000) % 32000)
+    return Math.min(raw, 32000 - raw)
+  }
+  const fmtDist = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`)
+  const pickNearest = (cat: string) => {
+    let bestI = -1,
+      bestD = Infinity
+    locations.forEach((l, idx) => {
+      if (l[2] !== cat) return
+      const d = loopDist(l[0], near)
+      if (d < bestD) {
+        bestD = d
+        bestI = idx
+      }
+    })
+    return { idx: bestI, dist: bestD, loc: bestI >= 0 ? locations[bestI] : null }
+  }
+  const nearFuel = GAS_STATIONS.reduce((best,p)=>loopDist(p.s,near)<loopDist(best.s,near)?p:best)
+  const fuelDistance=loopDist(nearFuel.s,near)
+  const nearToll = pickNearest('Toll')
+  const villageIdx = locations.findIndex((x) => x[0] === 9575)
+  const villageDist = villageIdx >= 0 ? loopDist(9575, near) : Infinity
+  const pv =
+    fuelDistance<=1400 && fuelDistance<=nearToll.dist
+      ? { img: 'fuel.jpg', tag: 'NEAREST FUEL STATION', title: nearFuel.name, dist: fmtDist(fuelDistance) + ' away', act: 'pump-'+nearFuel.s }
+      : nearToll.loc && nearToll.dist <= 1600
+        ? { img: 'toll.jpg', tag: 'NEAREST TOLL PLAZA', title: nearToll.loc[1], dist: fmtDist(nearToll.dist) + ' away', act: 'loc-' + nearToll.idx }
+        : villageDist <= 1800
+          ? { img: 'village.jpg', tag: 'MOUNTAIN VILLAGE', title: 'Hameau des Cimes', dist: fmtDist(villageDist) + ' away', act: 'loc-' + villageIdx }
+          : { img: 'summit.jpg', tag: 'FEATURED VIEWPOINT', title: 'Eagle Summit', dist: 'Scenic Pass', act: 'summit' }
   return panel(
     'World Map',
-    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore map-pills">${btn('site-0', 'Chalet')}${btn('site-8', 'Summit')}${btn('loc-' + locations.findIndex((v) => v[0] === 9575), 'Village')}${btn('loc-' + locations.findIndex((v) => v[0] === 13290), 'Fuel')}${btn('loc-' + locations.findIndex((v) => v[0] === 19680), 'Coast')}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="places"></div></div><div class="actions" id="mapActions"></div>`,
+    `<div class="atlas"><div class="mapbox"><canvas id="atlas"></canvas><div class="explore map-pills">${btn('site-0', 'Chalet')}${btn('summit', 'Summit')}${btn('loc-' + villageIdx, 'Village')}${btn('pump-'+nearFuel.s, 'Fuel')}${nearToll.idx >= 0 ? btn('loc-' + nearToll.idx, 'Toll') : ''}</div><div class="zoom">${round('plus', 'Zoom in', 'Plus') + round('minus', 'Zoom out', 'Minus') + round('center', 'Center', 'LocateFixed')}</div><div class="legend">${legend.map(([c, l]) => `<span class="chip ${c}"><b></b>${l}</span>`).join('')}</div></div><div class="map-side"><div class="map-preview-card"><img src="./gallery/${pv.img}" alt="${pv.title}"><div class="map-preview-body"><small>${pv.tag}</small><strong>${pv.title}</strong><span class="pv-dist">${pv.dist}</span>${btn(pv.act, 'Set Route', 'Navigation', 'primary')}</div></div><div class="places"></div></div></div><div class="actions" id="mapActions"></div>`,
     'map-panel',
     '32 km + Mountain Network &nbsp; / &nbsp; ' + region(v.s)[1],
   )
@@ -374,7 +433,7 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
           ([name, c]) =>
             `<button data-act="paint-${c}" aria-label="${name}" title="${name}" style="background:${c}" class="${c === d.car.paint ? 'checked' : ''}"></button>`,
         )
-        .join('')}</div>${color('paint', 'Custom colour')}${select('car.finish', 'Paint finish', ['Metallic', 'Matte', 'Satin', ...(level() > 1 ? ['Chrome'] : [])], d.car.finish)}${d.car.model === 0 ? select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) : ''}${color('rims', 'Wheel finish')}${color('brakes', 'Calipers')}${d.car.model === 0 ? color('leather', 'Interior') : ''}${color('led', 'Headlights')}${range('car.tint', 'Glass tint', 0.12, 0.94, 0.02, d.car.tint)}${row('Plate', `<input data-field="car.plate" type="text" value="${escape(d.car.plate)}" maxlength="9">`)}<div class="actions">${btn('stock', 'Factory', 'RotateCcw')}${btn('gcustom', 'Done', 'Check', 'primary')}</div></div>`
+        .join('')}</div>${color('paint', 'Custom colour')}${select('car.finish', 'Paint finish', ['Metallic', 'Matte', 'Satin', ...(level() > 1 ? ['Chrome'] : [])], d.car.finish)}${d.car.model === 0 ? select('car.wheels', 'Wheel style', ['Original', 'Ten spoke'], d.car.wheels) : ''}${color('rims', 'Wheel finish')}${d.car.model===1?'':color('brakes', 'Calipers')}${d.car.model === 0 ? color('leather', 'Interior') : ''}${d.car.model===1?'':color('led', 'Headlights')}${range('car.tint', 'Glass tint', 0.12, 0.94, 0.02, d.car.tint)}${row('Plate', `<input data-field="car.plate" type="text" value="${escape(d.car.plate)}" maxlength="9">`)}<div class="actions">${btn('stock', 'Factory', 'RotateCcw')}${btn('gcustom', 'Done', 'Check', 'primary')}</div></div>`
     : ''
 
   const angles:[number,string,Icon][]=[[0,'Orbit','RotateCcw'],[1,'Front','CarFront'],[2,'Rear','ArrowDown'],[3,'Side','ChevronRight'],[5,'Top','Scan'],[6,'Cabin','Gauge'],[7,'Wheel','Disc3']]
@@ -402,11 +461,11 @@ export function hud() {
   return `<section class="hud ${pads ? 'touch' : ''} ${d.hud ? '' : 'minimal'}">
  <div class="hud-title"><small>${modes[run.mode].name}</small><b id="region"></b></div>
  <div class="objective" id="mission"></div>
- <div class="tools hud-tools">${round('horn', 'Horn · H', 'Volume2')}${round('lights', 'Headlights', 'Lightbulb')}${round('camera', 'Change camera', 'Camera')}${round('reset', 'Reset vehicle', 'RotateCcw')}${round('pause', 'Pause', 'Pause')}</div>
+ <div class="tools hud-tools">${pads?'':round('horn', 'Horn · H', 'Volume2')}${round('lights', 'Headlights', 'Lightbulb')}${round('camera', 'Change camera', 'Camera')}${round('reset', 'Reset vehicle', 'RotateCcw')}${round('pause', 'Pause', 'Pause')}</div>
  <button class="minimap" data-act="map" aria-label="Open world map"><canvas id="mini"></canvas><span class="map-chip">${i('Map')}${tr('Map', 'Karte')}</span></button>
  <div class="gauge" aria-label="Speedometer">
  <svg class="dial" viewBox="0 0 200 200" aria-hidden="true">
- <defs><linearGradient id="gaugeGold" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#d9b57c"/><stop offset="1" stop-color="#fff3d6"/></linearGradient></defs>
+ <defs><linearGradient id="gaugeGold" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#10b981"/><stop offset="0.45" stop-color="#84cc16"/><stop offset="0.78" stop-color="#f97316"/><stop offset="1" stop-color="#ef233c"/></linearGradient></defs>
  <circle class="track" cx="100" cy="100" r="86" pathLength="100"/>
  <circle id="speedArc" class="speed-arc" cx="100" cy="100" r="86" pathLength="100"/>
  <circle class="track inner" cx="100" cy="100" r="72" pathLength="100"/>
@@ -415,12 +474,21 @@ export function hud() {
  <div class="gauge-core"><span id="gear">1</span><strong id="speed">000</strong><small>${d.mph ? 'MPH' : 'KM/H'}</small></div>
  <div class="rev" aria-hidden="true"><b></b></div>
  </div>
- <div class="dash-info"><div id="telemetry"></div><div id="weather"></div><div class="fuel-meter"><span id="fuelPct">⛽ 100%</span><div class="fuel-track"><b id="fuelBar"></b></div></div><div id="limit"></div></div>
+ <div class="dash-info"><div id="telemetry"></div><div id="weather"></div><div class="fuel-meter"><span id="fuelPct">⛽ 100%</span><div class="fuel-track"><b id="fuelBar"></b></div></div><div class="hud-assists"><i class="${d.abs ? 'on-cyan' : ''}">ABS</i><i class="${d.tc ? 'on-cyan' : ''}">TCS</i><i class="${d.esc ? 'on-cyan' : ''}">ESP</i><i class="on-lime">${d.car.model ? '4WD' : 'AWD'}</i></div><div id="limit"></div></div>
  <div id="count"></div>
  ${
    pads
-     ? `<div class="signals">${round('leftSignal', 'Left indicator', 'ChevronLeft')}${round('rightSignal', 'Right indicator', 'ChevronRight')}${round('horn', 'Horn', 'Volume2')}</div><div id="wheel" aria-label="Steering wheel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="#10161a77" stroke="#f0f2f4bd" stroke-width="10"/><path d="M8 50 44 55 55 73 58 111 64 111 65 73 76 55 112 50" fill="none" stroke="#f5f6f8be" stroke-width="9"/><path d="M60 2v12" stroke="var(--accent)" stroke-width="7"/></svg>${mark}</div>
- <div class="pedals"><div><button data-pedal="reverse" aria-label="Reverse">R</button><button data-pedal="hand" aria-label="Handbrake">P</button></div><button data-pedal="brake">BRAKE</button><button data-pedal="gas">GAS</button></div>
+     ? `<div class="signals">${round('leftSignal', 'Left indicator', 'ChevronLeft')}${round('rightSignal', 'Right indicator', 'ChevronRight')}${round('horn', 'Horn', 'Volume2')}</div><div id="wheel" aria-label="Steering wheel"><svg viewBox="0 0 120 120" aria-hidden="true">
+ <defs><linearGradient id="aluminium" x2=".25" y2="1">
+ <stop stop-color="#fafcff"/><stop offset=".3" stop-color="#a3b1bc"/><stop offset=".6" stop-color="#424e5c"/><stop offset="1" stop-color="#ced9e1"/>
+ </linearGradient></defs>
+ <circle cx="60" cy="60" r="51" stroke="url(#aluminium)" stroke-width="14" fill="#070e1870"/>
+ <circle cx="60" cy="60" r="51" stroke="#121821" stroke-width="11" fill="none"/>
+ <path d="M10 49 42 50Q60 46 78 50L110 49 108 65 83 69Q72 73 67 109L53 109Q48 73 37 69L12 65Z" fill="url(#aluminium)" stroke="#131923"/>
+ <path d="M11 51 38 53 49 67 57 105 63 105 71 67 82 53 109 51 107 62 79 65Q67 67 60 87Q53 67 41 65L13 62Z" fill="#1e2631"/>
+ <circle cx="60" cy="60" r="21" fill="#111821" stroke="#4a5663" stroke-width="1.3"/>
+ <path d="M60 3v11" stroke="#ef233c" stroke-width="5"/><path d="M20 57h10m-5-4v8m65-4h10" stroke="white" stroke-width="1.4"/></svg>${mark}</div>
+ <div class="pedals"><div><button data-pedal="reverse" aria-label="Reverse">R</button><button data-pedal="hand" aria-label="Handbrake">P</button></div><button data-pedal="brake" aria-label="Brake"><span>Brake</span></button><button data-pedal="gas" aria-label="Accelerate"><span>Gas</span></button></div>
  ${d.manual ? '<div class="shift">' + round('down', 'Shift down', 'Minus') + round('up', 'Shift up', 'Plus') + '</div>' : ''}`
      : ''
  }

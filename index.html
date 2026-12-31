@@ -3,10 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#080a0d" />
-    <meta name="description" content="AURÉVOLT DRIVE by SOOBAN TALHA TECHNOLOGIES — A premium browser-based open-world alpine and coastal driving simulator." />
+    <meta name="theme-color" content="#06080d" />
+    <meta name="description" content="AURÉVOLT DRIVE by SOOBAN TALHA TECHNOLOGIES — Next-generation browser-based open-world alpine, coastal and off-road driving simulator." />
     <meta name="google-site-verification" content="4BDDXS2yt8nxlysyoEk3UzFg4qKsxu1z49c7sbjl4Po" />
     <title>AURÉVOLT DRIVE — SOOBAN TALHA TECHNOLOGIES</title>
+    <link rel="preload" as="image" href="./col-rouge.webp" fetchpriority="high" />
     <link rel="icon" href="./crest.svg" />
   </head>
   <body>
@@ -17,7 +18,201 @@
         </clipPath>
       </defs>
     </svg>
-    <main id="launch"></main>
+
+    <header class="tx-nav" id="txNav">
+      <a class="tx-brand" href="#home" aria-label="AURÉVOLT DRIVE">
+        <i class="tx-st"><img src="./st.png" alt="" /></i>
+        <span>SOOBAN TALHA<small>TECHNOLOGIES</small></span>
+      </a>
+      <nav id="site-links" aria-label="Site navigation">
+        <a href="#home" class="active">Home</a>
+        <a href="#vehicles">Vehicles</a>
+        <a href="#world">World</a>
+        <a href="#gallery">Gallery</a>
+        <a href="#about">About</a>
+        <a href="./licenses.html">Licenses</a>
+        <a href="#support">Support</a>
+      </nav>
+      <a class="av-garage" href="./play.html?go=garage">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19V7l10-5 10 5v12M6 17h12v-3l-2-4H8l-2 4zM6 14h12M7 17v3m10-3v3"/></svg>Garage
+      </a>
+      <button id="site-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-links"><span></span></button>
+    </header>
+
+    <main>
+      <section class="av-cover" id="home">
+        <img class="av-image" src="./col-rouge.webp" alt="" width="1921" height="819" fetchpriority="high" />
+        <div class="av-intro">
+          <div class="av-caption"><i></i> Open world driving</div>
+          <h1><img src="./aurevolt.svg" alt="AURÉVOLT DRIVE" /></h1>
+          <div class="av-links">
+            <a class="tx-btn tx-btn-red av-play" href="./play.html">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3v18l16-9z"/></svg>
+              Play now
+            </a>
+            <a href="#vehicles" class="av-fleet">View fleet <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <div class="av-routes">
+          <div class="av-routes-bar"><span>Quick drive</span><i></i><a href="./play.html?go=map">World map <span aria-hidden="true">↗</span></a></div>
+          <div class="av-stages">
+            <a href="./play.html?go=freeroam"><img src="./gallery/toll.jpg" alt=""/><div><small>01 / Highway</small>Free roam</div></a>
+            <a href="./play.html?go=village"><img src="./gallery/village.jpg" alt=""/><div><small>02 / Village</small>Hameau des Cimes</div></a>
+            <a href="./play.html?go=summit"><img src="./gallery/summit.jpg" alt=""/><div><small>03 / Off-road</small>Eagle Summit</div></a>
+          </div>
+        </div>
+      </section>
+      <div class="av-tools">
+        <a href="./play.html?go=photo">Photo mode ↗</a><a href="./play.html?go=settings">Settings ↗</a><a href="#features">Features ↓</a><a href="#founder">Studio ↓</a>
+      </div>
+
+    <section class="tx-sec" id="about">
+      <div class="tx-split">
+        <div>
+          <small class="tx-kicker k-emerald">AURÉVOLT DRIVE</small>
+          <h2>From the coast to the summit.</h2>
+        </div>
+        <div class="tx-split-body">
+          <p>Follow the coast past Port Azur, climb the cobbled lanes of Hameau des Cimes or take the rough track up to Eagle Summit. Drive the full 32 km circuit in your browser and save your progress on this device.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="tx-sec" id="vehicles">
+      <div class="tx-head">
+        <small class="tx-kicker k-red">SHOWROOM FLEET</small>
+        <h2>Choose your car.</h2>
+      </div>
+      <div class="tx-fleet">
+        <a class="tx-card ac-emerald" href="./play.html?go=garage&car=2">
+          <figure><img src="./thumbs/montclair.webp" alt="Montclair 130" /><em>DEFAULT</em></figure>
+          <div class="tx-card-meta">
+            <span>EXPEDITION · 4WD</span>
+            <h3>Montclair 130</h3>
+            <div class="tx-specs"><b>296 HP</b><b>650 NM</b><b>7.5 S</b></div>
+          </div>
+        </a>
+        <a class="tx-card ac-cyan" href="./play.html?go=garage&car=1">
+          <figure><img src="./thumbs/altis.webp" alt="Altis SUV" /></figure>
+          <div class="tx-card-meta">
+            <span>ALL-TERRAIN · 4WD</span>
+            <h3>Altis SUV</h3>
+            <div class="tx-specs"><b>201 HP</b><b>500 NM</b><b>9.4 S</b></div>
+          </div>
+        </a>
+        <a class="tx-card ac-red" href="./play.html?go=garage&car=0">
+          <figure><img src="./thumbs/veloce.webp" alt="Véloce V10" /></figure>
+          <div class="tx-card-meta">
+            <span>GRAND TOURER · AWD</span>
+            <h3>Véloce V10</h3>
+            <div class="tx-specs"><b>602 HP</b><b>560 NM</b><b>3.2 S</b></div>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <section class="tx-sec" id="world">
+      <div class="tx-head">
+        <small class="tx-kicker k-lime">THE ROUTE</small>
+        <h2>On the road.</h2>
+      </div>
+      <div class="tx-metrics">
+        <div class="m-emerald"><strong>32<em>KM</em></strong><span>Seamless Circuit</span></div>
+        <div class="m-orange"><strong>10</strong><span>Mountain branches</span></div>
+        <div class="m-red"><strong>6</strong><span>Aurévolt Fuel Stations</span></div>
+        <div class="m-cyan"><strong>3</strong><span>6-Lane Toll Plazas</span></div>
+      </div>
+    </section>
+
+    <section class="tx-sec" id="founder">
+      <div class="tx-founder">
+        <div class="tx-founder-id">
+          <i class="tx-st lg"><img src="./st.png" alt="SOOBAN TALHA TECHNOLOGIES" /></i>
+          <small class="tx-kicker k-red">FOUNDER’S MESSAGE</small>
+          <h3>Sooban Talha</h3>
+          <span>Founder &amp; Lead Developer<br />SOOBAN TALHA TECHNOLOGIES</span>
+        </div>
+        <div class="tx-founder-text">
+          <p class="tx-lead">I built <strong>AURÉVOLT DRIVE</strong> so anyone on a phone or laptop can open a link and step immediately into a calm, realistic, beautifully crafted open-world drive — without heavy installs, forced logins, or paywalls.</p>
+          <p>Start beside the ocean breeze of <em>Port Azur</em> with fuel stations and multi-lane toll plazas ahead, then climb into the pine forests and stone cottages of <em>Hameau des Cimes</em>. Every control, reflection, shadow, and sound is tuned for precision and smoothness.</p>
+          <p class="tx-sig">Thank you for driving with us.<strong>— SOOBAN TALHA</strong></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="tx-sec" id="features">
+      <div class="tx-head">
+        <small class="tx-kicker k-orange">ENGINEERING</small>
+        <h2>Built like a digital cockpit.</h2>
+      </div>
+      <div class="tx-features">
+        <article class="f-emerald"><i>01</i><h4>120 Hz Suspension Physics</h4><p>Weight transfer, anti-roll response, surface grip matrix, and natural off-road articulation.</p></article>
+        <article class="f-cyan"><i>02</i><h4>HDRI Sky &amp; Soft Shadows</h4><p>PMREM-prefiltered environment lighting, dynamic weather, fog, rain, and alpine snow.</p></article>
+        <article class="f-red"><i>03</i><h4>Organic Traffic &amp; Tolls</h4><p>Clean GLB traffic flow with smooth lane behavior and automatic boom barriers at 3 plazas.</p></article>
+        <article class="f-lime"><i>04</i><h4>Luxury 3D Showroom</h4><p>Real-time orbit, paint finishes, rim &amp; caliper styling, glass tint, and custom plates.</p></article>
+        <article class="f-orange"><i>05</i><h4>Spatial Sound &amp; Particles</h4><p>Mud splashes, gravel dust, water spray, turbo spool, distinct engine profiles, and twin-tone horns.</p></article>
+        <article class="f-silver"><i>06</i><h4>Cartographic World Map</h4><p>Layered contour relief, colour-coded road hierarchy, glowing route paths, and destination previews.</p></article>
+      </div>
+    </section>
+
+    <section class="tx-sec" id="gallery">
+      <div class="tx-head">
+        <small class="tx-kicker k-cyan">IN-ENGINE</small>
+        <h2>Destinations ready to drive.</h2>
+      </div>
+      <div class="tx-gallery">
+        <a class="g-orange" href="./play.html?go=village"><img src="./gallery/village.jpg" alt="Hameau des Cimes" /><span>Hameau des Cimes</span></a>
+        <a class="g-emerald" href="./play.html?go=summit"><img src="./gallery/summit.jpg" alt="Eagle Summit Viewpoint" /><span>Eagle Summit</span></a>
+        <a class="g-red" href="./play.html?go=fuel"><img src="./gallery/fuel.jpg" alt="Aurévolt Fuel Station" /><span>Aurévolt Fuel</span></a>
+        <a class="g-cyan" href="./play.html?go=toll"><img src="./gallery/toll.jpg" alt="Péage Aurévolt" /><span>Péage Aurévolt</span></a>
+      </div>
+    </section>
+
+    <section class="tx-sec" id="support">
+      <div class="tx-support">
+        <article>
+          <small class="tx-kicker k-red">SUPPORT &amp; CONTACT</small>
+          <h4>SOOBAN TALHA TECHNOLOGIES</h4>
+          <p>Feedback, bug reports, or collaboration? Contact our studio directly.</p>
+          <div class="tx-mail-row">
+            <a class="tx-mail" href="mailto:soobantalhatechnologies@gmail.com">soobantalhatechnologies@gmail.com</a>
+            <button type="button" class="tx-btn tx-btn-titanium tx-btn-xs" id="copyMail" data-mail="soobantalhatechnologies@gmail.com"><span>Copy</span></button>
+          </div>
+          <a class="tx-link" href="https://github.com/soobantalha/audi-r8-game" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a>
+        </article>
+        <article>
+          <small class="tx-kicker k-emerald">PRIVACY</small>
+          <h4>Local-First Saves</h4>
+          <p>No account required. Saves stay in <code>localStorage</code>; telemetry records only display name, mode, car, FPS &amp; error summaries.</p>
+        </article>
+        <article>
+          <small class="tx-kicker k-cyan">LICENSES &amp; TERMS</small>
+          <h4>Verified Attribution</h4>
+          <p>Custom in-game badges protect third-party trademarks. All third-party assets retain their respective licences.</p>
+          <a class="tx-link" href="./licenses.html">Open Credits &amp; Licenses ↗</a>
+        </article>
+      </div>
+    </section>
+
+    </main>
+    <footer class="tx-foot">
+      <div>
+        <img src="./aurevolt.svg" alt="AURÉVOLT DRIVE" />
+        <small>SOOBAN TALHA TECHNOLOGIES · <a href="mailto:soobantalhatechnologies@gmail.com">soobantalhatechnologies@gmail.com</a></small>
+      </div>
+      <nav>
+        <a href="#home">Home</a>
+        <a href="#about">About</a>
+        <a href="#vehicles">Vehicles</a>
+        <a href="#world">World</a>
+        <a href="#founder">Founder</a>
+        <a href="./licenses.html">Licenses</a>
+        <a href="./licenses.html#privacy-sec">Privacy</a>
+        <a href="./licenses.html#terms-sec">Terms</a>
+        <a href="./play.html">Enter Game</a>
+      </nav>
+    </footer>
+
     <script type="module" src="/src/landing.ts"></script>
   </body>
 </html>

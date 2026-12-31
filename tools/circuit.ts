@@ -9,7 +9,7 @@ const car = new Vehicle(),
   obstacles = new Obstacles()
 car.reset(0, 1.84)
 const options = {
-  car: { model: 2 },
+  car: { model: Number(process.argv[2] ?? 2) },
   run: { mode: 0 },
   steering: 1,
   smoothing: 9,

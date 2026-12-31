@@ -1,3 +1,4 @@
+import { TOLL_STATIONS, GAS_STATIONS } from './mountainNet'
 import { freeway, express, rampLevel, trailRise, beachAccess, shoreLevel } from './network'
 import {
   residences,
@@ -45,7 +46,8 @@ export const locations = [
   ...markers,
   ...overlooks,
 ] as const
-const regions = locations.slice(0, locations.length - overlooks.length)
+// Keep save IDs in insertion order. HUD lookups need physical order.
+const regions = locations.slice(0, locations.length - overlooks.length).sort((a,b)=>a[0]-b[0])
 export const region = (s: number) =>
   local(s) > length - 60
     ? locations[0]
@@ -197,13 +199,34 @@ function spline(s: number, j: number) {
 const samples = [] as { x: number; z: number; y: number; a: number; bank: number }[]
 let x = 0,
   z = 0
+// Level the complete footprint of each rigid infrastructure model before
+// integrating the road. Both terrain and vehicle projection use this curve.
+const pads = GAS_STATIONS.filter(g=>Math.abs(g.d)<35)
+function straight(s:number) {
+  const a = spline(s,1)
+  for (const station of TOLL_STATIONS) {
+    const dist=Math.abs(s-station)
+    if (dist<95) return mix(a,spline(station,1),smooth((95-dist)/59))
+  }
+  return a
+}
+function grade(s:number){
+  const y=spline(s,2)
+  for(const t of TOLL_STATIONS)if(Math.abs(s-t)<68)return mix(y,spline(t,2),smooth((68-Math.abs(s-t))/35))
+  for(const p of pads)if(Math.abs(s-p.s)<53)return mix(y,spline(p.s,2),smooth((53-Math.abs(s-p.s))/26))
+  return y
+}
+function crossfall(s:number,d:number){
+  for(const t of TOLL_STATIONS) if(Math.abs(s-t)<76)return smooth((Math.abs(s-t)-35)/41)
+  if(d<0)for(const p of pads)if(Math.abs(s-p.s)<56)return smooth((Math.abs(s-p.s)-27)/29)
+  return 1
+}
 for (let i = 0; i <= length; i++) {
-  const straight = (s:number) => mix(spline(s,1),spline(13640,1),smooth((70-Math.abs(s-13640))/38))
   const a = (straight(i) * Math.PI) / 180
   samples.push({
     x,
     z,
-    y: mix(mix(spline(i,2),spline(13640,2),smooth((68-Math.abs(i-13640))/35)),spline(13290,2),smooth((53-Math.abs(i-13290))/26)),
+    y: grade(i),
     a,
     bank: clamp((straight(i + 3) - straight(i - 3)) * 0.007, -0.074, 0.074),
   })
@@ -256,12 +279,12 @@ export function road(s: number, d = 0) {
     p = samples[j],
     q = samples[j + 1]
   const a = mix(p.a, q.a, t),
-    bank = mix(p.bank, q.bank, t)
+    bank = mix(p.bank, q.bank, t), flat = d ? crossfall(l,d) : 1
   return {
     x: mix(p.x, q.x, t) + k * samples[length].x + Math.cos(a) * d,
     z: mix(p.z, q.z, t) + k * samples[length].z + Math.sin(a) * d,
     y:
-      (Math.abs(l-13640)<76 || Math.abs(l-13290)<56 && d<0) ? mix(p.y,q.y,t) - (d*bank+0.009*Math.abs(d))*smooth(Math.abs(l-13640)<76?(Math.abs(l-13640)-35)/41:(Math.abs(l-13290)-27)/29) : d > 5.6 && beachAccess(s)
+      flat<1 ? mix(p.y,q.y,t) - (d*bank+0.009*Math.abs(d))*flat : d > 5.6 && beachAccess(s)
         ? shoreLevel(s, d, mix(p.y, q.y, t) - d * bank - 0.009 * d)
         : estateHeight(
             s,
@@ -335,8 +358,8 @@ export const milestones = (s: number) =>
 export const modes = [
   {
     name: 'Open World',
-    desc: 'Villages · Summits · Seaside',
-    start: 6046,
+    desc: 'Port Azur · Fuel · Toll · Summits',
+    start: 22690,
     end: 0,
     gold: 0,
     xp: 0,

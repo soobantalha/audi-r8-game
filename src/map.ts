@@ -1,6 +1,6 @@
 import type { Object3D } from 'three'
 import { beaches, sandRoute, tracks, trail, junction, ramp } from './network'
-import { branchOffset, queryMountainSD, GAS_STATIONS, MOUNTAIN_BRANCHES, MOUNTAIN_POIS, sampleBranchSD } from './mountainNet'
+import { fuelAisle, branchOffset, queryMountainSD, GAS_STATIONS, TOLL_STATIONS, MOUNTAIN_BRANCHES, MOUNTAIN_POIS, sampleBranchSD } from './mountainNet'
 import { road, length, locations, clamp, spur, width } from './route'
 import {
   activeHome,
@@ -19,12 +19,12 @@ import {
 import { data } from './state'
 import { Vehicle } from './vehicle'
 const poiTone = (kind: string) => {
-  if (kind === 'Petrol') return '#ff9a3c'
+  if (kind === 'Petrol') return '#5ec8ff'
   if (kind === 'Toll') return '#b58cff'
-  if (['Café', 'Restaurant', 'Hotel', 'Resort'].includes(kind)) return '#f2c879'
+  if (['Café', 'Restaurant', 'Hotel', 'Resort'].includes(kind)) return '#7dd3fc'
   if (['Viewpoint', 'Beach', 'Park', 'Square', 'Lake', 'Waterfall'].includes(kind)) return '#6fd0e6'
-  if (['Chalet', 'House', 'Cottage', 'Villa', 'Mansion', 'Cabin'].includes(kind)) return '#e7d3a8'
-  return '#d9bd8c'
+  if (['Chalet', 'House', 'Cottage', 'Villa', 'Mansion', 'Cabin'].includes(kind)) return '#c8d4e2'
+  return '#9db2c7'
 }
 const poiMark = (kind: string) =>
   kind === 'Petrol'
@@ -54,7 +54,7 @@ export class Atlas {
   scenic = false
   choose(s: number, site = -1, side = false) {
     const match=MOUNTAIN_POIS.find(p=>Math.abs(wrap(s)-p.s)<.1)
-    this.mountain=match?queryMountainSD(match.s,match.d)?.id??'':wrap(s)===13290?'fuel':''
+    this.mountain=match?queryMountainSD(match.s,match.d)?.id??'':GAS_STATIONS.some(st=>st.s===wrap(s))?'fuel':''
     if(this.mountain)side=false
     this.branch = undefined
     this.scenic = false
@@ -77,7 +77,12 @@ export class Atlas {
     return this.site >= 0 && this.waypoint !== null ? homeAt(this.waypoint) : undefined
   }
   targetD(s: number) {
-    if(this.mountain==='fuel')return -19.8*clamp((48-Math.abs(wrap(s)-13290))/33)
+    if(this.mountain==='fuel' && this.waypoint!==null){
+      const station=GAS_STATIONS.find(st=>st.s===wrap(this.waypoint!))
+      if (!station) return 0
+      const access=Math.abs(station.d)<35 ? 0 : lane(s)
+      return access+(fuelAisle(station.d)-access)*clamp((48-Math.abs(wrap(s)-station.s))/33)
+    }
     if(this.mountain)return branchOffset(this.mountain,s)
     if (this.branch === 'sand') return sandRoute(s)
     if (this.branch === 'ramp') return ramp(s)
@@ -168,13 +173,13 @@ export class Atlas {
     }
     if (this.home && onLane(v.s, v.d) && !activeHome(v.s, v.d) && distance < 124)
       hint = way === 1 ? '↖' : '↗'
-    if (this.scenic || this.branch) {
+    if (this.scenic || this.branch || this.mountain) {
       const next = this.targetD(v.s + way * 55)
       if (Math.abs(next) > 5 && Math.abs(v.d) < 5) hint = next * way < 0 ? '↖' : '↗'
     }
     const name =
       this.site < 0
-        ? (locations.find((l) => Math.abs(l[0] - wrap(goal)) < 0.1)?.[1] ?? 'Pin')
+        ? (MOUNTAIN_POIS.find(p=>Math.abs(p.s-wrap(goal))<.1)?.name ?? GAS_STATIONS.find(p=>p.s===wrap(goal))?.name ?? locations.find((l) => Math.abs(l[0] - wrap(goal)) < 0.1)?.[1] ?? 'Pin')
         : entries[this.site][1]
     return (
       hint +
@@ -200,27 +205,35 @@ export class Atlas {
     if(canvas.width!==widthPx||canvas.height!==heightPx){canvas.width=widthPx; canvas.height=heightPx}
     c.setTransform(ratio,0,0,ratio,0,0)
     c.clearRect(0,0,w,h)
-    c.fillStyle = mini ? '#0e161bb8' : '#10191d'
+    c.fillStyle = mini ? '#0b1116d6' : '#0b1116'
     c.fillRect(0, 0, w, h)
     const base = length * Math.floor(v.s / length),
       a = mini ? v.heading : 0,
       mid = mini ? v : road(this.focus ?? base + length / 2)
     const k = mini ? w / 230 : Math.min(h / 26000, w / 6400) * this.zoom
     if (!mini) {
-      // Topographic contour rings & rich alpine satellite backdrop for instant spatial clarity
-      const grad = c.createRadialGradient(w * 0.5, h * 0.48, 20, w * 0.5, h * 0.48, Math.max(w, h) * 0.72)
-      grad.addColorStop(0, '#1f322a')
-      grad.addColorStop(0.55, '#152223')
-      grad.addColorStop(1, '#0c1216')
+      // Rich luxury alpine-relief GPS backdrop with soft layered elevation contours & vignette
+      const grad = c.createRadialGradient(w * 0.5, h * 0.48, 30, w * 0.5, h * 0.48, Math.max(w, h) * 0.78)
+      grad.addColorStop(0, '#1e312b')
+      grad.addColorStop(0.45, '#132024')
+      grad.addColorStop(1, '#090e13')
       c.fillStyle = grad
       c.fillRect(0, 0, w, h)
-      c.strokeStyle = 'rgba(231,190,124,0.065)'
+      c.save()
+      c.strokeStyle = 'rgba(94, 200, 255,0.055)'
       c.lineWidth = 1
-      for (let r = 80; r < Math.max(w, h); r += 78) {
+      for (let r = 64; r < Math.max(w, h) * 1.1; r += 64) {
         c.beginPath()
-        c.ellipse(w * 0.5 + (this.dx % 90) * 0.25, h * 0.48 + (this.dy % 90) * 0.25, r * 1.15, r * 0.78, 0.2, 0, Math.PI * 2)
+        c.ellipse(w * 0.5 + (this.dx % 96) * 0.22, h * 0.48 + (this.dy % 96) * 0.22, r * 1.18, r * 0.74, 0.22, 0, Math.PI * 2)
         c.stroke()
       }
+      c.strokeStyle = 'rgba(130,190,210,0.04)'
+      for (let r = 96; r < Math.max(w, h); r += 110) {
+        c.beginPath()
+        c.ellipse(w * 0.28 + (this.dx % 96) * 0.14, h * 0.34 + (this.dy % 96) * 0.14, r * 0.9, r * 0.65, -0.35, 0, Math.PI * 2)
+        c.stroke()
+      }
+      c.restore()
     }
     const project = (s: number, d = 0) => {
       const p = road(s, d),
@@ -282,7 +295,7 @@ export class Atlas {
     }
     for (const [a, b] of beaches)
       if (!mini || Math.abs(wrap(v.s) - (a + b) / 2) < 610)
-        path(base + a, base + b, '#efc88e', mini ? 3.7 : 2.7, sandRoute)
+        path(base + a, base + b, '#b8d7eb', mini ? 3.7 : 2.7, sandRoute)
     // Draw all mountain off-road, gravel, mud, rock, and village roads from mountainNet!
     for (const br of MOUNTAIN_BRANCHES) {
       if(mini && (wrap(v.s)<br.anchorS-235||wrap(v.s)>br.anchorS+940))continue
@@ -299,19 +312,27 @@ export class Atlas {
       c.lineJoin = 'round'
       c.lineCap = 'round'
       if (br.category === 'mountain') {
-        c.strokeStyle = '#f1b94e'
+        c.strokeStyle = '#84cc16'
         c.lineWidth = mini ? 3.8 : 3.2
       } else if (br.category === 'village') {
-        c.strokeStyle = '#e7d6b2'
+        c.strokeStyle = '#e2e8f0'
         c.lineWidth = mini ? 3.0 : 2.6
         c.setLineDash([4, 3])
       } else {
-        c.strokeStyle = br.surface === 'mud' ? '#a66b3a' : br.surface === 'rock' ? '#c8ced4' : '#e0a958'
+        c.strokeStyle = br.surface === 'mud' ? '#f97316' : br.surface === 'rock' ? '#cbd5e1' : '#fb923c'
         c.lineWidth = mini ? 3.0 : 2.3
         c.setLineDash([6, 4])
       }
       c.stroke()
       c.restore()
+    }
+    // Reserve each label across all layers. Small screens have fewer
+    // labelled points, but the same selectable destinations.
+    const labels: [number,number][]=[]
+    function labelAt(x:number,y:number){
+      if(y<48 || y>h-18 || x<6 || x>w-6 || labels.some(([i,j])=>Math.abs(i-x)<148&&Math.abs(j-y)<18))return false
+      labels.push([x,y])
+      return true
     }
     // Mountain POIs (Village, Viewpoints, Camps, Cabins)
     if (!mini) {
@@ -322,12 +343,12 @@ export class Atlas {
         if (p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) continue
         const col =
           poi.kind === 'Village'
-            ? '#d94d3a'
+            ? '#f97316'
             : poi.kind === 'Camp'
-              ? '#eb8d36'
+              ? '#fb923c'
               : poi.kind === 'Viewpoint'
-                ? '#3aa884'
-                : '#b7905b'
+                ? '#10b981'
+                : '#38bdf8'
         c.beginPath()
         c.arc(p.x, p.y, poi.kind === 'Village' ? 8 : 6.5, 0, Math.PI * 2)
         c.fillStyle = col
@@ -339,24 +360,28 @@ export class Atlas {
         c.textAlign = 'center'
         c.font = 'bold 9px Inter,Arial'
         c.fillText(poi.kind === 'Village' ? 'V' : poi.kind === 'Camp' ? 'C' : poi.kind === 'Viewpoint' ? 'O' : 'H', p.x, p.y + 3)
-        if (this.zoom >= 4) {
+        if (this.zoom >= 4 && labelAt(p.x,p.y)) {
           c.textAlign = 'left'
           c.font = 'bold 11px Inter,Arial'
           c.strokeStyle = '#0d1418'
           c.lineWidth = 3.5
           c.strokeText(poi.name, p.x + 11, p.y + 4)
-          c.fillStyle = '#fff5e0'
+          c.fillStyle = '#edf6fc'
           c.fillText(poi.name, p.x + 11, p.y + 4)
         }
       }
       for (const st of GAS_STATIONS) {
         const p = project(base + st.s, st.d)
-        if(st.s===13290)this.markers.unshift({...p,track:'fuel'})
+        this.markers.unshift({...p,track:'fuel'})
+        c.beginPath()
+        c.arc(p.x, p.y, 11, 0, Math.PI * 2)
+        c.fillStyle = 'rgba(239,35,60,0.24)'
+        c.fill()
         c.beginPath()
         c.arc(p.x, p.y, 7.5, 0, Math.PI * 2)
-        c.fillStyle = '#df5e26'
+        c.fillStyle = '#ef233c'
         c.fill()
-        c.strokeStyle = '#fff'
+        c.strokeStyle = '#f0f6fc'
         c.lineWidth = 1.6
         c.stroke()
         c.fillStyle = '#fff'
@@ -364,20 +389,41 @@ export class Atlas {
         c.font = 'bold 9px Inter,Arial'
         c.fillText('F', p.x, p.y + 3)
       }
+      for (const ts of TOLL_STATIONS) {
+        const p = project(base + ts, 0)
+        if (p.x < -20 || p.x > w + 20 || p.y < -20 || p.y > h + 20) continue
+        c.beginPath()
+        c.arc(p.x, p.y, 11.5, 0, Math.PI * 2)
+        c.fillStyle = 'rgba(249,115,22,0.26)'
+        c.fill()
+        c.beginPath()
+        c.arc(p.x, p.y, 7.5, 0, Math.PI * 2)
+        c.fillStyle = '#f97316'
+        c.fill()
+        c.strokeStyle = '#f0f6fc'
+        c.lineWidth = 1.6
+        c.stroke()
+        c.fillStyle = '#fff'
+        c.textAlign = 'center'
+        c.font = 'bold 9px Inter,Arial'
+        c.fillText('T', p.x, p.y + 3)
+      }
     }
     for (const [a, b] of tracks)
       if (!mini || Math.abs(wrap(v.s) - (a + b) / 2) < 680)
-        path(base + a, base + b, '#bc966a', mini ? 3.5 : 2.5, trail)
+        path(base + a, base + b, '#7b93ab', mini ? 3.5 : 2.5, trail)
     if (!mini || Math.abs(wrap(v.s) - junction) < 700)
       path(base + junction - 448, base + junction + 448, '#aebbc9', mini ? 4.2 : 3, ramp)
-    path(mini ? v.s - 225 : base - 200, mini ? v.s + 260 : base + length + 220, '#e3ebee', mini ? 5.5 : 5)
+    // Dual-pass highway casing + crisp surface stroke for AAA navigation readability
+    path(mini ? v.s - 225 : base - 200, mini ? v.s + 260 : base + length + 220, '#070b0f', mini ? 9.2 : 8.4)
+    path(mini ? v.s - 225 : base - 200, mini ? v.s + 260 : base + length + 220, '#e3ebee', mini ? 5.6 : 5.1)
     for (const [a] of districts) {
       if (mini && Math.abs(wrap(v.s) - a) > 820) continue
       path(base + a - 560, base + a + 560, '#aebbc9', 3.25, lane)
     }
     for (const h of residences) {
       if (mini ? Math.abs(wrap(v.s) - h.s) > 210 : this.zoom < 6) continue
-      path(base + h.entry, base + h.exit, '#e6cc9a', mini ? 2.6 : 2.4, (s) => driveway(s, h))
+      path(base + h.entry, base + h.exit, '#b4c9dc', mini ? 2.6 : 2.4, (s) => driveway(s, h))
     }
     for (const [a, name] of overlooks) {
       if (mini ? Math.abs(wrap(v.s) - a) > 132 : this.zoom < 7) continue
@@ -388,7 +434,7 @@ export class Atlas {
       c.textAlign = 'center'
       c.font = 'bold 9px Inter'
       c.fillText('P', p.x, p.y + 3)
-      if (!mini && this.zoom >= 16) {
+      if (!mini && this.zoom >= 16 && labelAt(p.x,p.y)) {
         c.textAlign = 'left'
         c.font = 'bold 11px Inter'
         c.fillText(name, p.x + 10, p.y + 4)
@@ -401,14 +447,14 @@ export class Atlas {
       if (p.x < -60 || p.y < 0 || p.x > w + 60 || p.y > h) continue
       if (home) {
         if (!mini) this.houses.push({ ...p, index: home.index })
-        c.fillStyle = '#f2d09c'
+        c.fillStyle = '#b8d7f0'
         c.beginPath()
         c.moveTo(p.x - 7, p.y)
         c.lineTo(p.x, p.y - 7)
         c.lineTo(p.x + 7, p.y)
         c.fill()
         c.fillRect(p.x - 5, p.y - 1, 10, 7)
-        c.fillStyle = '#2b241d'
+        c.fillStyle = '#111923'
         c.fillRect(p.x - 1.5, p.y + 1, 3, 5)
       } else if (!mini) {
         c.fillStyle = poiTone(kind)
@@ -438,7 +484,7 @@ export class Atlas {
         c.fillText(poiMark(kind) || 'P', p.x, p.y + 3)
       }
       c.fillStyle = 'white'
-      if (!mini && this.zoom >= 16) {
+      if (!mini && this.zoom >= 16 && labelAt(p.x,p.y)) {
         c.textAlign = 'right'
         c.font = 'bold 11px Inter'
         c.fillText(name, p.x - 10, p.y + 3)
@@ -453,9 +499,8 @@ export class Atlas {
     c.strokeStyle = '#90cce7'
     c.stroke()
     if (!mini) {
-      const placedLabels: [number, number][] = []
       for (const i of data.discovered)
-        path(base + locations[i][0] - 65, base + locations[i][0] + 64, '#b99766', 5)
+        path(base + locations[i][0] - 65, base + locations[i][0] + 64, '#5aa9d6', 5)
       for (const [s, name, category] of locations) {
         if (category.endsWith('parking')) continue
         const p = project(base + s)
@@ -478,12 +523,11 @@ export class Atlas {
         }
         // Keep map clean & visual: show text labels only for major spots or when zoomed in
         if (!major && this.zoom < 10) continue
-        if (placedLabels.some(([lx, ly]) => Math.abs(lx - p.x) < 126 && Math.abs(ly - p.y) < 22)) continue
-        placedLabels.push([p.x, p.y])
+        if(!labelAt(p.x,p.y))continue
         c.font = 'bold 10.5px Inter,Arial'
         c.lineWidth = 3.5
         c.strokeStyle = '#090d11'
-        c.fillStyle = '#fff5e6'
+        c.fillStyle = '#f0f6fc'
         const left = p.x > w * 0.62
         c.textAlign = left ? 'right' : 'left'
         const x = p.x + (left ? -13 : 13)
@@ -503,8 +547,15 @@ export class Atlas {
         path(
           mini ? Math.max(v.s - 220, start) : start,
           mini ? Math.min(v.s + 225, end) : end,
-          '#ffc677',
-          4,
+          'rgba(94, 200, 255,0.28)',
+          9.5,
+          offset,
+        )
+        path(
+          mini ? Math.max(v.s - 220, start) : start,
+          mini ? Math.min(v.s + 225, end) : end,
+          '#a3e635',
+          4.2,
           offset,
         )
       }
@@ -522,9 +573,16 @@ export class Atlas {
           return this.targetD(s) || fromCar(s)
         })
       c.beginPath()
-      c.arc(p.x, p.y, 8, 0, Math.PI * 2)
-      c.fillStyle = '#ff8a4a'
+      c.arc(p.x, p.y, 13, 0, Math.PI * 2)
+      c.fillStyle = 'rgba(132,204,22,0.3)'
       c.fill()
+      c.beginPath()
+      c.arc(p.x, p.y, 7.5, 0, Math.PI * 2)
+      c.fillStyle = '#a3e635'
+      c.fill()
+      c.strokeStyle = '#fff'
+      c.lineWidth = 1.8
+      c.stroke()
     }
     // Live traffic dots in their lane colours.
     for (const g of traffic) {
@@ -533,7 +591,7 @@ export class Atlas {
       const rel = Math.abs(u.s - v.s)
       if (mini ? rel > 280 : rel > 1600) continue
       const tp = project(u.s, u.d ?? u.dir * width(u.s) * 0.47)
-      c.fillStyle = u.dir > 0 ? '#ffe2b0' : '#9ed9ff'
+      c.fillStyle = u.dir > 0 ? '#d4f0ff' : '#9ed9ff'
       c.beginPath()
       c.arc(tp.x, tp.y, mini ? 2.2 : 3, 0, Math.PI * 2)
       c.fill()
@@ -542,13 +600,23 @@ export class Atlas {
     c.save()
     c.translate(p.x, p.y)
     c.rotate(v.heading - a)
-    c.fillStyle = '#ffc677'
-    c.strokeStyle = '#10191d'
-    c.lineWidth = 2
+    // Soft translucent forward heading cone + glowing halo ring
+    const cone = c.createRadialGradient(0, 0, 2, 0, -28, 34)
+    cone.addColorStop(0, 'rgba(163,230,53,0.42)')
+    cone.addColorStop(1, 'rgba(163,230,53,0)')
+    c.fillStyle = cone
+    c.beginPath()
+    c.moveTo(0, 0)
+    c.arc(0, 0, mini ? 30 : 34, -Math.PI * 0.68, -Math.PI * 0.32)
+    c.closePath()
+    c.fill()
+    c.fillStyle = '#a3e635'
+    c.strokeStyle = '#090e13'
+    c.lineWidth = 2.2
     c.beginPath()
     c.moveTo(0, -12)
     c.lineTo(9, 10)
-    c.lineTo(0, 6)
+    c.lineTo(0, 5.5)
     c.lineTo(-9, 10)
     c.closePath()
     c.stroke()
@@ -556,19 +624,26 @@ export class Atlas {
     c.restore()
     if (!mini) {
       c.save()
-      c.translate(w - 32, 34)
-      c.fillStyle = '#e3c79e'
+      c.translate(w - 38, 38)
+      c.beginPath()
+      c.arc(0, 0, 24, 0, Math.PI * 2)
+      c.fillStyle = 'rgba(10,15,21,0.82)'
+      c.fill()
+      c.strokeStyle = 'rgba(132,204,22,0.48)'
+      c.lineWidth = 1.4
+      c.stroke()
+      c.fillStyle = '#a3e635'
       c.beginPath()
       c.moveTo(0, -13)
-      c.lineTo(7, 9)
-      c.lineTo(0, 4)
-      c.lineTo(-7, 9)
+      c.lineTo(6, 5)
+      c.lineTo(0, 1.5)
+      c.lineTo(-6, 5)
       c.closePath()
       c.fill()
-      c.fillStyle = '#fff'
-      c.font = 'bold 10px Inter,Arial'
+      c.fillStyle = '#edf6fc'
+      c.font = 'bold 9.5px Inter,Arial'
       c.textAlign = 'center'
-      c.fillText('N', 0, 24)
+      c.fillText('N', 0, 16)
       c.restore()
       const options = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
       let meters = options[0]

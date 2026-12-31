@@ -35,7 +35,7 @@ function studio() {
     floor = mat('#111317', 0.45, 0.24),
     wood = mat('#3c291b', 0.08, 0.68),
     gold = new T.MeshStandardMaterial({
-      color: '#e7be7c',
+      color: '#38bdf8',
       emissive: '#d8aa64',
       emissiveIntensity: 0.42,
       metalness: 0.9,
@@ -315,8 +315,8 @@ export class Simulation {
   private chasePitch=0
   private chaseAnchor=new T.Vector3()
   private chaseEye=new T.Vector3()
+  private studioBackground=new T.Color('#13110e')
   private lastOrigin=new T.Vector3()
-  private crest = new Image()
   private fxPool = Array.from({ length: 180 }, () => ({ x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1 }))
   private fxIdx = 0
   constructor() {
@@ -343,14 +343,15 @@ export class Simulation {
       near: 1,
       far: 130,
     })
-    this.sun.shadow.normalBias = 0.029
-    this.sun.shadow.bias = -0.00018
+    this.sun.shadow.radius = mobile ? 2.4 : 3.2
+    this.sun.shadow.normalBias = 0.032
+    this.sun.shadow.bias = -0.00022
     this.points.setAttribute('position', new T.BufferAttribute(new Float32Array(7200), 3))
     this.smoke.setAttribute('position', new T.BufferAttribute(new Float32Array(180 * 3), 3))
     const rain = new T.Points(this.points, this.particle),
       dust = new T.Points(this.smoke, this.spray)
     rain.frustumCulled = dust.frustumCulled = false
-    this.crest.src='./crest.svg'
+
     this.wheelDust = dust
     this.drops = rain
     this.scene.add(dust)
@@ -456,14 +457,18 @@ export class Simulation {
    `,
         )
     }
-    for (const m of [this.car.paint, this.car.rim]) {
-      m.envMap = reflection
-      m.envMapIntensity = 1.35
-    }
     hdr.mapping = T.EquirectangularReflectionMapping
-    this.scene.environment = hdr
-    this.clouds.sky.value=hdr
-    this.world.stream(12872, 1.85)
+    const pmrem = new T.PMREMGenerator(this.r)
+    pmrem.compileEquirectangularShader()
+    const envRT = pmrem.fromEquirectangular(hdr)
+    pmrem.dispose()
+    this.scene.environment = envRT.texture
+    for (const m of [this.car.paint, this.car.rim]) {
+      m.envMap = envRT.texture
+      m.envMapIntensity = 1.28
+    }
+    this.clouds.sky.value = hdr
+    this.world.stream(22690, 1.85)
   }
   configure() {
     const { rank } = preset()
@@ -557,11 +562,11 @@ export class Simulation {
     fx.sunColor.value.copy(this.sun.color)
     fx.sunPower.value = clamp(this.sun.intensity * 0.3, 0, 1.25)
     this.ambient.intensity = garage ? 1.05 : cover ? 0.41 : (hero?1.87:1.55) * sun * cloud + 0.15 + flash
-    this.scene.environmentIntensity = garage ? 0.69 : cover ? 0.09 : 0.055 + 0.60 * sun * cloud
+    this.scene.environmentIntensity = garage ? 0.85 : cover ? 0.1 : 0.08 + 0.72 * sun * cloud
     this.scene.environmentRotation.y = 1.3 + this.time * 0.002
     this.r.toneMappingExposure = mix(
       this.r.toneMappingExposure,
-      garage ? 1.04 : cover ? 1.4 : 1.03 + 0.27 * (1 - sun),
+      garage ? 1.06 : cover ? 1.42 : 1.06 + 0.24 * (1 - sun),
       1 - Math.exp(-dt * 4),
     )
     this.sky.position.copy(this.camera.position)
@@ -679,45 +684,12 @@ export class Simulation {
     const c = this.overlay.getContext('2d')!,
       w = innerWidth,
       h = innerHeight
-    if(!active&&!this.overlayActive)return
-    this.overlayActive=active
+    if((!active || !this.rain || tunnel(v.s)) && !this.overlayActive)return
+    this.overlayActive=active && !!this.rain && !tunnel(v.s)
     c.clearRect(0, 0, w, h)
     if (!active) return
-    if (data.car.model===0) {
-      const k = Math.min(w * 0.46, h * 0.65),
-        x = w * 0.5,
-        y = h * 0.95
-      c.save()
-      c.translate(x, y)
-      c.scale(k, k)
-      c.fillStyle = '#0b1016'
-      c.beginPath()
-      c.roundRect(-0.44, -0.32, 0.88, 0.4, 0.13)
-      c.fill()
-      c.textAlign = 'center'
-      c.fillStyle = '#e4f4ff'
-      c.font = 'italic bold .115px Arial'
-      c.scale(0.001, 0.001)
-      c.font = 'italic bold 112px Arial'
-      c.fillText(String(Math.round(Math.abs(v.speed) * 3.6)), 0, -132)
-      c.fillStyle = 'white'
-      c.font = 'bold 43px Arial'
-      c.fillText((v.speed < -0.2 ? 'R' : v.gear) + '   /   KM/H', 0, -65)
-      c.fillStyle = '#85cbff'
-      c.fillRect(-280, -260, (560 * v.rpm) / (v.suv ? 4600 : 8650), 11)
-      c.restore()
-    }
-    if(data.car.model===0 && this.crest.naturalWidth){
-      const radius=Math.max(13,Math.min(h*.032,26))
-      const x=w*.5,y=h*.948
-      c.save()
-      c.beginPath()
-      c.arc(x,y,radius,0,2*Math.PI)
-      c.fillStyle='#131c26'; c.fill()
-      c.strokeStyle='#a7afb9';c.lineWidth=1.5;c.stroke()
-      c.drawImage(this.crest,x-radius*.85,y-radius*.71,1.7*radius,1.42*radius)
-      c.restore()
-    }
+    // The instrument binnacle and steering hub belong to the model.
+    // Never paint a fixed dashboard badge over a turning steering wheel.
     if (!this.rain || tunnel(v.s)) return
     const r = random(4),
       angle = 0.21 + Math.abs(Math.sin(this.time * 2.9)) * 2.3
@@ -795,17 +767,17 @@ export class Simulation {
       const isDef = data.car.model === 2
       pos.add(
         new T.Vector3(
-          c === 2 ? (isDef ? -0.39 : 0.337) : 0,
-          isDef ? (c === 2 ? 1.505 : 1.58) : data.car.model === 1 ? (c === 2 ? 1.415 : 1.44) : c === 2 ? 0.966 : 1.01,
-          c === 2 ? (isDef ? 0.005 : data.car.model === 1 ? -0.035 : -0.19) : isDef ? -1.3 : -1.08,
-        ).applyAxisAngle(up, -angle),
+          c === 2 ? (isDef ? -.443 : data.car.model===1 ? .365 : .351) : 0,
+          isDef ? (c === 2 ? 1.505 : 1.58) : data.car.model === 1 ? (c === 2 ? 1.415 : 1.44) : c === 2 ? .956 : 1.01,
+          c === 2 ? (isDef ? 0.005 : data.car.model === 1 ? -0.035 : -.096) : isDef ? -1.3 : -1.08,
+        ).applyQuaternion(this.car.root.quaternion),
       )
       target
         .copy(pos)
         .add(
           new T.Vector3(
             Math.sin(angle + this.look),
-            Math.tan(this.chasePitch - (isDef && c===2 ? .145 : .065) + this.elevation),
+            Math.tan(v.pitch - (isDef && c===2 ? .145 : c===2 ? (data.car.model===0 ? .157 : .112) : .065) + this.elevation),
             -Math.cos(angle + this.look),
           ),
         )
@@ -844,14 +816,14 @@ export class Simulation {
     if (autoSpin) this.orbit += dt * 0.085
     if (hero) {
       az = angle + Math.PI + 0.62 + Math.sin(this.time * 0.14) * 0.085
-      tilt = 0.05 + Math.sin(this.time * 0.11) * 0.015
+      tilt = (aspect<1.04?.163:.05) + Math.sin(this.time * 0.11) * 0.015
       dist = (data.car.model === 2 ? 7.2 : data.car.model===1 ? 6.85 : 6.4) * Math.max(1, 1.34 / aspect)
       target
         .copy(origin)
         .add(new T.Vector3(0, data.car.model ? 1.05 : 0.7, 0))
       fov = 40
       if(aspect>1.04)cam.setViewOffset(innerWidth,innerHeight,-innerWidth*.167,innerHeight*.032,innerWidth,innerHeight)
-      else cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.08,innerWidth,innerHeight)
+      else cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.1,innerWidth,innerHeight)
     } else if (garage || photo) {
       const a = garage ? this.orbit : p.angle
       az = angle + Math.PI + a
@@ -926,8 +898,8 @@ export class Simulation {
     // Follow travel directly, filtering only changes in the camera offset.
     if(c===0||c===1||c===4||c===6){
       const jump=snap||origin.distanceToSquared(this.lastOrigin)>400
-      this.chaseEye.lerp(pos.sub(origin),jump?1:1-Math.exp(-dt*10))
-      this.chaseAnchor.lerp(target.sub(origin),jump?1:1-Math.exp(-dt*12))
+      this.chaseEye.lerp(pos.sub(origin),jump?1:1-Math.exp(-dt*8.2))
+      this.chaseAnchor.lerp(target.sub(origin),jump?1:1-Math.exp(-dt*10.5))
       cam.position.copy(origin).add(this.chaseEye)
       cam.lookAt(target.copy(origin).add(this.chaseAnchor))
       this.lastOrigin.copy(origin)
@@ -939,14 +911,15 @@ export class Simulation {
     if (garage) {
       this.sky.visible = false
       this.foothills.visible = false
-      this.scene.background = new T.Color('#13110e')
+      this.scene.background = this.studioBackground
     } else {
       this.scene.background = this.fog.color
     }
     // Only refresh moving shadows at half rate on constrained devices.
     // Refresh immediately on camera cuts, even on a stationary car.
     const map=this.r.shadowMap
-    map.autoUpdate=photo || (!mobile && this.scale>.87) || !data.adaptive
+    const slowShadows=mobile || this.scale<=.87 || (preset().rank<=2 && Math.abs(v.speed)<22)
+    map.autoUpdate=photo || !slowShadows || !data.adaptive
     if(!map.autoUpdate && (snap || this.time-this.lastShadow>=1/30-.001)){
       map.needsUpdate=true
       this.lastShadow=this.time

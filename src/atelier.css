@@ -1,6 +1,6 @@
 /* Garage layout leaves the canvas free for multi-touch orbit and zoom. */
 .atelier{
- --gap:clamp(14px,2.8vw,58px);--line:#d4e5fd30;--gold:#f2d098;
+ --gap:clamp(14px,2.8vw,58px);--line:#d4e5fd30;--gold:#7bb6ff;
  position:absolute;inset:0;pointer-events:none;background:linear-gradient(#050912ac,transparent 21%,transparent 59%,#080b11ee);
  color:#f5f6f9
 }
@@ -30,14 +30,14 @@
 .atelier .tune{gap:9px}
 .atelier .tune button{border:1px solid var(--line);background-color:#26324088}
 .atelier .tune button+button{flex:1}
-.atelier button.road{background:linear-gradient(120deg,#ffe9c4,#dcaf6a);color:#121a23;height:52px;font-size:15px;letter-spacing:.12em;font-weight:850;text-transform:uppercase}
+.atelier button.road{background:linear-gradient(120deg,#cadfff,#699cff);color:#121a23;height:52px;font-size:15px;letter-spacing:.12em;font-weight:850;text-transform:uppercase}
 .atelier footer{padding:0;border:0;flex-direction:column;right:30vw;bottom:max(3.6dvh,env(safe-area-inset-bottom));gap:10px}
 .atelier .filters{padding:3px}
 .atelier .filters button{height:36px}
 .atelier .collection{gap:10px;width:100%;justify-content:center}
 .atelier .g-card{display:flex;position:relative;height:clamp(70px,10dvh,120px);width:min(26%,235px);min-width:0;align-items:center;justify-content:center;flex-direction:row;gap:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:linear-gradient(135deg,#25313cdd,#0b1019ef);padding:0 10px 0 0;font-size:12px;font-weight:700}
 .atelier .g-card img{width:54%;height:auto}
-.atelier .g-card[aria-pressed=true]{color:var(--gold);border-color:#edce92;background:linear-gradient(140deg,#564634,#141921)}
+.atelier .g-card[aria-pressed=true]{color:var(--gold);border-color:#79b3ff;background:linear-gradient(140deg,#564634,#141921)}
 .atelier .g-custom.scroll{position:static;inset:auto;width:100%;height:auto;max-height:none;min-height:0;padding:0 5px 8px 0;margin:0;display:block;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;border:0;background:none}
 .atelier .g-custom .field{min-height:48px;font-size:12px}
 .atelier .g-custom .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
@@ -50,9 +50,9 @@
 .cockpit-home .landing-back span{display:none}
 .cockpit-home .profile-tool.landing-back{min-width:44px;display:grid;place-items:center;padding:0}
 #ui .hud .hud-tools .round{border-radius:13px;border:1px solid #dbeaff40;background:#09111cbb;box-shadow:inset 0 1px #fff1,0 4px 14px #0002;backdrop-filter:none}
-#ui .hud .hud-tools .round:active{background:#c8a56b;color:#0c1620}
+#ui .hud .hud-tools .round:active{background:#2970bd;color:#0c1620}
 #ui .pause button{background-color:#18222e;border:1px solid #aff0ff26;border-radius:12px;min-height:44px}
-#ui .pause button.primary{background:#f0d09c;color:#101720}
+#ui .pause button.primary{background:#7bb6ff;color:#101720}
 @media (max-width:1210px),(max-height:660px){
  .atelier .view-strip span,.atelier .g-card span{display:none}
  .atelier .g-card img{width:96%;height:109%;object-fit:contain}

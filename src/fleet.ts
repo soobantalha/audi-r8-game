@@ -16,8 +16,29 @@ export type TrafficData = Driver & {
   ind: T.MeshBasicMaterial
 }
 
+// Reuse a simplified exterior derived from the same model for distant cars.
+// The real car stays attached to the same traffic agent across both levels.
+export function roadLod(near:T.Group,source:T.Group|null,paint:T.Material,utility=false,tail?:T.Material){
+  if(!source)return near
+  const far=source.clone()
+  far.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals()
+    if(o.material.name==='body')o.material=paint
+    if(tail&&o.material.name==='tail')o.material=tail
+    o.receiveShadow=true
+  })
+  if(utility){far.rotation.y=Math.PI;far.position.set(0,-.012,-.25)}
+  else far.position.y=near.position.y
+  const group=new T.Group(), lod=new T.LOD()
+  lod.addLevel(near,0)
+  lod.addLevel(far,utility?57:69,.16)
+  group.add(lod)
+  return group
+}
+
 // Shared exterior geometry and materials, individual brake and indicator states.
-export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
+export function buildTraffic(tourer: T.Object3D, fortuner: T.Object3D | null, tourFar:T.Group|null, utilityFar:T.Group|null) {
   const agents: T.Group[] = []
   const palette = ['#8f3326', '#2e5872', '#dedcd5', '#1d2228', '#c6a244', '#395a46', '#6d7782', '#47344f']
   const glass = mat('#0e171e', 0.16, 0.26)
@@ -84,7 +105,7 @@ export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
         o.receiveShadow = true
         const m = o.material as T.MeshStandardMaterial
         if (m.name === 'body') o.material = paint(color)
-        else if (m.name && /head|lamp|light/i.test(m.name)) {
+        else if (m.name && /head|lamp|light/i.test(m.name) && !/tail|brake/i.test(m.name)) {
           o.material = head
         } else if (m.name && /tail|brake/i.test(m.name)) {
           o.material = tail
@@ -107,8 +128,9 @@ export function buildTraffic(tourer: T.Object3D, fortuner?: T.Object3D | null) {
       tail,
       ind,
     }
-    g.userData = data
-    agents.push(g)
+    const unit=roadLod(g,kind==='suv'?utilityFar:tourFar,paint(color),kind==='suv',tail)
+    unit.userData = data
+    agents.push(unit)
   })
   return agents
 }

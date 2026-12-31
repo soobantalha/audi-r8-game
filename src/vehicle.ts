@@ -1,6 +1,6 @@
 import { heightAt, surfaceAt, Obstacles, fixedBarrier } from './ground'
 import { activeHome, driveSlope, homeAt, onLane, nearby, bay, wrap, entries } from './places'
-import { GAS_STATIONS, queryMountainSD } from './mountainNet'
+import { forecourtScale, GAS_STATIONS, queryMountainSD } from './mountainNet'
 import { clamp, road, project, isSnow, mix, corridor, width } from './route'
 
 export type Inputs = {
@@ -206,6 +206,8 @@ export class Vehicle {
     const p = road(s, d)
     const keepFuel = this.fuel > 0.15 ? this.fuel : 1
     Object.assign(this, new Vehicle(), {
+      model: this.model,
+      suv: this.model>0,
       s,
       d,
       x: p.x,
@@ -214,12 +216,12 @@ export class Vehicle {
       z: p.z,
       heading: p.a + angle,
       fuel: keepFuel,
-      roll: Math.atan((heightAt(s, d + 0.8) - heightAt(s, d - 0.8)) / 1.6),
-      pitch: Math.atan(
+      roll: clamp(Math.atan((heightAt(s, d + 0.8) - heightAt(s, d - 0.8)) / 1.6),-.51,.51),
+      pitch: clamp(Math.atan(
         (heightAt(s + Math.cos(angle), d + Math.sin(angle)) -
           heightAt(s - Math.cos(angle), d - Math.sin(angle))) /
           2,
-      ),
+      ),-.68,.68),
     })
   }
   change(step: number) {
@@ -251,7 +253,7 @@ export class Vehicle {
       r = road(this.s)
     this.surface = surfaceAt(this.s, this.d)
     const off = ['sand', 'dirt', 'gravel', 'mud', 'rock', 'grass'].includes(this.surface)
-    const onMountain = !!queryMountainSD(this.s, this.d, 10)
+    const onMountain = Math.abs(this.d)>width(this.s) && !!queryMountainSD(this.s, this.d, 10)
 
     // Smooth pedal response eliminates jerky step inputs on keyboard/touch
     const gasTarget = this.fuel > 0.002 ? u.gas : Math.min(u.gas, 0.22)
@@ -292,7 +294,7 @@ export class Vehicle {
     this.steer = mix(this.steer, targetSteer, 1 - Math.exp(-h * smoothRate))
 
     this.stop = this.brakePedal > 0.15 && b < 0.45 ? this.stop + h : 0
-    const besidePump = GAS_STATIONS.some(st=>Math.abs(wrap(this.s)-st.s)<14 && Math.abs(this.d-st.d)<(st.s===13290?10:8))
+    const besidePump = GAS_STATIONS.some(st=>Math.abs(wrap(this.s)-st.s)<14 && Math.abs(this.d-st.d)<21*forecourtScale(st.d))
     const reverse = u.reverse || ((!besidePump || this.fuel>.999 && !this.refueling) && this.throttle < 0.08 && this.brakePedal > 0.2 && (this.stop > 0.3 || v < -0.1))
     const gas = reverse ? (u.reverse ? 1 : this.brakePedal) : this.throttle
     const brake = reverse ? (v > 0.2 ? 1 : 0) : this.throttle > 0.1 && v < -0.3 ? 1 : this.brakePedal
@@ -362,14 +364,14 @@ export class Vehicle {
     const bankTerm = onMountain || Math.abs(this.d) > width(this.s) + 3 ? 0 : 9.81 * r.bank
     this.side += h * (this.ay - this.yaw * v + bankTerm)
     this.yaw +=
-      h * ((fArm * f - rArm * back) / spec.inertia - this.yaw * (o.esc ? 2.15 : 0.85))
+      h * ((fArm * f - rArm * back) / spec.inertia - this.yaw * (o.esc ? 1.45 : 0.72))
     if (o.esc && !u.hand) {
-      this.side *= Math.exp(-h * 3.1)
-      this.yaw = clamp(this.yaw, -16 / (b + 2), 16 / (b + 2))
+      this.side *= Math.exp(-h * 2.1)
+      this.yaw = clamp(this.yaw, -18 / (b + 2), 18 / (b + 2))
     }
-    if (b < 5.5) {
-      this.side *= Math.exp(-h * 20)
-      this.yaw = mix(this.yaw, (v * Math.tan(this.steer)) / base, 1 - Math.exp(-h * 26))
+    if (b < 4.5) {
+      this.side *= Math.exp(-h * 14)
+      this.yaw = mix(this.yaw, (v * Math.tan(this.steer)) / base, 1 - Math.exp(-h * 18))
     }
     this.heading += h * this.yaw
 
@@ -403,38 +405,43 @@ export class Vehicle {
       const solid = obstacles?.penetration(this.x, this.y, this.z, this.heading, suv) ?? 0
       const prevSolid = solid > 0 ? (obstacles?.penetration(previous.x, this.y, previous.z, this.heading, suv) ?? 0) : 0
       const obstructed = solid > 0 && solid > prevSolid
-      let unsuitable = false
-      if ((this.surface === 'dirt' || this.surface === 'rock') && Math.abs(d) > width(s) + 2 && !onMountain) {
-        const grade = Math.abs(heightAt(s, d + 0.75) - heightAt(s, d - 0.75)) / 1.5
-        const slope = Math.abs(heightAt(s + 0.75, d) - heightAt(s - 0.75, d)) / 1.5
-        const uphill = heightAt(s, d) > heightAt(previous.s, previous.d)
-        unsuitable =
-          (uphill && Math.max(slope, grade) > spec.maxClimbSlope) ||
-          heightAt(s, d) < this.y - spec.dropClearance
+      const freeTerrain = Math.abs(d)>width(s)+1.45
+      const anchor = freeTerrain ? heightAt(previous.s,previous.d) : 0
+      const canTraverse=(station:number,offset:number,dist:number)=>{
+        if(!freeTerrain)return true
+        const delta=heightAt(station,offset)-anchor
+        // A kerb is a valid small step. A sudden drop or rising cliff isn't.
+        if (Math.abs(delta)>.155+dist*spec.maxClimbSlope)return false
+        if(dist<.0001 || Math.abs(delta)<dist*.68)return true
+        const scale=.85/dist
+        const ahead=heightAt(station+(station-previous.s)*scale,offset+(offset-previous.d)*scale)
+        return Math.abs(ahead-anchor)<=(dist+.85)*spec.maxClimbSlope+.13
       }
-      if (
-        obstructed ||
-        unsuitable ||
-        fixedBarrier(s, d, previous.d) ||
-        obstacles?.blocked(s, d, previous.s, previous.d)
-      ) {
-        // Sliding resolution: try moving only along s or only along d before halting!
-        const tryOnlyX = project(this.x, previous.z, previous.s)
-        const canX =
-          !fixedBarrier(tryOnlyX.s, tryOnlyX.d, previous.d) &&
-          (obstacles?.penetration(this.x, this.y, previous.z, this.heading, suv) ?? 0) <= prevSolid
-        if (canX && !unsuitable) {
-          this.z = previous.z
-          this.s = tryOnlyX.s
-          this.d = tryOnlyX.d
-          this.speed *= 0.88
-          if (b > 5) crash = this.collide(0.35)
-        } else {
-          Object.assign(this, previous)
-          if (b > 2) crash = this.collide(clamp(b / 18, 0.35, 1))
-          this.speed *= 0.12
-          this.side = 0
-          this.yaw *= 0.2
+      const allowed=(station:number,offset:number,x:number,z:number)=>
+        !fixedBarrier(station,offset,previous.d) &&
+        !obstacles?.blocked(station,offset,previous.s,previous.d) &&
+        canTraverse(station,offset,Math.hypot(x-previous.x,z-previous.z))
+      if (obstructed || !allowed(s,d,this.x,this.z)) {
+        // Try both tangents, never bypass a traffic or toll collision while sliding.
+        let slid=false
+        for(const useX of Math.abs(stepX)>Math.abs(stepZ)?[true,false]:[false,true]){
+          if(Math.abs(useX?stepX:stepZ)<.00001)continue
+          const x=useX?this.x:previous.x,z=useX?previous.z:this.z
+          const alt=project(x,z,previous.s)
+          if(!allowed(alt.s,alt.d,x,z) ||
+             (obstacles?.penetration(x,this.y,z,this.heading,suv)??0)>prevSolid)continue
+          this.x=x;this.z=z;this.s=alt.s;this.d=alt.d
+          this.speed*=.92
+          slid=true
+          if (b>5)crash=this.collide(.35)
+          break
+        }
+        if(!slid){
+          Object.assign(this,previous)
+          if (b>2)crash=this.collide(clamp(b/18,.35,1))
+          this.speed*=.12
+          this.side=0
+          this.yaw*=.2
         }
       }
     } else {
@@ -473,22 +480,28 @@ export class Vehicle {
 
     // Smooth 4-corner terrain contact + damped spring/anti-roll suspension
     const a = this.heading - road(this.s).a
+    const onLand=explore && Math.abs(this.d)>width(this.s)+.5
+    const center=onLand?heightAt(this.s,this.d):0
     const microAmp =
       this.surface === 'rock'
-        ? 0.022
+        ? 0.016
         : this.surface === 'mud'
-          ? 0.015
+          ? 0.011
           : this.surface === 'gravel' || this.surface === 'dirt'
-            ? 0.011
+            ? 0.008
             : this.surface === 'grass'
-              ? 0.008
+              ? 0.005
               : 0
     for (let i = 0; i < 4; i++) {
       const dx = i % 2 ? half : -half,
         dz = i < 2 ? spec.frontZ : spec.rearZ
       const ss = this.s + dz * Math.cos(a) - dx * Math.sin(a),
         dd = this.d + dx * Math.cos(a) + dz * Math.sin(a)
-      const ground = explore ? heightAt(ss, dd) : road(ss, dd).y + (onLane(ss, dd) ? 0.046 : 0)
+      // Project each wheel into the local bend, rather than assuming 1m
+      // of highway station equals 1m of travel at every offset.
+      const point=onLand?project(this.x+dx*cos+dz*sin,this.z+dx*sin-dz*cos,this.s):null
+      const ground = point ? clamp(heightAt(point.s,point.d),center-spec.dropClearance,center+spec.dropClearance)
+        : explore ? heightAt(ss, dd) : road(ss, dd).y + (onLane(ss, dd) ? 0.046 : 0)
       const ripple =
         microAmp *
         clamp(b / 3) *
@@ -506,11 +519,12 @@ export class Vehicle {
     }
     const fl=this.contacts[0]+this.spring[0], fr=this.contacts[1]+this.spring[1]
     const rl=this.contacts[2]+this.spring[2], rr=this.contacts[3]+this.spring[3]
-    const ease = 1 - Math.exp(-h * (suv ? 22 : 34))
-    const settle = 1-Math.exp(-h*(suv?13:18))
-    this.y = mix(this.y, (fl+fr+rl+rr)/4, ease)
-    this.pitch = mix(this.pitch, Math.atan((fl+fr-rl-rr)/(2*base)), settle)
-    this.roll = mix(this.roll, Math.atan((fr+rr-fl-rl)/(4*half)), settle)
+    const settle = 1 - Math.exp(-h * (suv ? 14 : 18))
+    // Follow translation immediately. Filter the sprung pose, not road altitude,
+    // otherwise the axles sink into a climb and float above the descent.
+    this.y = ((fl+fr)*-spec.rearZ+(rl+rr)*spec.frontZ)/(2*base)
+    this.pitch = mix(this.pitch, clamp(Math.atan((fl+fr-rl-rr)/(2*base)),-.68,.68), settle)
+    this.roll = mix(this.roll, clamp(Math.atan((fr+rr-fl-rl)/(4*half)),-.51,.51), settle)
     return crash
   }
 }

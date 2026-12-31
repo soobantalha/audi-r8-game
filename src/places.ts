@@ -194,6 +194,7 @@ export const surfaceKind = (s: number) =>
           : 'setts'
       : 'road'
 export const markers = [
+  [5300, 'AURÉVOLT Fuel · Val', 'Petrol'],
   [5760, 'Route des Alpes', 'Mountain'],
   [6400, 'Val Fleuri', 'Village'],
   [7340, 'Lac du Col', 'Lake'],
@@ -204,6 +205,7 @@ export const markers = [
   [13290, 'AURÉVOLT Fuel', 'Petrol'],
   [1335, 'Serein Lake & Camp', 'Camp'],
   [10240, 'Rivière Claire', 'River'],
+  [10500, 'Péage de la Vallée', 'Toll'],
   [11200, 'Chute Blanche', 'Waterfall'],
   [11840, 'Les Cascades', 'Village'],
   [13360, 'Pont de Roche', 'Bridge'],
@@ -220,6 +222,8 @@ export const markers = [
   [20268, 'Piste de la Baie', 'Beach road'],
   [20960, 'Viaduc Marin', 'Bridge'],
   [22240, 'Port Azur', 'Resort'],
+  [22800, 'AURÉVOLT Fuel · Azur', 'Petrol'],
+  [23200, 'Péage de la Côte', 'Toll'],
   [23780, 'Falaises Rouges', 'Cliffs'],
   [25120, 'Cap Soleil', 'Coast'],
   [26720, 'Forêt Haute', 'Forest'],

@@ -75,17 +75,7 @@ const defaults = {
   prefStyle: 'cruise',
   name: 'Driver 01',
   lang: 0,
-  quality: mobile
-    ? navigator.hardwareConcurrency < 6
-      ? 1
-      : navigator.hardwareConcurrency >= 8 &&
-          ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 6) >= 6
-        ? 3
-        : 2
-    : navigator.hardwareConcurrency >= 12 &&
-        ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) >= 16
-      ? 7
-      : 6,
+  quality: mobile ? 2 : 6,
   camera: 0,
   control: 0,
   steering: 1,

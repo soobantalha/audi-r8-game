@@ -1,6 +1,6 @@
 /* Graphite, brushed silver and the bronze from the instrument cluster. */
 .home.salon {
-  --accent: #efcb98;
+  --accent: #79b3ff;
 }
 .home.salon .hero-fx {
   display: none;
@@ -19,7 +19,7 @@
 }
 .home.salon .hero-actions .continue,
 .home.salon .hero-actions .continue:hover {
-  background: linear-gradient(115deg, #ebd4b0, #c19b68);
+  background: linear-gradient(115deg, #7db9ff, #276ab4);
   border-radius: 10px;
   color: #171b20;
   box-shadow: none;
@@ -34,13 +34,13 @@
 }
 .home.salon .menu-grid .tile:nth-child(n) svg,
 .tour-links svg {
-  color: #e5c79b;
+  color: #76afff;
   filter: none;
 }
 .home.salon .menu-grid .tile:nth-child(n):is(:focus-visible, :hover),
 .tour-links button:is(:focus-visible, :hover) {
   background: #343e4be6;
-  border-color: #edcd9e;
+  border-color: #79b4ff;
   transform: translateY(-2px);
 }
 .tour-links {

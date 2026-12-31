@@ -1,0 +1,459 @@
+/* ============================================================================
+   AURÉVOLT DRIVE — APEX MULTI-COLOUR SPORTY LUXURY UI SYSTEM
+   Zero gold. Purposeful context-driven colour accents inspired by flagship
+   motorsport cockpits:
+     - Obsidian / Graphite / Titanium Silver / Platinum White base
+     - Acid Lime / Emerald for Main Menu CTA, Drive, Map Route, Fuel OK, Active
+     - Racing Red for Garage/Settings Category Rail, Fuel/Toll Pins, Brake, Redline
+     - Signal Orange for Village/Camp Pins & Mid-High RPM
+     - Electric Cyan for Parking, Water & Secondary Highlights
+   Imported LAST in src/main.ts after titanium.css.
+   ============================================================================ */
+:root {
+  --ax-obs: #06080d;
+  --ax-graph: #10161f;
+  --ax-silver: #aeb9c7;
+  --ax-lime: #84cc16;
+  --ax-lime-hi: #a3e635;
+  --ax-emerald: #10b981;
+  --ax-red: #ef233c;
+  --ax-red-hi: #ff475e;
+  --ax-orange: #f97316;
+  --ax-cyan: #38bdf8;
+  --ax-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --gold: #84cc16 !important;
+  --gold-hi: #d9f99d !important;
+  --gold-line: rgba(132, 204, 22, 0.45) !important;
+}
+
+/* === 1. GAME MAIN MENU — Acid Lime primary CTA + crisp carbon-graphite stack === */
+.home.cockpit-home {
+  --gold: #84cc16;
+  --gold-hi: #ecfccb;
+  --gold-line: rgba(132, 204, 22, 0.48);
+}
+.cockpit-home nav button.ignite,
+#ui button.ignite {
+  background: linear-gradient(110deg, #4d7c0f 0%, #84cc16 48%, #a3e635 100%) !important;
+  color: #091103 !important;
+  font-weight: 880 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 14px 36px rgba(132, 204, 22, 0.34) !important;
+}
+.cockpit-home nav button.ignite:hover,
+#ui button.ignite:hover {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 18px 44px rgba(163, 230, 53, 0.48) !important;
+}
+.cockpit-home nav button.ignite svg { color: #091103 !important; }
+.cockpit-home nav button:not(.ignite) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.12), 0 8px 20px rgba(0, 0, 0, 0.38) !important;
+}
+.cockpit-home nav button:not(.ignite):hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -2px 0 var(--ax-lime), 0 12px 28px rgba(132, 204, 22, 0.2) !important;
+}
+.cockpit-home nav button svg { color: #d6e1ed !important; }
+.cockpit-home aside [aria-pressed='true'] {
+  background: linear-gradient(180deg, rgba(132, 204, 22, 0.26), rgba(16, 185, 129, 0.2)) !important;
+  box-shadow: inset 0 -2px 0 var(--ax-lime-hi), 0 0 0 1px rgba(163, 230, 53, 0.45) !important;
+  color: #f7fee7 !important;
+}
+
+/* === 2. PRIMARY ACTION BUTTONS (Drive / Enter / Resume / Done) === */
+#ui button.primary,
+#ui button.gamey-cta,
+#ui button.g-drive,
+#ui button.road,
+.panel button.primary {
+  background: linear-gradient(112deg, #059669 0%, #10b981 42%, #84cc16 100%) !important;
+  color: #051209 !important;
+  font-weight: 860 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 14px 36px rgba(16, 185, 129, 0.32) !important;
+}
+#ui button.primary:hover,
+#ui button.gamey-cta:hover,
+#ui button.g-drive:hover,
+#ui button.road:hover {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 20px 44px rgba(132, 204, 22, 0.42) !important;
+}
+#ui button.primary svg,
+#ui button.gamey-cta svg,
+#ui button.road svg { color: #051209 !important; }
+
+/* === 3. GARAGE — Racing Red category tabs + Emerald/Lime active vehicle === */
+#ui .atelier .filters button[aria-pressed='true'],
+#ui .atelier .view-strip button[aria-pressed='true'] {
+  background: linear-gradient(180deg, rgba(239, 35, 60, 0.36), rgba(185, 28, 28, 0.28)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 0 var(--ax-red), 0 0 0 1px rgba(239, 35, 60, 0.55) !important;
+  color: #ffffff !important;
+}
+#ui .g-card[aria-pressed='true'],
+#ui .g-card.active,
+#ui .setup-car.active {
+  background: linear-gradient(180deg, rgba(132, 204, 22, 0.26), rgba(16, 185, 129, 0.2)) !important;
+  box-shadow: inset 0 1px 0 rgba(217, 249, 157, 0.55), inset 0 -2px 0 var(--ax-lime-hi), 0 0 0 1px rgba(132, 204, 22, 0.6) !important;
+  color: #ffffff !important;
+}
+.atelier aside .metrics i,
+.atelier .spec-head small { color: #34d399 !important; }
+
+/* === 4. SETTINGS — Racing Red category tabs + Lime/Emerald controls === */
+#ui .stab-bar button.active,
+#ui .setup-chips button.active {
+  background: linear-gradient(180deg, rgba(239, 35, 60, 0.36), rgba(153, 27, 27, 0.26)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 0 var(--ax-red), 0 0 0 1px rgba(239, 35, 60, 0.55) !important;
+  color: #ffffff !important;
+}
+input[type='range'] { accent-color: var(--ax-lime) !important; }
+input[type='range']::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.7), rgba(132, 204, 22, 0.8), rgba(255, 255, 255, 0.22)) !important;
+}
+input[type='range']::-webkit-slider-thumb {
+  background: #f7fee7 !important;
+  border-color: var(--ax-lime) !important;
+  box-shadow: 0 0 12px rgba(132, 204, 22, 0.65) !important;
+}
+input[type='checkbox'] { accent-color: var(--ax-lime) !important; }
+input[type='text']:focus, select:focus {
+  border-color: var(--ax-lime) !important;
+  box-shadow: 0 0 0 2px rgba(132, 204, 22, 0.26) !important;
+}
+
+/* === 5. GAMEPLAY HUD — Circular Radar Minimap + Sporty Assist Pills === */
+#ui button.minimap {
+  clip-path: none !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  background: radial-gradient(circle at 50% 50%, #101824, #06090f) !important;
+  border: 2px solid rgba(132, 204, 22, 0.62) !important;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.65),
+    0 0 0 4px rgba(6, 10, 16, 0.56),
+    inset 0 0 20px rgba(16, 185, 129, 0.18) !important;
+  overflow: hidden !important;
+}
+#ui button.minimap:hover:not(:disabled) {
+  transform: scale(1.03) !important;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.7),
+    0 0 0 4px rgba(132, 204, 22, 0.25),
+    inset 0 0 22px rgba(132, 204, 22, 0.22) !important;
+}
+#ui .hud:not(.touch) button.minimap {
+  position: absolute !important;
+  left: max(24px, env(safe-area-inset-left)) !important;
+  bottom: max(24px, env(safe-area-inset-bottom)) !important;
+  top: auto !important;
+  width: clamp(148px, 13.5vw, 208px) !important;
+  height: auto !important;
+  aspect-ratio: 1 !important;
+}
+#ui .hud.touch button.minimap {
+  position: absolute !important;
+  top: max(10px, env(safe-area-inset-top)) !important;
+  left: max(10px, env(safe-area-inset-left)) !important;
+  bottom: auto !important;
+  width: clamp(82px, 19dvh, 122px) !important;
+  height: auto !important;
+  aspect-ratio: 1 !important;
+}
+#ui button.minimap .map-chip {
+  position: absolute !important;
+  left: 50% !important;
+  bottom: 7px !important;
+  transform: translateX(-50%) !important;
+  padding: 2px 9px !important;
+  border-radius: 99px !important;
+  background: rgba(6, 10, 16, 0.86) !important;
+  border: 1px solid rgba(132, 204, 22, 0.45) !important;
+  font: 800 9.5px/1.2 'Inter Variable', sans-serif !important;
+  letter-spacing: 0.14em !important;
+  color: #ecfccb !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  white-space: nowrap !important;
+}
+#ui button.minimap .map-chip svg { width: 11px !important; height: 11px !important; color: #a3e635 !important; }
+.fuel-track b {
+  background: linear-gradient(90deg, #10b981, #a3e635) !important;
+}
+.fuel-track b.low {
+  background: var(--ax-red) !important;
+}
+.hud-assists {
+  display: inline-flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+.hud-assists i {
+  font: 800 9px/1 'Inter Variable', sans-serif;
+  font-style: normal;
+  letter-spacing: 0.1em;
+  padding: 3px 6px;
+  background: rgba(12, 17, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #cbd5e1;
+}
+.hud-assists i.on-lime {
+  background: rgba(132, 204, 22, 0.22);
+  border-color: var(--ax-lime);
+  color: #ecfccb;
+}
+.hud-assists i.on-cyan {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: var(--ax-cyan);
+  color: #e0f2fe;
+}
+.hud .speed-arc {
+  stroke: url(#gaugeGold) !important;
+}
+.hud .rpm-arc {
+  stroke: #a3e635 !important;
+}
+#notice:not(:empty) {
+  border-bottom-color: var(--ax-lime) !important;
+}
+
+/* === 6. WORLD MAP — Semantic Multi-Colour Legend & Preview Card === */
+.legend .white { --c: #f1f5f9; }
+.legend .gold { --c: #84cc16; }
+.legend .ochre { --c: #f97316; }
+.legend .red { --c: #ef233c; }
+.legend .orange { --c: #ef233c; }
+.legend .violet { --c: #ff475e; }
+.legend .green { --c: #10b981; }
+.legend .blue { --c: #38bdf8; }
+
+.map-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  height: 100%;
+}
+.map-side .places {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+.map-preview-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  background: linear-gradient(155deg, rgba(16, 23, 34, 0.96), rgba(8, 12, 18, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 2px solid var(--ax-lime);
+  overflow: hidden;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.48);
+}
+.map-preview-card img { width: 100%; height: 98px; object-fit: cover; display: block; }
+.map-preview-body { padding: 9px 11px 11px; }
+.map-preview-body small { display: block; font: 780 9px/1 'Inter Variable', sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #34d399; }
+.map-preview-body strong { display: block; margin: 4px 0 3px; font-size: 13.5px; color: #fff; line-height: 1.25; }
+.map-preview-body span.pv-dist { display: block; margin-bottom: 8px; font: 650 10.5px/1 'Inter Variable', sans-serif; color: #a3e635; letter-spacing: 0.08em; }
+.map-preview-body button { width: 100%; height: 32px !important; min-height: 32px !important; font-size: 10px !important; letter-spacing: 0.14em !important; }
+@media (orientation: portrait), (max-width: 720px) {
+  .map-preview-card { display: grid; grid-template-columns: 96px 1fr; }
+  .map-preview-card img { height: 100%; min-height: 78px; }
+  .map-preview-body { padding: 7px 9px; }
+  .map-preview-body strong { font-size: 12px; margin: 2px 0; }
+  .map-preview-body span.pv-dist { margin-bottom: 5px; font-size: 9.5px; }
+  .map-preview-body button { height: 28px !important; min-height: 28px !important; }
+}
+
+/* === 7. MOBILE CONTROLS — Sporty Lime Gas / Red Brake / Clean Wheel === */
+.hud.touch [data-pedal='gas']:active,
+.hud.touch [data-pedal='gas'].on {
+  background: rgba(132, 204, 22, 0.38) !important;
+  border-color: var(--ax-lime-hi) !important;
+  box-shadow: 0 0 18px rgba(132, 204, 22, 0.5) !important;
+}
+.hud.touch [data-pedal='brake']:active,
+.hud.touch [data-pedal='brake'].on {
+  background: rgba(239, 35, 60, 0.42) !important;
+  border-color: var(--ax-red-hi) !important;
+  box-shadow: 0 0 18px rgba(239, 35, 60, 0.5) !important;
+}
+.hud.touch #wheel{filter:drop-shadow(0 4px 6px #0008);opacity:.92}
+.hud.touch #wheel .mark{width:24%;height:auto}
+#ui .hud.touch .pedals>button{
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  gap:6px;padding:8px 5px;background:linear-gradient(140deg,#e9eef3,#848f9d 55%,#d4dee8)!important;
+  color:#101925!important;border-radius:12px!important;border:2px solid #dce2ed!important;
+  box-shadow:inset 0 0 0 2px #182331,0 4px 8px #0006!important;clip-path:none!important;
+  font:italic 900 11px/1.1 'Inter Variable',sans-serif;text-transform:uppercase;
+}
+#ui .hud.touch .pedals>button:before{
+  position:static;content:'';display:block;width:75%;flex:1;transition:none;transform:none;
+  background:radial-gradient(ellipse at center,#121923 0 41%,#f9ffff66 46% 50%,transparent 53%) 0 0 / 33.33% 25%;
+}
+#ui .hud.touch .pedals>[data-pedal=gas]:before{background:repeating-linear-gradient(90deg,#19212d 0 16%,transparent 16% 28%);width:64%;border-radius:5px}
+#ui .hud.touch .pedals>button.held{transform:translateY(3px);border-color:#adf448!important;box-shadow:0 0 14px #95d743aa!important}
+#ui .hud.touch .pedals>[data-pedal=brake].held{border-color:#ff3c58!important;box-shadow:0 0 12px #ed0f3b99!important}
+#ui .hud.touch .pedals div button.held{background:#f52542!important;color:#fff!important}
+#ui .cockpit-home nav button.ignite{
+  color:white!important;background:linear-gradient(120deg,#ff4354,#d90e29 74%,#981528)!important;
+  box-shadow:inset 0 1px #ffadb6,inset 0 -1px #f6627a,0 9px 30px #c8122b44!important;
+}
+#ui .cockpit-home nav button.ignite svg{color:white!important}
+#ui .cockpit-home nav button:not(.ignite){
+  background:linear-gradient(172deg,#364452e6 0%, #17202ded 28%, #090e17f0 80%,#161e2c)!important;
+  border:1px solid #bbcfe447!important;
+}
+#ui .cockpit-home nav button:not(.ignite):is(:hover,:focus-visible){
+  border-color:#ff4354!important;box-shadow:inset 3px 0 #f52542,0 0 12px #bd173032!important;
+}
+#ui .cockpit-home .dash-word{filter:drop-shadow(0 3px 11px #0009)}
+@media(orientation:portrait){#ui .cockpit-home header .studio-id{max-width:41vw}}
+
+
+/* Replace stale R8 bonnet/grand-tour backdrop behind setup/boot fade (uses inline landing-scenery.webp) */
+#art {
+  background-size: cover !important;
+  background-position: 54% 48% !important;
+  filter: saturate(1.1) brightness(0.62) !important;
+}
+#art:before { display: none !important; }
+#art:after {
+  background: linear-gradient(95deg, rgba(5, 7, 13, 0.88) 0%, rgba(5, 8, 14, 0.56) 55%, rgba(5, 8, 14, 0.72) 100%) !important;
+}
+
+/* === 8. BOOT SPLASH SCREEN & CUSTOMIZE DRAWER FIT === */
+.atelier .g-custom { max-height: 400px !important; padding: 6px 2px 10px !important; }
+.atelier .g-custom .row { padding: 4px 0 !important; }
+.atelier .g-custom .swatches { gap: 6px !important; margin-bottom: 6px !important; }
+.atelier .g-custom .actions { margin-top: 8px !important; gap: 8px !important; }
+#boot {
+  background:
+    radial-gradient(ellipse 68% 46% at 50% 42%, rgba(56, 189, 248, 0.13), transparent 64%),
+    radial-gradient(ellipse 52% 40% at 22% 84%, rgba(16, 185, 129, 0.12), transparent 62%),
+    radial-gradient(ellipse 46% 36% at 82% 78%, rgba(239, 35, 60, 0.08), transparent 60%),
+    linear-gradient(180deg, #070a11 0%, #0a1019 52%, #05070c 100%) !important;
+  gap: 18px !important;
+  transition: opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#boot .insignia {
+  width: clamp(74px, 9.5vw, 118px) !important;
+  filter: drop-shadow(0 0 28px rgba(163, 230, 53, 0.22)) drop-shadow(0 10px 30px rgba(0, 0, 0, 0.72));
+}
+#boot .reveal {
+  width: min(68vw, 440px) !important;
+  filter: drop-shadow(0 14px 34px rgba(0, 0, 0, 0.72));
+}
+#boot span {
+  font: 700 clamp(9.5px, 0.95vw, 11.5px) 'Inter Variable', Inter, sans-serif !important;
+  letter-spacing: 0.38em !important;
+  color: #cfd8e3 !important;
+}
+#boot progress {
+  appearance: none;
+  -webkit-appearance: none;
+  width: min(76vw, 340px) !important;
+  height: 6px !important;
+  border-radius: 99px !important;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55), inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+#boot progress::-webkit-progress-bar {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 99px;
+}
+#boot progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #10b981, #84cc16 52%, #38bdf8) !important;
+  border-radius: 99px;
+  box-shadow: 0 0 14px rgba(132, 204, 53, 0.55);
+  transition: width 0.25s ease-out;
+}
+#boot progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #10b981, #84cc16 52%, #38bdf8) !important;
+  border-radius: 99px;
+}
+#boot small {
+  padding: 5px 15px !important;
+  border-radius: 99px !important;
+  background: rgba(14, 21, 31, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  font: 700 10px/1 'Inter Variable', Inter, sans-serif !important;
+  letter-spacing: 0.24em !important;
+  text-transform: uppercase !important;
+  color: #dce7f3 !important;
+}
+
+/* === 9. MOBILE PORTRAIT & LANDSCAPE ONBOARDING + MAP POLISH === */
+@media (max-width: 640px) {
+  .setup-chips {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6px !important;
+  }
+  .setup-chips button {
+    font-size: 9.5px !important;
+    letter-spacing: 0.05em !important;
+    padding: 8px 4px !important;
+    min-height: 36px !important;
+  }
+  .setup-row2 {
+    grid-template-columns: 1fr !important;
+    gap: 6px !important;
+  }
+  .setup-row2 .row,
+  .setup-row2 .field {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    padding: 6px 10px !important;
+  }
+  .setup-row2 .row span {
+    flex: 0 0 auto !important;
+    font-size: 10.5px !important;
+  }
+  .setup-row2 select {
+    width: 60% !important;
+    min-width: 148px !important;
+    height: 34px !important;
+    font-size: 13px !important;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .panel[aria-label='Welcome Driver'] {
+    max-height: 94dvh !important;
+    overflow: hidden !important;
+  }
+  .panel[aria-label='Welcome Driver'] .panel-title {
+    padding: 6px 14px !important;
+  }
+  .panel[aria-label='Welcome Driver'] h2 {
+    font-size: 20px !important;
+  }
+  .panel[aria-label='Welcome Driver'] .scroll {
+    padding: 6px 14px 10px !important;
+    overflow-y: auto !important;
+  }
+  .setup-pro { gap: 5px !important; }
+  .setup-pro .field { min-height: 34px !important; padding: 2px 0 !important; }
+  .setup-pro .field input[type='text'] { min-height: 32px !important; padding: 4px 10px !important; }
+  .setup-car { padding: 4px !important; }
+  .setup-car img { height: 42px !important; object-fit: contain !important; }
+  .setup-car span, .setup-car strong { font-size: 10px !important; margin-top: 2px !important; }
+  .setup-chips button { min-height: 28px !important; height: 28px !important; padding: 0 8px !important; font-size: 10px !important; }
+  .setup-row2 .row { padding: 3px 6px !important; }
+  .setup-row2 select { height: 26px !important; font-size: 11px !important; }
+  .setup-pro small, .setup-pro p { margin: 0 !important; font-size: 9.5px !important; line-height: 1.2 !important; }
+  .setup-pro .gamey-cta { height: 36px !important; min-height: 36px !important; font-size: 11px !important; }
+}
+@media (orientation: portrait) {
+  #mapActions { margin-top: 10px !important; padding-top: 6px !important; }
+}

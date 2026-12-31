@@ -1,0 +1,286 @@
+/* ============================================================================
+   AURÉVOLT DRIVE — TITANIUM / GRAPHITE / PLATINUM / ARCTIC ICE BLUE SYSTEM
+   Zero gold. Precision-machined automotive cockpit interface language.
+   Imported LAST in src/main.ts to unify every button, control, panel, and HUD.
+   ============================================================================ */
+:root {
+  --tx-obsidian: #05070a;
+  --tx-graphite: #10161f;
+  --tx-graphite-2: #18212e;
+  --tx-titanium: #a9b8ca;
+  --tx-platinum: #f2f6fb;
+  --tx-ice: #a7dbff;
+  --tx-cyan: #38bdf8;
+  --tx-cyan-dim: rgba(56, 189, 248, 0.22);
+  --tx-cyan-edge: rgba(125, 211, 252, 0.45);
+  --tx-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --gold: #38bdf8 !important;
+  --gold-hi: #cfeaff !important;
+  --gold-line: rgba(125, 211, 252, 0.42) !important;
+}
+
+/* === GLOBAL BUTTON REVOLUTION: MACHINED TITANIUM & ARCTIC LED === */
+#ui button,
+.hud button,
+.panel button {
+  position: relative;
+  border-radius: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  background: linear-gradient(180deg, rgba(24, 33, 46, 0.88) 0%, rgba(12, 17, 25, 0.94) 100%);
+  color: #edf4fc;
+  border: 0 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(125, 211, 252, 0.32),
+    0 8px 22px rgba(0, 0, 0, 0.35);
+  letter-spacing: 0.08em;
+  transition:
+    transform 0.26s var(--tx-ease),
+    background 0.26s var(--tx-ease),
+    box-shadow 0.26s var(--tx-ease),
+    color 0.26s var(--tx-ease),
+    filter 0.26s var(--tx-ease) !important;
+}
+#ui button:hover:not(:disabled),
+.hud button:hover:not(:disabled),
+.panel button:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(33, 46, 65, 0.94) 0%, rgba(16, 23, 34, 0.98) 100%);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -2px 0 var(--tx-cyan),
+    0 12px 26px rgba(14, 165, 233, 0.2);
+  transform: translateY(-1px);
+}
+#ui button:active:not(:disabled),
+.hud button:active:not(:disabled),
+.panel button:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+  filter: brightness(0.95);
+}
+#ui button:focus-visible,
+.hud button:focus-visible,
+.panel button:focus-visible {
+  outline: 2px solid var(--tx-cyan);
+  outline-offset: 2px;
+}
+#ui button:disabled,
+.panel button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Primary machined platinum-arctic CTA buttons (Continue / Enter / Drive / Resume) */
+#ui button.primary,
+#ui button.ignite,
+#ui button.gamey-cta,
+#ui button.g-gold,
+#ui button.g-drive,
+.panel button.primary {
+  background: linear-gradient(135deg, #ebf6ff 0%, #9fd7ff 48%, #38bdf8 100%) !important;
+  color: #060b12 !important;
+  font-weight: 840 !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase !important;
+  clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 14px 36px rgba(56, 189, 248, 0.28) !important;
+}
+#ui button.primary:hover,
+#ui button.ignite:hover,
+#ui button.gamey-cta:hover,
+#ui button.g-gold:hover,
+#ui button.g-drive:hover {
+  filter: brightness(1.07);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 20px 44px rgba(56, 189, 248, 0.4) !important;
+}
+#ui button.primary svg,
+#ui button.ignite svg,
+#ui button.gamey-cta svg {
+  color: #060b12 !important;
+}
+
+/* Active / Selected state for tabs, chips, vehicle selectors, camera buttons */
+#ui button.active,
+#ui button[aria-pressed='true'],
+.setup-car.active,
+.setup-chips button.active,
+.g-card.active,
+.settings-tabs button.active {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.26), rgba(14, 116, 144, 0.24)) !important;
+  color: #ffffff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(207, 234, 255, 0.5),
+    inset 0 -2px 0 var(--tx-cyan),
+    0 0 0 1px rgba(125, 211, 252, 0.42) !important;
+}
+
+/* Circular utility icon buttons inside HUD & headers keep clean machined ring */
+.cockpit-home .suite-tools button,
+.panel .back,
+.top-tools button,
+.hud .icon-btn,
+.map-tools button {
+  clip-path: none !important;
+  border-radius: 10px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px rgba(125, 211, 252, 0.24),
+    0 8px 22px rgba(0, 0, 0, 0.36);
+}
+
+/* === MAIN MENU REFINEMENT === */
+.home.cockpit-home {
+  --gold: #38bdf8;
+  --gold-hi: #d8f1ff;
+  --gold-line: rgba(125, 211, 252, 0.42);
+}
+.home.cockpit-home:before,
+body.live .home.cockpit-home:before {
+  background:
+    linear-gradient(92deg, rgba(5, 7, 11, 0.92) 0%, rgba(8, 12, 18, 0.62) 30%, transparent 64%),
+    linear-gradient(0deg, rgba(5, 7, 11, 0.9) 0%, transparent 26%, transparent 76%, rgba(5, 7, 11, 0.68) 100%) !important;
+}
+.cockpit-home nav button svg,
+.cockpit-home footer svg {
+  color: var(--tx-ice) !important;
+}
+.cockpit-home nav button.ignite svg {
+  color: #060b12 !important;
+}
+.cockpit-home aside {
+  border-radius: 2px !important;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  background: rgba(10, 15, 23, 0.84) !important;
+  border: 1px solid rgba(125, 211, 252, 0.22) !important;
+}
+.cockpit-home .when {
+  color: var(--tx-ice) !important;
+}
+
+/* === PANELS, MODALS, CARDS === */
+.panel {
+  border-radius: 2px !important;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+  background: linear-gradient(155deg, rgba(14, 19, 28, 0.94), rgba(6, 9, 14, 0.97)) !important;
+  border: 1px solid rgba(125, 211, 252, 0.2) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 32px 80px rgba(0, 0, 0, 0.68) !important;
+  backdrop-filter: blur(26px) saturate(1.2) !important;
+}
+.panel header small,
+.setup-label,
+.g-badge,
+.g-card small {
+  color: var(--tx-ice) !important;
+  border-color: rgba(125, 211, 252, 0.36) !important;
+}
+.g-strip {
+  border-radius: 2px !important;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  background: rgba(8, 12, 18, 0.86) !important;
+  border: 1px solid rgba(125, 211, 252, 0.2) !important;
+}
+
+/* === PRECISION SLIDERS, TOGGLES, INPUTS & DROPDOWNS === */
+input[type='range'] {
+  accent-color: var(--tx-cyan) !important;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.55), rgba(168, 182, 199, 0.28));
+}
+input[type='range']::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  background: #e7f4ff;
+  border: 2px solid var(--tx-cyan);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+}
+input[type='checkbox'] {
+  accent-color: var(--tx-cyan) !important;
+}
+input[type='text'],
+select {
+  border-radius: 2px !important;
+  background: rgba(10, 15, 23, 0.9) !important;
+  border: 1px solid rgba(168, 182, 199, 0.22) !important;
+  color: #f1f6fc !important;
+  transition: border-color 0.24s var(--tx-ease), box-shadow 0.24s var(--tx-ease);
+}
+input[type='text']:focus,
+select:focus {
+  border-color: var(--tx-cyan) !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22) !important;
+  outline: none;
+}
+
+/* === GAMEPLAY HUD, FUEL, MINIMAP, SPEEDOMETER, NOTIFICATIONS === */
+.minimap,
+.mini-wrap {
+  border-color: rgba(125, 211, 252, 0.42) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(56, 189, 248, 0.14) !important;
+}
+.fuel-meter {
+  border-radius: 2px !important;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  background: rgba(8, 12, 19, 0.82) !important;
+  border: 1px solid rgba(125, 211, 252, 0.24) !important;
+}
+.fuel-track b {
+  background: linear-gradient(90deg, #38bdf8, #d8f1ff) !important;
+}
+.fuel-track b.low {
+  background: #ff4a6e !important;
+}
+.tacho,
+.dial,
+.speedo {
+  border-color: rgba(125, 211, 252, 0.34) !important;
+}
+#notice:not(:empty) {
+  border-radius: 2px !important;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  background: rgba(9, 14, 22, 0.9) !important;
+  border-bottom: 2px solid var(--tx-cyan) !important;
+  color: #edf6ff !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* === BOOT LOADING SCREEN === */
+#boot {
+  background:
+    radial-gradient(ellipse 65% 50% at 50% 48%, rgba(56, 189, 248, 0.14), transparent 65%),
+    #05070a !important;
+}
+#boot progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #0ea5e9, #a7dbff, #e7f4ff) !important;
+}
+#boot progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #0ea5e9, #a7dbff, #e7f4ff) !important;
+}
+
+/* === MOBILE TOUCH CONTROLS === */
+.touch button,
+.pedal {
+  background: rgba(10, 16, 25, 0.72) !important;
+  border: 1px solid rgba(125, 211, 252, 0.32) !important;
+  color: #eaf4ff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 20px rgba(0, 0, 0, 0.4) !important;
+}
+.touch button:active,
+.pedal.on {
+  background: rgba(56, 189, 248, 0.34) !important;
+  border-color: var(--tx-cyan) !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.4) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel, #ui button, .tx-btn { transition: none !important; animation: none !important; }
+}

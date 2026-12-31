@@ -1,7 +1,7 @@
 import { spawnDriver, trafficStep } from './traffic'
 import { Obstacles } from './ground'
 import { tracks } from './network'
-import { GAS_STATIONS } from './mountainNet'
+import { GAS_STATIONS, TOLL_STATION, TOLL_STATIONS } from './mountainNet'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { architecture, Riviera } from './riviera'
 import * as T from 'three'
@@ -18,8 +18,9 @@ import { span } from './places'
 import { tex, mat, box, canvasMap } from './car'
 import { data, preset, mobile } from './state'
 import { Vehicle } from './vehicle'
-import { buildTraffic, TrafficData } from './fleet'
-import { SIGNALS, TOLL, signalPhase } from './highway'
+import { forecourtScale } from './mountainNet'
+import { buildTraffic, roadLod, TrafficData } from './fleet'
+import { SIGNALS, signalPhase } from './highway'
 const cube = new T.BoxGeometry(),
   rock = new T.IcosahedronGeometry(1, 2)
 const corners = rock.getAttribute('position')
@@ -205,6 +206,8 @@ export class World {
   tollGlbArms: { node: T.Object3D; laneX: number; open: number; baseRotZ: number }[] = []
   gasGlbTemplate?: T.Group
   gasInstances: T.Group[] = []
+  private drivers: TrafficData[] = []
+  private lake?: T.Object3D
   signals: { group: T.Group; lamps: T.MeshBasicMaterial[] }[] = []
   gate = new T.Group()
   cones = new T.Group()
@@ -795,7 +798,7 @@ export class World {
       board.fillStyle='#f3e8ce'
       board.textBaseline='middle'
       board.textAlign='center'
-      board.fillText('P É A G E    D E    L A    R I V I È R E',1024,64)
+      board.fillText('P É A G E    A U R É V O L T',1024,64)
       for (const side of [-1,1]) for(let i=0;i<3;i++){
         const x=1024+side*(166+i*332)
         board.fillStyle=side===1?'#a7f9cd':'#ff936c'
@@ -808,6 +811,7 @@ export class World {
         panel.rotation.y=side>0?0:Math.PI
         scene.add(panel)
       }
+      scene.updateMatrixWorld(true)
       scene.traverse((o) => {
         if (o.name.startsWith('BARRIER_')) {
           // The source exports the boom centred on the mesh rather than the hinge.
@@ -817,26 +821,29 @@ export class World {
         const m = o.material as T.MeshStandardMaterial
         const nm = m.name || ''
         if (nm.startsWith('M_DirectionSign_') || nm.startsWith('M_LED_') || nm==='M_BoomBarrierCabinet'||nm==='M_Concrete_Road') {o.visible=false;return}
-        if (nm === 'M_LED_Green') {
-          m.color.set('#1eff68')
-          m.emissive.set('#16ff5a')
-          m.emissiveIntensity = 3.2
-        } else if (nm === 'M_LED_Red') {
-          m.color.set('#ff3624')
-          m.emissive.set('#ff2414')
-          m.emissiveIntensity = 3.2
-        } else if (nm === 'M_Canopy_Light') {
+        // Both source LODs bake the backs of the removed direction signs
+        // into the steel roof mesh. Cut just those disconnected plates,
+        // in authored plaza metres, before positioning the shared GLB.
+        if (nm === 'M_Steel_Light') {
+          const g=o.geometry, pos=g.getAttribute('position'), ix=g.index
+          const p=new T.Vector3(), outside=new Uint8Array(pos.count)
+          for(let i=0;i<pos.count;i++){
+            p.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld)
+            if(Math.abs(p.z)>9.84 && Math.abs(p.z)<14.6 && p.y>1.32 && p.y<2.45)outside[i]=1
+          }
+          const keep:number[]=[]
+          for(let i=0;i<(ix?.count??pos.count);i+=3){
+            const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2
+            if(!outside[a]||!outside[b]||!outside[c])keep.push(a,b,c)
+          }
+          g.setIndex(keep)
+        }
+        if (nm === 'M_Canopy_Light') {
           m.color.set('#fff5e0')
           m.emissive.set('#ffe7c0')
           m.emissiveIntensity = 3.8
         } else if (nm === 'M_CanopyTopBoard') {
           o.visible=false
-          // The replacement board faces approaching drivers.
-          // Keep the GLB's original UV-aligned NHAI toll plaza canopy board texture!
-          m.emissiveMap = m.map
-          m.emissive.set('#ffffff')
-          m.emissiveIntensity = 0.32
-          m.roughness = 0.38
         } else if (nm === 'M_Steel_Light' || nm === 'M_Roof_Metal' || nm === 'M_Booth_Metal') {
           m.metalness = 0.72
           m.roughness = 0.34
@@ -871,8 +878,8 @@ export class World {
           roughness: 0.3,
         })
       }
-      const expressTag = mkBadge('EXPRESS', '#10725c', '#ffffff')
-      const cashTag = mkBadge('CASH', '#e3a945', '#111111')
+      const expressTag = mkBadge('EXPRESS', '#0e7490', '#f0f8ff')
+      const cashTag = mkBadge('LANE', '#cbd5e1', '#0b121c')
       const exitTag = mkBadge('×', '#951729', '#ffffff')
       const steel = mat('#303840',.38,.42), white=mat('#fffaf1',.14,.46), red=unlit('#de292d')
       for (const side of [-1,1]) for(let n=0;n<3;n++){
@@ -969,9 +976,10 @@ export class World {
         box(base, canopyGlow, 17, 0.14, 0.42, 0, 9.6, lz)
       }
       this.gasGlbTemplate = base
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < GAS_STATIONS.length; i++) {
+        const st = GAS_STATIONS[i]
         const inst = base.clone(true)
-        inst.scale.setScalar(i===0?.62:.38)
+        inst.scale.setScalar(forecourtScale(st.d))
         inst.visible = false
         this.group.add(inst)
         this.gasInstances.push(inst)
@@ -996,11 +1004,14 @@ export class World {
   fleet: T.Group[] = []
   async loadFleet() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const [{ scene }, fort] = await Promise.all([
+    const suv=(!mobile || preset().rank>=3) && preset().rank>0
+    const distant=(file:string)=>loader.loadAsync('./car/'+file+'-far.glb')
+      .then(r=>r.scene)
+      .catch(error=>{console.warn('Using near mesh for distant traffic',file,error);return null})
+    const [{scene},fort,tourFar,utilityFar]=await Promise.all([
       loadPart(loader,'shared',1),
-      mobile && preset().rank < 3 || preset().rank === 0
-        ? Promise.resolve(null)
-        : loader.loadAsync('./car/fortuner-traffic.glb').catch(() => null),
+      suv?loader.loadAsync('./car/fortuner-traffic.glb').catch(error=>{console.warn('SUV traffic unavailable',error);return null}):null,
+      distant('tourer'),suv?distant('utility'):null,
     ])
     const shadow = canvasMap(64, 128)
     shadow.ctx.filter = 'blur(5px)'
@@ -1015,18 +1026,20 @@ export class World {
     const paint = ['#973222', '#49657e', '#e5e4df', '#202429']
     this.fleet = paint.map((color) => {
       const model = scene.clone()
+      let body:T.Material|undefined
       model.traverse((obj) => {
         if (!(obj instanceof T.Mesh) || obj.material.transparent) return
         obj.castShadow = obj.receiveShadow = true
         if (obj.material.name === 'body') {
           obj.material = obj.material.clone()
           obj.material.color.set(color)
+          body=obj.material
         }
       })
-      return model
+      return body?roadLod(model,tourFar,body):model
     })
     // Traffic uses its own copies so parked cars keep their colours and shadows.
-    this.traffic = buildTraffic(scene, fort?.scene)
+    this.traffic = buildTraffic(scene, fort?.scene??null,tourFar,utilityFar)
     if(mobile) for(const car of [...this.traffic,...this.fleet])car.traverse(obj=>{obj.castShadow=false})
     for (const g of this.traffic) this.group.add(g)
   }
@@ -1091,7 +1104,9 @@ export class World {
       geo.setAttribute('uv', new T.BufferAttribute(attr.uvs, 2))
       if (attr.colors.length) geo.setAttribute('color', new T.BufferAttribute(attr.colors, 3))
       geo.setIndex(new T.BufferAttribute(attr.indices, 1))
-      geo.computeVertexNormals()
+      if('normals' in attr && attr.normals instanceof Float32Array)
+        geo.setAttribute('normal',new T.BufferAttribute(attr.normals,3))
+      else geo.computeVertexNormals()
       const mesh = new T.Mesh(geo, this.mats[name])
       mesh.receiveShadow = detail
       mesh.castShadow = detail && name === 'rail'
@@ -1159,7 +1174,7 @@ export class World {
     this.group.add(group)
   }
   stream(s: number, d = 0) {
-    if (!this.loadingInfrastructure && (Math.abs(local(s)-TOLL)<1150 || GAS_STATIONS.some(st=>Math.abs(local(s)-st.s)<900))) void this.loadInfrastructure()
+    if (!this.loadingInfrastructure && (TOLL_STATIONS.some(ts=>Math.abs(local(s)-ts)<1150) || GAS_STATIONS.some(st=>Math.abs(local(s)-st.s)<900))) void this.loadInfrastructure()
     const center = Math.floor(s / size)
     if (this.center === center) return this.streamTerrain(s, d)
     this.upgradeTrails(s)
@@ -1205,7 +1220,7 @@ export class World {
     const lakeSpot = road(v.s - local(v.s) + (local(v.s) > 31890 ? 32000 : 0) + 650, 450)
     const lakeVisible = local(v.s) < 1300 || local(v.s) > 31890
     const planar = !!this.lakeReflector && !mobile && preset().rank >= 3 && lakeVisible
-    const lake = this.group.getObjectByName('lake')!
+    const lake = this.lake ??= this.group.getObjectByName('lake')!
     lake.position.set(lakeSpot.x, -5, lakeSpot.z)
     lake.visible = lakeVisible && !planar
     if (this.lakeReflector) {
@@ -1222,25 +1237,32 @@ export class World {
     )
     const lap = Math.floor(v.s / span) * span
     const lit = data.hour < 6.5 || data.hour >= 18.5 || (data.weather >= 2 && data.weather <= 4)
-    const drivers = this.traffic.slice(0, active).map((g) => g.userData as TrafficData)
-    // Place real Indian Highway Toll Plaza GLB & animate its 6 boom barrier arms!
+    const drivers = this.drivers
+    drivers.length=0
+    if(allowed)for(let i=0;i<active;i++)drivers.push(this.traffic[i].userData as TrafficData)
+    // Place Indian Highway Toll Plaza GLB at the nearest station among all TOLL_STATIONS & animate its 6 boom barriers!
     this.obstacles.moving.length = 0
-    const nearToll = (s: number) => Math.abs(mod(s - (lap + TOLL) + span * 0.5, span) - span * 0.5)
+    const nearestTollStation = TOLL_STATIONS.reduce((best, s) => {
+      const db = Math.abs(mod(v.s - (lap + best) + span * 0.5, span) - span * 0.5)
+      const ds = Math.abs(mod(v.s - (lap + s) + span * 0.5, span) - span * 0.5)
+      return ds < db ? s : best
+    }, TOLL_STATION)
+    const nearToll = (s: number) => Math.abs(mod(s - (lap + nearestTollStation) + span * 0.5, span) - span * 0.5)
     if (this.tollGlb) {
       const visible = nearToll(v.s) < (mobile?235:380)
       this.tollGlb.visible = visible
       this.toll.visible = false
       if (visible) {
-        const tollP = road(lap + TOLL)
+        const tollP = road(lap + nearestTollStation)
         this.tollGlb.position.set(tollP.x, tollP.y + .011, tollP.z)
         this.tollGlb.rotation.y = Math.PI-tollP.a
         for (const arm of this.tollGlbArms) {
           const laneX=arm.laneX
           const open =
-            (nearToll(v.s)<18+Math.abs(v.speed)*1.6&&Math.abs(v.d-laneX)<3.3) ||
-            drivers.some(u=>allowed && nearToll(u.s)<18&&Math.abs((u.d??0)-laneX)<2.9)
-          if(arm.open<.48&&!open) this.obstacles.moving.push({s:lap+TOLL-Math.sign(laneX)*3.75,d:laneX,half:2.15})
-          arm.open += ((open ? 1 : 0) - arm.open) * (1 - Math.exp(-dt * 9))
+            (nearToll(v.s)<38+Math.abs(v.speed)*2.5&&Math.abs(v.d-laneX)<4.2) ||
+            drivers.some(u=>allowed && nearToll(u.s)<28&&Math.abs((u.d??0)-laneX)<3.2)
+          if(!open&&arm.open<.35) this.obstacles.moving.push({s:lap+nearestTollStation-Math.sign(laneX)*3.75,d:laneX,half:1.35})
+          arm.open += ((open ? 1 : 0) - arm.open) * (1 - Math.exp(-dt * 12))
           const dir = arm.laneX >= 0 ? 1 : -1
           arm.node.rotation.z = arm.baseRotZ - dir * arm.open * 1.42
         }
@@ -1254,8 +1276,9 @@ export class World {
       inst.visible = nearGas
       if (nearGas) {
         const gp = road(lap + st.s, st.d)
-        inst.position.set(gp.x, gp.y - (i===0?.047:.036), gp.z)
-        inst.rotation.z = i===0 ? 0 : Math.atan((road(lap+st.s,st.d+2).y-road(lap+st.s,st.d-2).y)/4)
+        const curb = Math.abs(st.d) < 35
+        inst.position.set(gp.x, gp.y - (curb ? .047 : .036), gp.z)
+        inst.rotation.z = curb ? 0 : Math.atan((road(lap+st.s,st.d+2).y-road(lap+st.s,st.d-2).y)/4)
         inst.rotation.y = -gp.a + st.yaw
       }
     }
@@ -1294,9 +1317,9 @@ export class World {
       }
       const braking = trafficStep(u, i, drivers, v, dt, t)
       const laneD = u.d!
-      const p = road(u.s, laneD)
       g.visible = Math.abs(u.s - v.s) < (mobile?160:275)
       if (!g.visible) return
+      const p=road(u.s,laneD)
       g.position.set(p.x, p.y + (laneD < -8 ? 0.054 : 0.012), p.z)
       g.rotation.set(
         Math.atan((road(u.s + 1, laneD).y - p.y) * u.dir),
@@ -1324,17 +1347,18 @@ export class World {
       }
     })
     // Toll barrier arms lift as the player or a traffic vehicle approaches.
-    const toll = road(lap + TOLL)
+    this.toll.visible=!this.tollGlb && nearToll(v.s)<235
+    const toll = road(lap + nearestTollStation)
     this.toll.position.set(toll.x, toll.y + 0.03, toll.z)
     this.toll.rotation.y = -toll.a
-    const near = (s: number) => Math.abs(mod(s - (lap + TOLL) + span * 0.5, span) - span * 0.5)
-    for (const arm of this.tollArms) {
+    const near = nearToll
+    if(this.toll.visible)for (const arm of this.tollArms) {
       const tollOpen =
         (near(v.s) < 15 + Math.abs(v.speed) * 1.65 && v.d * arm.dir > 0) ||
         drivers.some((u) => allowed && near(u.s) < 16 && u.d! * arm.dir > 0)
       arm.open += ((tollOpen ? 1 : 0) - arm.open) * (1 - Math.exp(-dt * 9))
       arm.pivot.rotation.z = arm.dir * arm.open * 1.36
-      if (!this.tollGlb && arm.open < 0.56) this.obstacles.moving.push({ s: lap + TOLL, d: arm.dir * 2.46, half: 2.3 })
+      if (!this.tollGlb && arm.open < 0.56) this.obstacles.moving.push({ s: lap + nearestTollStation, d: arm.dir * 2.46, half: 2.3 })
     }
     // Traffic signals follow the nearest village junctions.
     let slot = 0

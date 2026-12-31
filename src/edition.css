@@ -1,7 +1,7 @@
 /* Vehicle selection and compact touch layouts. */
 .aaa-home {
-  --gold: #e4c396;
-  --gold-hi: #ffe7bd;
+  --gold: #74acff;
+  --gold-hi: #c8ddff;
 }
 body.live .aaa-home:before {
   display: block !important;
@@ -34,8 +34,8 @@ body.live .aaa-home:before {
     filter 0.2s;
 }
 .home.salon.aaa-home nav.aaa-rail button.aaa-btn.gold {
-  background: linear-gradient(115deg, #ffedca, #e4c291 65%, #cda976) !important;
-  border-color: #fff0d3 !important;
+  background: linear-gradient(115deg, #cde2ff, #73abff 65%, #2a73c3) !important;
+  border-color: #cfe5ff !important;
   height: clamp(49px, 6vh, 65px) !important;
   font-weight: 820 !important;
 }
@@ -82,7 +82,7 @@ body.live .aaa-home:before {
   border: 1px solid #fff2;
 }
 .g-showroom .g-card.active {
-  border-color: var(--gold, #e2bb82);
+  border-color: var(--gold, #6fa5ff);
 }
 @media (max-width: 960px), (max-height: 600px) {
   .aaa-home .aaa-title {

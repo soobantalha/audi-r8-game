@@ -1,6 +1,7 @@
+import { meshHeight } from './terrain'
 import { branchGrade, plazaWidth } from './grading'
 import { sandRoute, trail, ramp, freeway, express } from './network'
-import { BRANCH_SEGMENTS, gasForecourt, tollBulge } from './mountainNet'
+import { BRANCH_SEGMENTS, TOLL_STATIONS, gasForecourt, tollBulge } from './mountainNet'
 import { local, road, width } from './route'
 import {
   driveAt,
@@ -67,7 +68,7 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
               ? 'forestBed'
               : 'trail'
     const g = (geo[name] ??= { p: [], uv: [], idx: [], colors: [] })
-    const widths = [-1.24, -0.94, -0.6, 0, 0.6, 0.94, 1.24]
+    const widths = [-1.26,-1.16,-0.94,-0.6,0,0.6,0.94,1.16,1.26]
     const n = widths.length
     for (let row = 0; row < 2; row++) {
       const s = lap + (row ? a.s1 : a.s0),
@@ -84,9 +85,12 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
           lateral = d + ds * inv * off
         const p = road(station, lateral)
         const grade = branchGrade(station, lateral, row ? a.dy1 : a.dy0)
-        const crown = Math.abs(u) > 1 ? -0.31 : 0.041 - 0.033 * u * u
-        const y =
-          Math.abs(lateral) < width(station) + 0.06 ? Math.min(grade + crown, p.y - 0.04) : grade + crown
+        const verge = Math.abs(u)>1
+        const crown = .041-.033*u*u
+        const edgeY = verge ? meshHeight(p.x,p.z) : grade
+        const y = Math.abs(lateral)<width(station)+.06 ? Math.min(grade+crown,p.y-.04)
+          : !verge ? grade+crown
+          : Math.abs(u)>1.2 ? Math.min(grade-.12,edgeY-.12) : Math.min(grade-.02,edgeY+.045)
         const k = g.p.length / 3
         g.p.push(p.x, y, p.z)
         g.uv.push(u * 0.72 + 0.5, (row ? length : startUV) * 0.205)
@@ -104,7 +108,7 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
         const a = width(u)-.04, b = half(u)
         return side===1?[a,(a+b)/2,b]:[-b,-(a+b)/2,-a]
       }, .002)
-      if (Math.abs(local(s) - 13640) > 15 && s % 6 < 3) {
+      if (TOLL_STATIONS.every((ts) => Math.abs(local(s) - ts) > 15) && s % 6 < 3) {
         for (const lx of [-9.4, -4.7, 4.7, 9.4])
           if (Math.abs(lx) < half(s) - 1.4) ribbon('stripe', s, () => [lx - 0.075, lx + 0.075], 0.043)
       }
@@ -165,7 +169,7 @@ export function extendRoads(geo: Record<string, Shape>, start: number, end: numb
       for (const side of [-1, 1])
         for (let i = 1; i <= (express(s) > 0.86 ? 2 : 1); i++)
           ribbon('stripe', s, () => [side * i * 3.5 - 0.07, side * i * 3.5 + 0.07], 0.029)
-    if (district(s + 0.5)) {
+    if (district(s + 0.5) && gasForecourt(s + 0.5) < 0.01 && tollBulge(s + 0.5) < 0.01) {
       const edge = (u: number) => villageWidth(u) + 0.18
       ribbon(
         surfaceKind(s + 0.5),
