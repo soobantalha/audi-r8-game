@@ -566,13 +566,14 @@ export function studio(view: number, photo: boolean, p: typeof photoDefault) {
     ${visibleFleet.length>1?round('gnext','Next car','ChevronRight'):''}</div></footer>
     </section>`
 }
+const hornIcon = `<svg class="horn-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h3l5 4V5L7 9H4a1 1 0 0 0-1 1Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19.5 6a9 9 0 0 1 0 12"/></svg>`
 export function hud() {
   const run = d.run,
     pads = touch()
   return `<section class="hud ${pads ? 'touch' : ''} ${d.hud ? '' : 'minimal'}">
  <div class="hud-title"><small>${modes[run.mode].name}</small><b id="region"></b></div>
  <div class="objective" id="mission"></div>
- <div class="tools hud-tools">${pads?'':round('horn', 'Horn · H', 'Volume2')}${round('lights', 'Headlights', 'Lightbulb')}${round('camera', 'Change camera', 'Camera')}${round('reset', 'Reset vehicle', 'RotateCcw')}${round('pause', 'Pause', 'Pause')}</div>
+ <div class="tools hud-tools">${pads?'':`<button class="round horn-tool" data-act="horn" data-horn="1" aria-label="Horn · H" title="Horn · H">${hornIcon}</button>`}${round('lights', 'Headlights', 'Lightbulb')}${round('camera', 'Change camera', 'Camera')}${round('reset', 'Reset vehicle', 'RotateCcw')}${round('pause', 'Pause', 'Pause')}</div>
  <button class="minimap" data-act="map" aria-label="Open world map"><canvas id="mini"></canvas><span class="map-chip">${i('Map')}${tr('Map', 'Karte')}</span></button>
  <div class="gauge" aria-label="Speedometer">
  <svg class="dial" viewBox="0 0 200 200" aria-hidden="true">
@@ -589,7 +590,7 @@ export function hud() {
  <div id="count"></div>
  ${
    pads
-     ? `<div class="signals">${round('leftSignal', 'Left indicator', 'ChevronLeft')}${round('rightSignal', 'Right indicator', 'ChevronRight')}${round('horn', 'Horn', 'Volume2')}</div><div id="wheel" aria-label="Steering wheel"><svg viewBox="0 0 120 120" aria-hidden="true">
+     ? `<div class="signals">${round('leftSignal', 'Left indicator', 'ChevronLeft')}${round('rightSignal', 'Right indicator', 'ChevronRight')}</div><button class="horn-btn" data-horn="1" data-act="horn" aria-label="Horn" title="Horn">${hornIcon}<span>HORN</span></button><div id="wheel" aria-label="Steering wheel"><svg viewBox="0 0 120 120" aria-hidden="true">
  <defs><linearGradient id="aluminium" x2=".25" y2="1">
  <stop stop-color="#fafcff"/><stop offset=".3" stop-color="#a3b1bc"/><stop offset=".6" stop-color="#424e5c"/><stop offset="1" stop-color="#ced9e1"/>
  </linearGradient></defs>

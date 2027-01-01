@@ -907,3 +907,226 @@ input[type='text']:focus, select:focus {
   .gd-place { height: 112px; }
   .gd-foot { padding: 6px 16px 8px; }
 }
+
+/* === 11. VIBRANT COLORFUL 3D-MACHINED GUI, DEDICATED HORN & SMOOTH WHEEL (Zero Gold) === */
+#ui .cockpit-home nav button {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease, box-shadow 0.18s ease !important;
+}
+#ui .cockpit-home nav button:active { transform: translateY(2px) scale(0.985) !important; }
+#ui .cockpit-home nav button:hover { transform: translateY(-1px) !important; filter: brightness(1.1); }
+#ui .cockpit-home nav button::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 54% 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+#ui .cockpit-home nav button[data-act='start'],
+#ui .cockpit-home nav button[data-act='continue'] {
+  background: linear-gradient(145deg, #ff475e 0%, #dc102c 52%, #8e0c1f 100%) !important;
+  border: 1px solid #ff8c9b !important;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 228, 0.65), inset 0 -3px 0 rgba(90, 6, 18, 0.72), 0 12px 30px rgba(220, 16, 44, 0.42) !important;
+  color: #fff !important;
+}
+#ui .cockpit-home nav button[data-act='mode-0'] {
+  background: linear-gradient(155deg, #22c55e 0%, #059669 58%, #064e3b 100%) !important;
+  border: 1px solid rgba(134, 239, 172, 0.55) !important;
+  box-shadow: inset 0 1px 0 rgba(220, 252, 231, 0.45), inset 0 -3px 0 rgba(4, 52, 39, 0.78), 0 8px 22px rgba(16, 185, 129, 0.28) !important;
+  color: #fff !important;
+}
+#ui .cockpit-home nav button[data-act='garage'] {
+  background: linear-gradient(155deg, #fb923c 0%, #ea580c 58%, #7c2d12 100%) !important;
+  border: 1px solid rgba(253, 186, 116, 0.55) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 237, 213, 0.45), inset 0 -3px 0 rgba(92, 30, 8, 0.78), 0 8px 22px rgba(249, 115, 22, 0.26) !important;
+  color: #fff !important;
+}
+#ui .cockpit-home nav button[data-act='map'] {
+  background: linear-gradient(155deg, #38bdf8 0%, #0284c7 58%, #0c4a6e 100%) !important;
+  border: 1px solid rgba(125, 211, 252, 0.55) !important;
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.45), inset 0 -3px 0 rgba(8, 52, 82, 0.78), 0 8px 22px rgba(14, 165, 233, 0.28) !important;
+  color: #fff !important;
+}
+#ui .cockpit-home nav button[data-act='photo'] {
+  background: linear-gradient(155deg, #818cf8 0%, #4f46e5 58%, #312e81 100%) !important;
+  border: 1px solid rgba(199, 210, 254, 0.5) !important;
+  box-shadow: inset 0 1px 0 rgba(224, 231, 255, 0.42), inset 0 -3px 0 rgba(30, 27, 75, 0.78), 0 8px 22px rgba(99, 102, 241, 0.26) !important;
+  color: #fff !important;
+}
+#ui .cockpit-home nav button[data-act='settings'] {
+  background: linear-gradient(155deg, #64748b 0%, #334155 56%, #1e293b 100%) !important;
+  border: 1px solid rgba(203, 213, 225, 0.58) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -3px 0 rgba(15, 23, 42, 0.8), 0 8px 20px rgba(0, 0, 0, 0.35) !important;
+  color: #f8fafc !important;
+}
+#ui .cockpit-home nav button svg { color: #ffffff !important; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+#ui .cockpit-home footer button {
+  background: linear-gradient(160deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.95)) !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 16px rgba(0, 0, 0, 0.38) !important;
+  color: #f1f5f9 !important;
+}
+#ui .cockpit-home footer button[data-act='guide'] {
+  background: linear-gradient(155deg, #0284c7, #0f172a) !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+}
+#ui .cockpit-home footer button[data-act='guide'] svg { color: #7dd3fc !important; }
+
+/* Pause menu semantic colorful tactile grid */
+#ui .pause button {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -3px 0 rgba(0, 0, 0, 0.45), 0 8px 18px rgba(0, 0, 0, 0.38) !important;
+  color: #fff !important;
+  transition: transform 0.14s ease, filter 0.14s ease !important;
+}
+#ui .pause button:active { transform: translateY(2px) !important; }
+#ui .pause button[data-act='resume'] { background: linear-gradient(145deg, #22c55e, #059669 65%, #065f46) !important; border-color: #86efac !important; }
+#ui .pause button[data-act='restart'] { background: linear-gradient(145deg, #fb923c, #ea580c 65%, #7c2d12) !important; border-color: #fdba74 !important; }
+#ui .pause button[data-act='map'],
+#ui .pause button[data-act='camera'],
+#ui .pause button[data-act='guide'] { background: linear-gradient(145deg, #38bdf8, #0284c7 65%, #0c4a6e) !important; border-color: #7dd3fc !important; }
+#ui .pause button[data-act='garage'],
+#ui .pause button[data-act='conditions'] { background: linear-gradient(145deg, #10b981, #047857 65%, #064e3b) !important; border-color: #6ee7b7 !important; }
+#ui .pause button[data-act='photo'] { background: linear-gradient(145deg, #818cf8, #4f46e5 65%, #312e81) !important; border-color: #c7d2fe !important; }
+#ui .pause button[data-act='home'] { background: linear-gradient(145deg, #ef233c, #b91c1c 65%, #7f1d1d) !important; border-color: #fca5a5 !important; }
+
+/* Colorful tactical HUD quick-tool buttons */
+#ui .hud-tools .round {
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.55), 0 8px 18px rgba(0, 0, 0, 0.45) !important;
+  color: #fff !important;
+  transition: transform 0.12s ease, filter 0.12s ease !important;
+}
+#ui .hud-tools .round:active,
+#ui .hud-tools .round.honking { transform: translateY(2px) scale(0.95) !important; filter: brightness(1.22); }
+#ui .hud-tools .round[data-act='horn'],
+#ui .hud-tools .horn-tool {
+  background: linear-gradient(145deg, #fb923c, #ea580c 68%, #9a3412) !important;
+  border-color: rgba(253, 186, 116, 0.72) !important;
+}
+#ui .hud-tools .round[data-act='lights'] {
+  background: linear-gradient(145deg, #38bdf8, #0284c7 68%, #0c4a6e) !important;
+  border-color: rgba(125, 211, 252, 0.65) !important;
+}
+#ui .hud-tools .round[data-act='camera'] {
+  background: linear-gradient(145deg, #818cf8, #4f46e5 68%, #312e81) !important;
+  border-color: rgba(199, 210, 254, 0.6) !important;
+}
+#ui .hud-tools .round[data-act='reset'] {
+  background: linear-gradient(145deg, #34d399, #059669 68%, #065f46) !important;
+  border-color: rgba(110, 231, 183, 0.62) !important;
+}
+#ui .hud-tools .round[data-act='pause'] {
+  background: linear-gradient(145deg, #f43f5e, #e11d48 68%, #881337) !important;
+  border-color: rgba(253, 164, 175, 0.65) !important;
+}
+.horn-svg { width: 20px; height: 20px; display: block; flex: 0 0 auto; }
+
+/* Dedicated ergonomic Horn Button on Mobile Touch HUD */
+#ui .hud.touch .horn-btn {
+  all: unset;
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 25;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 50% !important;
+  clip-path: none !important;
+  background: radial-gradient(circle at 32% 28%, #fdba74 0%, #f97316 38%, #c2410c 78%, #7c2d12 100%) !important;
+  border: 2px solid #fed7aa !important;
+  color: #fff !important;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.45),
+    inset 0 -3px 6px rgba(67, 20, 7, 0.65),
+    0 10px 24px rgba(234, 88, 12, 0.48),
+    0 0 0 3px rgba(8, 12, 20, 0.65) !important;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.1s ease;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#ui .hud.touch .horn-btn .horn-svg { width: 21px; height: 21px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)); }
+#ui .hud.touch .horn-btn span {
+  font: 900 8px/1 'Inter Variable', sans-serif;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+#ui .hud.touch .horn-btn:active,
+#ui .hud.touch .horn-btn.honking {
+  transform: scale(0.92) translateY(2px);
+  filter: brightness(1.18);
+  box-shadow:
+    inset 0 1px 3px rgba(255, 255, 255, 0.55),
+    0 0 22px rgba(251, 146, 60, 0.85),
+    0 0 0 3px rgba(251, 146, 60, 0.45) !important;
+}
+/* Mobile Portrait Horn placement: cleanly beside Indicators & above Wheel, zero overlap with R/P */
+@media (orientation: portrait) {
+  #ui .hud.touch .horn-btn {
+    width: 50px;
+    height: 50px;
+    left: calc(max(14px, env(safe-area-inset-left)) + 108px);
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 145px);
+  }
+  #ui .hud.touch .signals {
+    left: max(14px, env(safe-area-inset-left)) !important;
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 148px) !important;
+  }
+}
+/* Mobile Landscape Horn placement: right beside Steering Wheel thumb arc with clear gap */
+@media (orientation: landscape) {
+  #ui .hud.touch .horn-btn {
+    width: 54px;
+    height: 54px;
+    left: calc(max(18px, env(safe-area-inset-left)) + 178px);
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 26px);
+  }
+}
+/* Smooth colorful pedals & spring-back steering wheel */
+.hud.touch #wheel {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.hud.touch #wheel.dragging { transition: none; }
+#ui .hud.touch .pedals > [data-pedal='gas'] {
+  background: linear-gradient(150deg, #dcfce7 0%, #84cc16 32%, #15803d 75%, #ecfccb 100%) !important;
+  border-color: #d9f99d !important;
+  color: #052e16 !important;
+  box-shadow: inset 0 0 0 2px #14532d, 0 8px 18px rgba(132, 204, 22, 0.35) !important;
+}
+#ui .hud.touch .pedals > [data-pedal='brake'] {
+  background: linear-gradient(150deg, #ffe4e6 0%, #f43f5e 34%, #9f1239 78%, #fecdd3 100%) !important;
+  border-color: #fda4af !important;
+  color: #fff !important;
+  box-shadow: inset 0 0 0 2px #4c0519, 0 8px 18px rgba(244, 63, 94, 0.35) !important;
+}
+#ui .hud.touch .pedals div [data-pedal='reverse'] {
+  background: linear-gradient(150deg, #fb923c, #ea580c 68%, #9a3412) !important;
+  border: 1.5px solid #fed7aa !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 14px rgba(234, 88, 12, 0.32) !important;
+}
+#ui .hud.touch .pedals div [data-pedal='hand'] {
+  background: linear-gradient(150deg, #ef233c, #be123c 68%, #881337) !important;
+  border: 1.5px solid #fda4af !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 14px rgba(225, 29, 72, 0.32) !important;
+}
+#ui .hud.touch .signals .round {
+  background: linear-gradient(150deg, #334155, #0f172a) !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.55) !important;
+  color: #e0f2fe !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 14px rgba(0, 0, 0, 0.42) !important;
+}
+#ui .hud.touch .signals .round.active {
+  background: linear-gradient(150deg, #4ade80, #16a34a) !important;
+  border-color: #bbf7d0 !important;
+  color: #052e16 !important;
+}

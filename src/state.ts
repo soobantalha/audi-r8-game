@@ -293,7 +293,7 @@ export function preset() {
     rank,
     ratio: [0.68, 0.86, 1, 1.23, 1.47, 1.65, 1.8][rank],
     radius: mobile ? 2 : [2, 2, 3, 3, 4, 4, 4][rank],
-    fps: [data.quality === 0 ? 24 : mobile && rank < 3 ? 30 : 60, 30, 45, 60][data.fps],
+    fps: [data.quality === 0 ? 24 : mobile && rank < 2 ? 30 : 60, 30, 45, 60][data.fps],
     trees: mobile ? [0.17, 0.22, 0.33, 0.47, 0.6][rank] : [0.22, 0.38, 0.55, 0.72, 0.86, 0.95, 1][rank],
   }
 }

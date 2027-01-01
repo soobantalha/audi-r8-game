@@ -65,6 +65,8 @@ function stream(name: string, color = true) {
       // Stagger 2K texture upgrades one-at-a-time after initial boot frames so startup stays smooth.
       texQueue.push(() => {
         tex.load('./' + name + '.webp', (m) => {
+          // The replacement can have different dimensions. Release immutable GL storage first.
+          t.dispose()
           t.image = m.image
           t.needsUpdate = true
           m.dispose()
@@ -256,6 +258,7 @@ export class World {
           m.dispose()
           return
         }
+        t.dispose()
         t.image = m.image
         t.needsUpdate = true
         m.dispose()

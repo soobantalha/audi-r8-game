@@ -255,10 +255,10 @@ export class Vehicle {
     const off = ['sand', 'dirt', 'gravel', 'mud', 'rock', 'grass'].includes(this.surface)
     const onMountain = Math.abs(this.d)>width(this.s) && !!queryMountainSD(this.s, this.d, 10)
 
-    // Smooth pedal response eliminates jerky step inputs on keyboard/touch
+    // Smooth progressive pedal response eliminates jerky step inputs on keyboard/touch
     const gasTarget = this.fuel > 0.002 ? u.gas : Math.min(u.gas, 0.22)
-    this.throttle = mix(this.throttle, gasTarget, 1 - Math.exp(-h * 11))
-    this.brakePedal = mix(this.brakePedal, u.brake, 1 - Math.exp(-h * 14))
+    this.throttle = mix(this.throttle, gasTarget, 1 - Math.exp(-h * 9.5))
+    this.brakePedal = mix(this.brakePedal, u.brake, 1 - Math.exp(-h * 12.5))
 
     // Realistic surface grip matrix tailored to sports car vs Fortuner vs Defender 130
     const baseLoss =
@@ -294,7 +294,7 @@ export class Vehicle {
     // Speed-sensitive progressive steering with natural caster self-centering on release
     const steerCap = spec.steerAngle / (1 + 0.0034 * b * b)
     const targetSteer = u.steer * steerCap * o.steering
-    const smoothRate = o.smoothing * (b > 20 ? 0.86 : 1.08) * (Math.abs(u.steer) < 0.05 && b > 3 ? 1.28 : 1)
+    const smoothRate = o.smoothing * (b > 20 ? 0.78 : 1.0) * (Math.abs(u.steer) < 0.05 && b > 3 ? 1.32 : 1)
     this.steer = mix(this.steer, targetSteer, 1 - Math.exp(-h * smoothRate))
 
     this.stop = this.brakePedal > 0.15 && b < 0.45 ? this.stop + h : 0

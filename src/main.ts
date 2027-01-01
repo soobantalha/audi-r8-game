@@ -809,6 +809,7 @@ function capture() {
 ui.addEventListener('click', (e) => {
   const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]')
   if (target) {
+    if (target.dataset.horn && Date.now() - lastHornDown < 650) return
     target.blur()
     act(target.dataset.act!)
   } else if ((e.target as HTMLElement).classList.contains('shade')) back()
@@ -1157,9 +1158,20 @@ document.addEventListener(
   },
   { passive: false },
 )
+let lastHornDown = 0
 document.addEventListener('pointerdown', (e) => {
   const el = e.target as HTMLElement,
-    btn = el.closest<HTMLElement>('[data-pedal],#wheel')
+    hornBtn = el.closest<HTMLElement>('[data-horn]')
+  if (hornBtn && playing()) {
+    lastHornDown = Date.now()
+    navigator.vibrate?.(18)
+    e.preventDefault()
+    hornBtn.classList.add('honking')
+    audio.init()
+    audio.horn()
+    return
+  }
+  const btn = el.closest<HTMLElement>('[data-pedal],#wheel')
   if (btn && playing()) {
     navigator.vibrate?.(9)
     e.preventDefault()
@@ -1168,16 +1180,15 @@ document.addEventListener('pointerdown', (e) => {
       pedals.set(e.pointerId, btn.dataset.pedal)
       btn.classList.add('held')
     } else {
-      const b = btn.getBoundingClientRect()
-      turn = clamp(((e.clientX - b.left - b.width / 2) / b.width) * 1.75, -1, 1)
+      // Relative center anchor prevents sudden sideways jerk on initial wheel touch
+      btn.classList.add('dragging')
       drags.set(e.pointerId, {
         x: e.clientX,
         y: e.clientY,
-        startX: e.clientX - turn * b.width * 0.52,
+        startX: e.clientX,
         startY: e.clientY,
         type: 'wheel',
       })
-      btn.style.transform = 'rotate(' + turn * 90 + 'deg)'
     }
   } else if (el.id === 'scene' || el.id === 'atlas') {
     el.setPointerCapture(e.pointerId)
@@ -1204,8 +1215,10 @@ document.addEventListener('pointermove', (e) => {
   } else if (p.type === 'wheel') {
     const wheel = $('#wheel')
     if (wheel) {
-      turn = clamp((e.clientX - p.startX) / (wheel.offsetWidth * 0.52), -1, 1)
-      wheel.style.transform = 'rotate(' + turn * 92 + 'deg)'
+      const raw = clamp((e.clientX - p.startX) / (wheel.offsetWidth * 0.56), -1, 1)
+      const mag = Math.abs(raw)
+      turn = mag < 0.04 ? 0 : Math.sign(raw) * (0.32 * mag + 0.68 * mag * mag)
+      wheel.style.transform = 'rotate(' + raw * 92 + 'deg)'
     }
   } else if (p.type === 'atlas') {
     atlas.dx += dx
@@ -1225,6 +1238,7 @@ document.addEventListener('pointermove', (e) => {
   p.y = e.clientY
 })
 function endTouch(e: PointerEvent) {
+  document.querySelectorAll('.honking').forEach((n) => n.classList.remove('honking'))
   const p = drags.get(e.pointerId),
     pedal = pedals.get(e.pointerId)
   if (pedal) {
@@ -1234,7 +1248,11 @@ function endTouch(e: PointerEvent) {
   if (!p) return
   if (p.type === 'wheel') {
     turn = 0
-    if ($('#wheel')) $('#wheel').style.transform = ''
+    const wheel = $('#wheel')
+    if (wheel) {
+      wheel.classList.remove('dragging')
+      wheel.style.transform = ''
+    }
   }
   if (p.type === 'atlas' && screen === 'map' && Math.hypot(p.startX - p.x, p.startY - p.y) < 6) {
     const b = $('#atlas').getBoundingClientRect()

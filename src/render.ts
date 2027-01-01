@@ -505,7 +505,7 @@ export class Simulation {
   private applyQualityVisuals(force = false) {
     const { rank } = preset()
     this.world.setRoadQuality(rank)
-    this.sun.castShadow = this.r.shadowMap.enabled = (this.inShowcase && !mobile) || (rank > (mobile ? 2 : 1) && data.shadows)
+    this.sun.castShadow = this.r.shadowMap.enabled = (this.inShowcase && !mobile) || (rank >= 2 && data.shadows)
     const reach = rank >= 3 ? 48 : 29
     Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
     this.sun.shadow.camera.updateProjectionMatrix()
@@ -533,7 +533,7 @@ export class Simulation {
     if(current && path!==this.skyFile){
       this.skyFile=path
       tex.load(path,next=>{
-        if(this.skyFile===path){current.image=next.image;current.needsUpdate=true}
+        if(this.skyFile===path){current.dispose();current.image=next.image;current.needsUpdate=true}
         next.dispose()
       })
     }
